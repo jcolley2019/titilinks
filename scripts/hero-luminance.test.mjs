@@ -9,7 +9,7 @@
 // Playwright spec against /mecivietnam; only the pure maths is tested here.
 
 import assert from 'node:assert/strict';
-import { meanLuminance, needsNameScrim, nameBandRect, windowSourceRect } from '../src/lib/hero-luminance';
+import { meanLuminance, needsNameScrim, nameBandRect, nameSpotRect, windowSourceRect } from '../src/lib/hero-luminance';
 
 let passed = 0;
 const ok = (m) => { passed++; console.log(`ok ${m}`); };
@@ -101,6 +101,62 @@ const solid = (r, g, b, px = 16) => {
   ]) assert.equal(windowSourceRect(1000, 1000, junk), null, `${JSON.stringify(junk)} → null`);
   assert.equal(windowSourceRect(0, 1000, { x: 0, y: 0, w: 50, h: 50 }), null, 'no picture → null');
   ok('windowSourceRect: percent → clamped source pixels, null on junk');
+}
+
+// ── 8. NAME.MOVE.1: the spot a moved name sits over ──────────────────────────
+{
+  // Rows from the name's top to its bottom (fractions of what the box shows),
+  // and the left / middle / right 60% of the width. The 32 × 40 sample again.
+  assert.deepEqual(nameSpotRect(32, 40, 0.65, 1, 'center'), nameBandRect(32, 40), 'the default band is the centre spot from 65% down');
+  assert.deepEqual(nameSpotRect(32, 40, 0.1, 0.25, 'center'), { x: 6, y: 4, width: 19, height: 6 }, 'near the top, centred');
+  assert.deepEqual(nameSpotRect(32, 40, 0.1, 0.25, 'left'), { x: 0, y: 4, width: 19, height: 6 }, 'left: the first 60%');
+  assert.deepEqual(nameSpotRect(32, 40, 0.1, 0.25, 'right'), { x: 13, y: 4, width: 19, height: 6 }, 'right: the last 60%');
+  assert.deepEqual(nameSpotRect(32, 40, 0.5, 0.51, 'center'), { x: 6, y: 20, width: 19, height: 1 }, 'a thin name still samples a row');
+  // Never empty, never outside the sample, whatever it is handed.
+  for (const [w, h] of [[32, 40], [32, 1], [1, 1], [32, 200]]) {
+    for (const [t, b] of [[0, 0], [1, 1], [0.4, 0.4], [-1, 2], [0.9, 0.2], [NaN, 0.5], [0.5, NaN], [1.5, 3], [-3, -1]]) {
+      for (const side of ['left', 'center', 'right']) {
+        const r = nameSpotRect(w, h, t, b, side);
+        assert.ok([r.x, r.y, r.width, r.height].every(Number.isInteger), `${w}×${h} ${t}..${b} ${side}: whole pixels`);
+        assert.ok(r.width >= 1 && r.height >= 1, `${w}×${h} ${t}..${b} ${side}: never empty`);
+        assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.width <= w && r.y + r.height <= h, `${w}×${h} ${t}..${b} ${side}: inside the sample`);
+      }
+    }
+  }
+  ok('nameSpotRect: the rows the name covers, the left / middle / right 60%, never empty, always inside');
+}
+
+// ── 9. NAME.MOVE.1: a moved name is judged where it sits ─────────────────────
+{
+  // What the browser does with a spot: read just that rectangle of the 32 px
+  // sample (getImageData) and take its mean. Here the sample is a plain array.
+  const spotLuminance = (sample, rect) => {
+    const out = new Uint8ClampedArray(rect.width * rect.height * 4);
+    for (let y = 0; y < rect.height; y++) {
+      const from = ((rect.y + y) * sample.width + rect.x) * 4;
+      out.set(sample.data.subarray(from, from + rect.width * 4), y * rect.width * 4);
+    }
+    return meanLuminance(out);
+  };
+  // A photo bright at the top and dark at the bottom: a name at the top needs
+  // the shadow, a name at the bottom does not; the reverse photo reverses it.
+  const tall = (topV, bottomV) => {
+    const d = new Uint8ClampedArray(32 * 40 * 4);
+    for (let y = 0; y < 40; y++) for (let x = 0; x < 32; x++) { const v = y < 20 ? topV : bottomV; d.set([v, v, v, 255], (y * 32 + x) * 4); }
+    return { data: d, width: 32, height: 40 };
+  };
+  for (const side of ['left', 'center', 'right']) {
+    const atTop = (s) => needsNameScrim(spotLuminance(s, nameSpotRect(32, 40, 0.13, 0.22, side)));
+    const atBottom = (s) => needsNameScrim(spotLuminance(s, nameSpotRect(32, 40, 0.76, 0.85, side)));
+    assert.deepEqual([atTop(tall(240, 20)), atBottom(tall(240, 20))], [true, false], `${side}: bright top, dark bottom`);
+    assert.deepEqual([atTop(tall(20, 240)), atBottom(tall(20, 240))], [false, true], `${side}: dark top, bright bottom`);
+  }
+  // The side matters: a photo bright on the left only.
+  const wide = { data: new Uint8ClampedArray(32 * 40 * 4), width: 32, height: 40 };
+  for (let y = 0; y < 40; y++) for (let x = 0; x < 32; x++) { const v = x < 13 ? 250 : 10; wide.data.set([v, v, v, 255], (y * 32 + x) * 4); }
+  assert.equal(needsNameScrim(spotLuminance(wide, nameSpotRect(32, 40, 0.4, 0.5, 'left'))), true, 'left-aligned over the bright side');
+  assert.equal(needsNameScrim(spotLuminance(wide, nameSpotRect(32, 40, 0.4, 0.5, 'right'))), false, 'right-aligned over the dark side');
+  ok('a name over the bright part of the photo needs the shadow, over the dark part does not (top / bottom, left / right)');
 }
 
 console.log(`\nAll ${passed} hero-luminance checks passed.`);

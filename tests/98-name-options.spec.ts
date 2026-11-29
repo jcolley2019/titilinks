@@ -530,10 +530,12 @@ test.describe('TP.F4 — the hub and Social Platforms controls', () => {
     await p.getByRole('button', { name: 'Beside the name', exact: true }).click();
     await expect.poll(async () => (await canvas()).handleSameLine, { message: 'beside previews' }).toBe(true);
 
-    // Layout tab: Alignment only. The name, handle and icons always stay on the
-    // fade, so there is no "Where the name sits" row and no "Below the photo".
+    // Layout tab: Alignment (NAME.MOVE.1: three chips — Left, Center and the Pro
+    // Right; spec 105 covers Right, Name position and Name size). There is no
+    // "Where the name sits" row and no "Below the photo".
     await p.getByRole('button', { name: 'Layout', exact: true }).click();
     await expect(p.getByText('Alignment', { exact: true })).toBeVisible();
+    for (const side of ['left', 'center', 'right']) await expect(p.getByTestId(`name-align-${side}`), `the ${side} chip`).toBeVisible();
     await expect(p.getByText('Where the name sits', { exact: true }), 'the placement row is gone').toHaveCount(0);
     await expect(p.getByRole('button', { name: 'Below the photo', exact: true }), 'and so is its button').toHaveCount(0);
     await p.getByRole('button', { name: 'Center', exact: true }).click();

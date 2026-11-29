@@ -11,8 +11,10 @@
 import type { LookValues } from '@/lib/page-look';
 
 /** TP.F4 — the Name & Handle hub's arrangement choices (theme_json.look.options),
- *  read by the canvas through resolveLookWithDraft. */
-export type HeaderLookDraft = Partial<Pick<LookValues, 'nameAlign' | 'showHandle' | 'handlePosition'>>;
+ *  read by the canvas through resolveLookWithDraft. NAME.MOVE.1 adds the moved
+ *  name: its placement, its height on the photo and its size. */
+export type HeaderLookDraft = Partial<Pick<LookValues,
+  'nameAlign' | 'showHandle' | 'handlePosition' | 'namePlacement' | 'nameY' | 'nameScale'>>;
 
 export interface HeaderDraft {
   displayName?: string;

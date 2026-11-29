@@ -73,6 +73,9 @@ export default function Editor() {
   const [profileDashboardOpen, setProfileDashboardOpen] = useState(false);
   // Opens the dashboard straight to the Video Profile menu (hero video pencil).
   const [openVideoProfile, setOpenVideoProfile] = useState(false);
+  // NAME.MOVE.1: opens the dashboard straight to the Name & Handle hub (a tap on
+  // the moved name on the canvas). A counter, so every tap is a new request.
+  const [nameHubRequest, setNameHubRequest] = useState(0);
   // TL.AI.LINKS.1: the Suggest Links (AI) dialog, opened from the links block's
   // "Suggest with AI" door on the phone. Pro-gated inside the dialog itself.
   const [suggestAiOpen, setSuggestAiOpen] = useState(false);
@@ -348,6 +351,14 @@ export default function Editor() {
   // ── Block Actions ──
 
   const handleEditBlock = (blockId: string) => {
+    // NAME.MOVE.1: the canvas's name card is not a block. Its id is the header
+    // card id EditableProfileView already uses; a tap on a moved name sends it
+    // through this same door, and it opens the Name & Handle hub.
+    if (blockId === '__name_handle__') {
+      setNameHubRequest((n) => n + 1);
+      setProfileDashboardOpen(true);
+      return;
+    }
     const block = allBlocks.find((b) => b.id === blockId);
     if (!block) return;
     // The block.title field is overloaded for some block types (it stores a
@@ -891,6 +902,7 @@ export default function Editor() {
         onEditingBlockChange={setPanelEditingId}
         editingBlock={editingBlock}
         openVideoProfile={openVideoProfile}
+        openNameHubRequest={nameHubRequest}
         onVideoPosDraft={setVideoPosDraft}
         onDraftChange={handleDraftChange}
         onTitleDraftChange={handleTitleDraftChange}

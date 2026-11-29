@@ -56,8 +56,10 @@ export type LookThemeId = (typeof LOOK_THEMES)[number];
 
 const PAGE_STYLES = ['hero', 'full_bleed', 'sheet', 'band'] as const satisfies readonly StoredPageStyle[];
 const PHOTO_TREATMENTS = ['fade', 'clean', 'shade', 'twoTone'] as const;
+// 'photo' (NAME.MOVE.1): the name is placed on the photo and travels with the
+// page — it still lives in the scrolling content; nothing is pinned.
 const NAME_PLACEMENTS = ['page', 'below', 'photo'] as const;
-const NAME_ALIGNS = ['left', 'center'] as const;
+const NAME_ALIGNS = ['left', 'center', 'right'] as const;
 const NAME_SCALES = ['normal', 'wordmark', 'large', 'poster'] as const;
 const LETTERINGS = ['normal', 'caps', 'wide'] as const;
 const ROLE_LINES = ['off', 'above', 'beside'] as const;
@@ -82,6 +84,12 @@ export interface LookValues {
   photoTreatment: (typeof PHOTO_TREATMENTS)[number];
   namePlacement: (typeof NAME_PLACEMENTS)[number];
   nameAlign: (typeof NAME_ALIGNS)[number];
+  /** NAME.MOVE.1 — a string holding an integer '0'..'100': how far up its
+   *  allowed travel a name placed on the photo sits (0 = lowest, 100 =
+   *  highest). Read only when namePlacement is 'photo'. */
+  nameY: string;
+  /** 'large' and 'poster' render only when namePlacement is 'photo';
+   *  'wordmark' is not built and renders as normal. */
   nameScale: (typeof NAME_SCALES)[number];
   lettering: (typeof LETTERINGS)[number];
   roleLine: (typeof ROLE_LINES)[number];
@@ -141,6 +149,8 @@ export interface LookOptionDef {
 
 const isCatalogFont = (v: string) => FONT_OPTIONS.some((o) => o.value === v);
 const isItemId = (v: string) => v.trim().length > 0 && v.length <= 64;
+/** nameY's open values: the integers 1-100, written plainly ('0' is its listed choice). */
+const isNameHeight = (v: string) => /^(?:[1-9]\d?|100)$/.test(v);
 
 /**
  * THE option table — section I of the plan, row for row (Free/Pro marks as
@@ -163,8 +173,12 @@ export const LOOK_OPTIONS: { readonly [K in LookOptionKey]: LookOptionDef } = {
     panel: 'Name & Handle → Layout', brick: 'F4, F8',
   },
   nameAlign: {
-    home: { at: 'look' }, choices: NAME_ALIGNS, today: 'center', pro: [],
-    panel: 'Layout', brick: 'F4',
+    home: { at: 'look' }, choices: NAME_ALIGNS, today: 'center', pro: ['right'],
+    panel: 'Layout', brick: 'F4, NAME.MOVE.1',
+  },
+  nameY: {
+    home: { at: 'look' }, choices: ['0'], accepts: isNameHeight, today: '0', pro: [],
+    panel: 'Layout', brick: 'NAME.MOVE.1',
   },
   nameScale: {
     home: { at: 'look' }, choices: NAME_SCALES, today: 'normal', pro: ['wordmark', 'large', 'poster'],
@@ -253,7 +267,7 @@ export const LOOK_OPTIONS: { readonly [K in LookOptionKey]: LookOptionDef } = {
  *  pageStyle, look or typography). The rest live on a block or a link and
  *  resolve through resolveLookOption. */
 export const PAGE_LOOK_KEYS = [
-  'pageStyle', 'photoTreatment', 'namePlacement', 'nameAlign', 'nameScale', 'lettering',
+  'pageStyle', 'photoTreatment', 'namePlacement', 'nameAlign', 'nameY', 'nameScale', 'lettering',
   'roleLine', 'showHandle', 'handlePosition', 'taglineSize', 'followButton', 'statusPill',
   'nameFont', 'iconsStyle', 'iconsAlign', 'iconsPlacement', 'dockedLink', 'emailField',
   'mediaFrame',

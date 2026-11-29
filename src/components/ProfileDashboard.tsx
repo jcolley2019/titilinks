@@ -140,6 +140,9 @@ interface ProfileDashboardProps {
   /** When set with `open`, the panel opens directly into the Video Profile menu
    *  (driven by the hero video pencil). */
   openVideoProfile?: boolean;
+  /** NAME.MOVE.1 — a counter: each increment, with `open`, opens the Name &
+   *  Handle hub (a tap on the moved name on the canvas). */
+  openNameHubRequest?: number;
   /** FIX.MEDIA.1 — live hero-video framing, reported while a slider is being
    *  dragged so the page preview moves with it instead of waiting on the
    *  debounced save. Null when the Video Profile panel is closed. */
@@ -177,13 +180,17 @@ interface ProfileDashboardProps {
 // Layout tab and handle rows write theme_json.look through writeLookOptions.
 type TypoTab = 'name' | 'layout' | 'font' | 'color' | 'effects';
 
-// TP.F4 — the three look options the hub edits, all free. Seeded from the saved
-// look (resolveLook, no plan = what is saved).
+// TP.F4 — the look options the hub edits. Seeded from the saved look
+// (resolveLook, no plan = what is saved). NAME.MOVE.1 adds the moved name: its
+// placement, its height on the photo and its size — Pro, like nameAlign 'right'.
 type HubArrangement = Required<HeaderLookDraft>;
 const arrangementOf = (look: ResolvedLook): HubArrangement => ({
   nameAlign: look.nameAlign,
   showHandle: look.showHandle,
   handlePosition: look.handlePosition,
+  namePlacement: look.namePlacement,
+  nameY: look.nameY,
+  nameScale: look.nameScale,
 });
 
 // Everything the hub owns, as one snapshot. Seeded when the hub opens; the live
@@ -495,6 +502,7 @@ export function ProfileDashboard({
   onEditingBlockChange,
   editingBlock,
   openVideoProfile,
+  openNameHubRequest = 0,
   onVideoPosDraft,
   onDraftChange,
   onTitleDraftChange,
@@ -760,6 +768,16 @@ export function ProfileDashboard({
     if (open && openVideoProfile) setVideoProfileOpen(true);
   }, [open, openVideoProfile]);
 
+  // NAME.MOVE.1: a tap on the moved name on the canvas opens the Name & Handle
+  // hub. A counter, handled once per increment, so reopening the panel some
+  // other way does not land in the hub again.
+  const nameHubHandled = useRef(0);
+  useEffect(() => {
+    if (!open || openNameHubRequest === nameHubHandled.current) return;
+    nameHubHandled.current = openNameHubRequest;
+    setNameFxOpen(true);
+  }, [open, openNameHubRequest]);
+
   const handleVideoRemove = async () => {
     const existingTheme = (themeJson as any) || {};
     const existingHero = { ...(existingTheme[heroConfigKey] || {}) };
@@ -947,6 +965,18 @@ export function ProfileDashboard({
     const existingHeader = existingTheme.headerConfig || {};
     const existingTypo = existingTheme.typography || {};
     const nextName = nameDraft.trim();
+    // NAME.MOVE.1 (ruling 3): checked again here. A NEW or CHANGED Pro value is
+    // never written for a plan that lacks it (the lock also refuses once a plan
+    // read has failed); the value the hub opened with is written instead, so a
+    // downgraded owner's saved Pro values are carried through untouched.
+    const arrangementToSave = Object.fromEntries(
+      (Object.keys(arrangementDraft) as (keyof HubArrangement)[]).map((k) => [
+        k,
+        arrangementDraft[k] !== hubSeed.arrangement[k] && planLock.lookLocked(k, arrangementDraft[k])
+          ? hubSeed.arrangement[k]
+          : arrangementDraft[k],
+      ]),
+    ) as HubArrangement;
     const update: Record<string, unknown> = {
       // TP.F4: the merged theme_json goes through writeLookOptions (the one
       // look writer) — same single update, today's values stored as absent.
@@ -965,7 +995,7 @@ export function ProfileDashboard({
           },
         },
         typography: { ...existingTypo, font: fontDraft, text_effect: fxDraft },
-      }, arrangementDraft),
+      }, arrangementToSave),
     };
     if (nextName !== hubSeed.displayName) update.display_name = nextName;
     const { error } = await supabase.from('pages').update(update).eq('id', pageId);
@@ -994,8 +1024,9 @@ export function ProfileDashboard({
       spacingNameHandle: spacingNameHandleDraft,
       spacingHandleIcons: spacingHandleIconsDraft,
       spacingIconsContent: spacingIconsContentDraft,
-      arrangement: arrangementDraft,
+      arrangement: arrangementToSave,
     });
+    setArrangementDraft(arrangementToSave);
     // Await the refetch before dropping the draft: clearing first would let the
     // preview fall back to the stale themeJson prop and flash the old values.
     await Promise.resolve(onRefresh());
@@ -2142,7 +2173,10 @@ export function ProfileDashboard({
                           aria-label={t('typoHub.showHandle')}
                         />
                       </div>
-                      {arrangementDraft.showHandle !== 'off' && (
+                      {/* NAME.MOVE.1: a moved name has no line to share, so the row
+                          hides, as it does when the handle is off. */}
+                      {arrangementDraft.showHandle !== 'off'
+                        && !(arrangementDraft.namePlacement === 'photo' && !planLock.lookLocked('namePlacement', 'photo')) && (
                         <div>
                           <p className="text-white/40 text-[10px] mb-1">{t('typoHub.handlePosition')}</p>
                           <div className="grid grid-cols-2 gap-2">
@@ -2205,26 +2239,103 @@ export function ProfileDashboard({
                     </div>
                   )}
 
-                  {/* TP.F4 — Layout: the name's alignment. The name, handle and
-                      icons always stay on the fade; the 'below' placement is
-                      reachable only by a stored value. One column; chips in the
-                      Effects tab's style. */}
-                  {typoTab === 'layout' && (
-                    <div className="space-y-5">
-                      <div>
-                        <p className="text-xs uppercase tracking-widest text-white/50 mb-2">{t('typoHub.alignment')}</p>
-                        <div className="grid grid-cols-2 gap-2">
-                          {([['left', 'typoHub.alignLeft'], ['center', 'typoHub.alignCenter']] as const).map(([v, labelKey]) => (
-                            <button key={v} type="button" aria-pressed={arrangementDraft.nameAlign === v}
-                              onClick={() => patchArrangement({ nameAlign: v })}
-                              className={hubChipClass(arrangementDraft.nameAlign === v)}>
-                              {t(labelKey)}
-                            </button>
-                          ))}
+                  {/* TP.F4 — Layout: the name's alignment. The 'below' placement
+                      is reachable only by a stored value. One column; chips in the
+                      Effects tab's style.
+                      NAME.MOVE.1 — the movable name (Pro): Alignment gains Right,
+                      then Name position (Default, a height slider, Top / Middle /
+                      Bottom) and Name size. Draft-only like every hub control.
+                      An owner without premiumThemes is locked to Default: the Pro
+                      controls are dimmed with a lock, and a tap raises the upsell
+                      and changes nothing. Saved Pro values show pressed and locked;
+                      Default, Left, Center and Normal always work. */}
+                  {typoTab === 'layout' && (() => {
+                    const placed = arrangementDraft.namePlacement === 'photo';
+                    const height = placed ? Number(arrangementDraft.nameY) : 0;
+                    const size = placed && (arrangementDraft.nameScale === 'large' || arrangementDraft.nameScale === 'poster')
+                      ? arrangementDraft.nameScale : 'normal';
+                    // One lock for all of it: the plan lacks the look (never while it loads).
+                    const locked = planLock.lookLocked('namePlacement', 'photo');
+                    const pro = (patch: Partial<HubArrangement>) => (locked ? planLock.upsell('moveName') : patchArrangement(patch));
+                    const chip = (testId: string, label: string, active: boolean, isPro: boolean, onTap: () => void) => (
+                      <button key={testId} type="button" data-testid={testId} aria-pressed={active}
+                        data-locked={isPro && locked ? 'true' : undefined}
+                        title={isPro && locked ? planLock.hint('moveName') : undefined}
+                        onClick={onTap}
+                        className={`${hubChipClass(active)} flex min-w-0 items-center justify-center gap-1 ${isPro && locked ? 'opacity-50' : ''}`}>
+                        {isPro && locked && <Lock className="h-3 w-3 flex-shrink-0" />}
+                        <span className="min-w-0 truncate">{label}</span>
+                      </button>
+                    );
+                    return (
+                      <div className="space-y-5" data-name-layout="">
+                        <div>
+                          <p className="text-xs uppercase tracking-widest text-white/50 mb-2">{t('typoHub.alignment')}</p>
+                          <div className="grid grid-cols-3 gap-2">
+                            {([['left', 'typoHub.alignLeft'], ['center', 'typoHub.alignCenter'], ['right', 'typoHub.alignRight']] as const).map(([v, labelKey]) =>
+                              chip(`name-align-${v}`, t(labelKey), arrangementDraft.nameAlign === v, v === 'right',
+                                () => (v === 'right' ? pro({ nameAlign: v }) : patchArrangement({ nameAlign: v }))))}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2 mb-2">
+                            <p className="min-w-0 truncate text-xs uppercase tracking-widest text-white/50">{t('typoHub.namePosition')}</p>
+                            {locked && (
+                              <button type="button" data-testid="name-pos-pro" className="flex-shrink-0" onClick={() => planLock.upsell('moveName')}>
+                                <PlanLockTag hint={planLock.hint('moveName')} />
+                              </button>
+                            )}
+                          </div>
+                          <div className="space-y-3">
+                            <div className="grid grid-cols-1">
+                              {chip('name-pos-default', t('typoHub.positionDefault'), !placed, false,
+                                () => { if (placed) patchArrangement({ namePlacement: 'page', nameY: '0', nameScale: 'normal' }); })}
+                            </div>
+                            <div>
+                              <div className="flex items-center justify-between gap-2 mb-0.5">
+                                <span className="min-w-0 truncate text-white/40 text-[10px]">{t('typoHub.positionHeight')}</span>
+                                <span data-testid="name-pos-value" className="flex-shrink-0 text-white/40 text-[10px]">
+                                  {placed ? `${height}%` : t('typoHub.positionDefault')}
+                                </span>
+                              </div>
+                              <div className="relative">
+                                <input
+                                  type="range" min={0} max={100} step={1} value={height}
+                                  data-testid="name-pos-slider"
+                                  data-locked={locked ? 'true' : undefined}
+                                  disabled={locked}
+                                  aria-label={t('typoHub.positionHeight')}
+                                  onChange={(e) => pro({ namePlacement: 'photo', nameY: String(Number(e.target.value)) })}
+                                  className={`block w-full accent-[#C9A55C] ${locked ? 'opacity-50' : ''}`}
+                                />
+                                {/* A disabled range takes no tap: this takes it, for the upsell. */}
+                                {locked && (
+                                  <button type="button" aria-label={planLock.hint('moveName')} title={planLock.hint('moveName')}
+                                    onClick={() => planLock.upsell('moveName')} className="absolute inset-0 w-full" />
+                                )}
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2">
+                              {([['top', 'typoHub.positionTop', 100], ['middle', 'typoHub.positionMiddle', 50], ['bottom', 'typoHub.positionBottom', 0]] as const).map(([v, labelKey, to]) =>
+                                chip(`name-pos-${v}`, t(labelKey), placed && height === to, true,
+                                  () => pro({ namePlacement: 'photo', nameY: String(to) })))}
+                            </div>
+                          </div>
+                        </div>
+                        <div>
+                          <p className="text-xs uppercase tracking-widest text-white/50 mb-2">{t('typoHub.nameScale')}</p>
+                          <div className="grid grid-cols-3 gap-2">
+                            {([['normal', 'typoHub.scaleNormal'], ['large', 'typoHub.scaleLarge'], ['poster', 'typoHub.scalePoster']] as const).map(([v, labelKey]) =>
+                              chip(`name-size-${v}`, t(labelKey), size === v, v !== 'normal',
+                                () => (v === 'normal'
+                                  ? patchArrangement({ nameScale: v })
+                                  // Large or Poster on an un-moved name moves it to Bottom first.
+                                  : pro(placed ? { nameScale: v } : { nameScale: v, namePlacement: 'photo', nameY: '0' }))))}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  )}
+                    );
+                  })()}
 
                   {typoTab === 'font' && (
                     <div className="space-y-2">

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, cloneElement, type ReactElement } from 'react';
+import { useState, useRef, useEffect, cloneElement, lazy, Suspense, type ReactElement } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { usePlanLock } from '@/hooks/usePlanLock';
@@ -71,6 +71,7 @@ import { cn, randomUUID } from '@/lib/utils';
 import { isEffectivelyGated } from '@/lib/adult-gate';
 import { safeHref } from '@/lib/safe-url';
 import { sampleHeroBand, needsNameScrim } from '@/lib/hero-luminance';
+import type { MovedNameProps, NameGeometry } from '@/components/MovedName';
 import { resolveHeroWindowFraming } from '@/lib/hero-window';
 import { pictureFitSeed, pictureFitSourceAspect } from '@/lib/picture-fit';
 import { readHeroEnhance, writeHeroEnhance, type HeroEnhance } from '@/lib/hero-enhance';
@@ -1094,6 +1095,24 @@ const HERO_EXTRA = 60;       // px added to hero height; gradient follows down w
 const HEADER_BELOW_TOP = 12;
 const HANDLE_BESIDE_GAP = 8; // TP.F4 — handlePosition 'beside': px between the name and the @handle
 const HEADER_SIDE_INSET = '1.5rem'; // the public header's side padding; the canvas cards mirror it for left / beside / side-aligned icons
+// NAME.MOVE.1 — a name placed on the photo (look.options.namePlacement 'photo').
+// It is rendered by components/MovedName, a chunk only a page with a moved name
+// downloads; these are the numbers it works from. Every limit is measured from
+// the hero box's LAYOUT slot, never from the box as painted (the phone-width
+// editor paints it 8 px under its slot at rest).
+const MovedName = lazy(() => import('@/components/MovedName'));
+const NAME_GEOMETRY: NameGeometry = {
+  topClear: 64,          // px from the slot's top to the name's upper limit: the 56 px top bar + 8
+  aboveHeroEnd: 117,     // px from the default name's top down to the slot's bottom edge: 85 above the panel top + the panel's 2rem overlap
+  heroExtra: HERO_EXTRA, // the hero box's own height (50% of the viewport + HERO_EXTRA) ...
+  heroMax: 500 + HERO_EXTRA, // ... and its maxHeight
+  // Edit canvas: the camera / pencil column in the hero box, which the content
+  // panel (and so the name) paints over. The moved name is cut out of its
+  // rectangle at rest so the buttons stay in view and clickable: 68 to 172 px
+  // down the slot (to 180 in the phone-width editor), and the 36 px by which
+  // the column (48 wide, 12 from the edge) reaches into the name's box.
+  camera: [68, 180, 36],
+};
 
 // MEDIA.PHOTO.1 — the boxes the hero paints into, for srcset/sizes (visitor path).
 // The page column is the default device preset wide (402px); the hero fills it. The
@@ -1117,6 +1136,7 @@ function NameHandleCard({
   align = 'center',
   showHandle = true,
   handleBeside = false,
+  moved,
 }: {
   page: any;
   chrome: ChromeTokens;
@@ -1125,9 +1145,14 @@ function NameHandleCard({
   gapNameHandle: number;
   // TP.F4 — the look's nameAlign / showHandle / handlePosition. The defaults
   // render today's card exactly.
-  align?: 'center' | 'left';
+  align?: 'center' | 'left' | 'right';
   showHandle?: boolean;
   handleBeside?: boolean;
+  // NAME.MOVE.1 — set when the name is placed on the photo. The name is then
+  // text exactly where visitors see it (a stacked Poster name cannot be an
+  // input) and a tap on it opens the Name & Handle hub; the input stays in the
+  // card, hidden, holding the default spot so the handle and icons do not move.
+  moved?: Omit<MovedNameProps, 'text' | 'nameSize' | 'textStyle' | 'hold'>;
   // Text-effect style (shadow/outline) for the name + handle. Carries no layout
   // properties, so it spreads over the text styles without moving anything.
   nameFx?: React.CSSProperties;
@@ -1154,14 +1179,16 @@ function NameHandleCard({
 
   // TP.F4 — the arrangement. Left and beside mirror the public header's side
   // padding (the canvas card has none today, and a centred line needs none).
+  // NAME.MOVE.1: right joins left; a moved name always takes the public inset.
   const left = align === 'left';
-  const inset = left || handleBeside;
+  const flexSide = left ? 'flex-start' : align === 'right' ? 'flex-end' : 'center';
+  const inset = align !== 'center' || handleBeside || !!moved;
   const contentStyle: React.CSSProperties = inset
-    ? { paddingTop: HEADER_NAME_TOP, textAlign: left ? 'left' : 'center', paddingLeft: HEADER_SIDE_INSET, paddingRight: HEADER_SIDE_INSET }
+    ? { paddingTop: HEADER_NAME_TOP, textAlign: align, paddingLeft: HEADER_SIDE_INSET, paddingRight: HEADER_SIDE_INSET }
     : { paddingTop: HEADER_NAME_TOP, textAlign: 'center' };
   const stackStyle: React.CSSProperties = handleBeside
-    ? { display: 'flex', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: left ? 'flex-start' : 'center', columnGap: HANDLE_BESIDE_GAP }
-    : { display: 'flex', flexDirection: 'column', alignItems: left ? 'flex-start' : 'center' };
+    ? { display: 'flex', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: flexSide, columnGap: HANDLE_BESIDE_GAP }
+    : { display: 'flex', flexDirection: 'column', alignItems: flexSide };
 
   const nameInput = (
     <input
@@ -1179,7 +1206,7 @@ function NameHandleCard({
       }}
       onBlur={() => onDisplayNameChange(localDisplayName)}
       placeholder={`@${page.handle}`}
-      className={`font-bold mb-0 bg-transparent border-0 outline-none ${handleBeside ? 'text-left' : left ? 'text-left w-full' : 'text-center w-full'}`}
+      className={`font-bold mb-0 bg-transparent border-0 outline-none ${handleBeside ? 'text-left' : left ? 'text-left w-full' : align === 'right' ? 'text-right w-full' : 'text-center w-full'}`}
       style={{
         fontSize: localNameSize,
         lineHeight: 1,
@@ -1218,6 +1245,16 @@ function NameHandleCard({
                 {localDisplayName || `@${page.handle}`}
               </span>
             </span>
+          ) : moved ? (
+            <Suspense fallback={nameInput}>
+              <MovedName
+                {...moved}
+                text={localDisplayName || `@${page.handle}`}
+                nameSize={localNameSize}
+                textStyle={{ color: resolvedNameColor, textShadow: 'none', ...nameFx }}
+                hold={nameInput}
+              />
+            </Suspense>
           ) : nameInput}
           {showHandle && (
             <p style={{ fontSize: localHandleSize, color: localHandleColor === '#ffffff99' ? 'var(--handle-default, rgba(255,255,255,1))' : localHandleColor, textShadow: 'none', ...nameFx, margin: 0, marginTop: handleBeside ? 0 : gapNameHandle }}>
@@ -2234,12 +2271,20 @@ export function EditableProfileView({
   // open Name & Handle hub draft (L4) is written over the saved record first,
   // so a draft and a saved value take one path. Today's values are the
   // defaults below, and each only branches the render when it differs.
-  const pageLook = resolveLookWithDraft(page.theme_json, headerDraft, selectedMode, visitorPlan);
+  // NAME.MOVE.1: the edit canvas resolves at the OWNER's plan once it is read
+  // (usePlanLock: undefined while it loads = what is saved), so a locked owner's
+  // canvas shows the free look their visitors get.
+  const pageLook = resolveLookWithDraft(page.theme_json, headerDraft, selectedMode, editMode ? planLock.lookPlan : visitorPlan);
   // 'below' counts only on a hero page: a full-screen page renders it as 'page'.
   const nameBelow = pageLook.namePlacement === 'below' && !isFullBleedTheme(theme);
-  const nameLeft = pageLook.nameAlign === 'left';
+  const nameAlign = pageLook.nameAlign;
+  const nameFlex = nameAlign === 'left' ? 'flex-start' : nameAlign === 'right' ? 'flex-end' : 'center';
+  // NAME.MOVE.1: 'photo' = the name is placed on the photo, nameY (0-100) up its
+  // travel, and may be Large or Poster (nameScale). Only the name moves.
+  const nameMoved = pageLook.namePlacement === 'photo';
   const handleShown = pageLook.showHandle !== 'off';
-  const handleBeside = pageLook.handlePosition === 'beside';
+  // A moved name leaves no line for the handle to share: beside renders as under.
+  const handleBeside = pageLook.handlePosition === 'beside' && !nameMoved;
   const iconsAlign: IconsAlign = pageLook.iconsAlign;
   // An in-progress hub font draft (L4) wins; resolveFontFamily returns undefined
   // for an absent draft, so the saved font is the fallback.
@@ -2449,6 +2494,22 @@ export function EditableProfileView({
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [heroImage, heroAnalysisUrl, editMode, heroBandWindowed, heroBoxMeasured, heroBandKey]);
+  // NAME.MOVE.1: a MOVED name asks the same question of the photo where the name
+  // sits, on the edit canvas too, so the creator sees what visitors see (the
+  // handle keeps the rule and the band above). MovedName takes the sample: the
+  // same picture the two effects above read — the whole photo, or the part a
+  // windowed hero's box shows once that box is measured. The shadow is the
+  // default name's; MovedName leaves it off when an Effects choice is in force.
+  const movedName = nameMoved ? {
+    y: pageLook.nameY,
+    scale: pageLook.nameScale,
+    side: nameAlign,
+    geo: NAME_GEOMETRY,
+    shadow: NAME_SCRIM_SHADOW,
+    heroBox: heroContainerRef,
+    photo: heroBandWindowed && heroContainerAspect == null ? '' : heroAnalysisUrl,
+    crop: heroBandWindowed && heroContainerAspect != null ? pictureFitSeed(heroWindowJson, heroContainerAspect).crop : null,
+  } : null;
   const heroCoverScale = heroFitEffective === 'fit'
     ? 1
     : (heroBoxWindowFraming ? windowPaintScale(heroBoxMedia) : null) ?? coverOverflow(heroPhotoAspect, heroContainerAspect);
@@ -2887,11 +2948,26 @@ export function EditableProfileView({
             // TP.F4: left aligns this card inside the side padding (icons and the
             // page switcher keep the wrapper's centring); beside puts the handle
             // on the name's line, wrapping under it when the name is too long.
+            // NAME.MOVE.1: right joins left, and the handle takes the name's side.
             const scrimStyle: React.CSSProperties = handleBeside
-              ? { paddingTop: HEADER_NAME_TOP, display: 'flex', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: nameLeft ? 'flex-start' : 'center', columnGap: HANDLE_BESIDE_GAP, ...(nameLeft ? { textAlign: 'left' as const } : {}) }
-              : { paddingTop: HEADER_NAME_TOP, display: 'flex', flexDirection: 'column' as const, alignItems: nameLeft ? 'flex-start' : 'center', ...(nameLeft ? { textAlign: 'left' as const } : {}) };
+              ? { paddingTop: HEADER_NAME_TOP, display: 'flex', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: nameFlex, columnGap: HANDLE_BESIDE_GAP, ...(nameAlign !== 'center' ? { textAlign: nameAlign } : {}) }
+              : { paddingTop: HEADER_NAME_TOP, display: 'flex', flexDirection: 'column' as const, alignItems: nameFlex, ...(nameAlign !== 'center' ? { textAlign: nameAlign } : {}) };
             if (id === '__name_handle__') return (
               <div key={id} data-name-scrim={heroIsLight ? 'on' : 'off'} style={scrimStyle}>
+                {/* NAME.MOVE.1: a name placed on the photo. Its normal spot is held
+                    inside MovedName (and by the fallback while that loads), so
+                    the handle and the icons stay where they are; its legibility
+                    shadow is judged where it sits. */}
+                {movedName ? (
+                  <Suspense fallback={<div style={{ height: (headerConfig.nameSize ?? 28) * 1.5 }} />}>
+                    <MovedName
+                      {...movedName}
+                      text={page.display_name || `@${page.handle}`}
+                      nameSize={headerConfig.nameSize ?? 28}
+                      textStyle={{ color: headerNameColor, textShadow: 'none', ...nameFx }}
+                    />
+                  </Suspense>
+                ) : (
                 <h1
                   className="font-bold mb-0"
                   style={{
@@ -2906,6 +2982,7 @@ export function EditableProfileView({
                 >
                   {page.display_name || `@${page.handle}`}
                 </h1>
+                )}
                 {handleShown && (
                   <p
                     style={{
@@ -3096,9 +3173,12 @@ export function EditableProfileView({
                     draftDisplayName={headerDraft?.displayName}
                     nameFx={editNameFx}
                     gapNameHandle={headerSpacing.nameHandle}
-                    align={pageLook.nameAlign}
+                    align={nameAlign}
                     showHandle={handleShown}
                     handleBeside={handleBeside}
+                    // NAME.MOVE.1: the moved name. A tap on it opens the Name &
+                    // Handle hub through the door the icon row uses.
+                    moved={movedName ? { ...movedName, onTap: () => onBlockEdit('__name_handle__') } : undefined}
                     localNameSize={localNameSize}
                     localHandleSize={localHandleSize}
                     localNameColor={localNameColor}

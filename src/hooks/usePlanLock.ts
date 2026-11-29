@@ -31,7 +31,7 @@ import {
 } from '@/lib/plan-gate';
 import type { LookOptionKey } from '@/lib/page-look';
 
-export type LockFeature = LockedBlockFeature | 'page2' | 'customFonts' | 'linkAnimations';
+export type LockFeature = LockedBlockFeature | 'page2' | 'customFonts' | 'linkAnimations' | 'moveName';
 
 const COPY: Record<LockFeature, { title: string; hint: string }> = {
   carousel: { title: 'dashboard.carouselProTitle', hint: 'editor.planLock.carousel' },
@@ -39,6 +39,8 @@ const COPY: Record<LockFeature, { title: string; hint: string }> = {
   page2: { title: 'dashboard.pages.twoPagesProTitle', hint: 'editor.planLock.page2' },
   customFonts: { title: 'fonts.proTitle', hint: 'editor.planLock.font' },
   linkAnimations: { title: 'linksEditor.animations', hint: 'editor.planLock.animation' },
+  // NAME.MOVE.1 — placing, right-aligning and enlarging the name (premiumThemes).
+  moveName: { title: 'typoHub.moveNameProTitle', hint: 'editor.planLock.moveName' },
 };
 
 export function usePlanLock() {
@@ -59,10 +61,14 @@ export function usePlanLock() {
     animationLocked: (value: unknown): boolean =>
       ready && isAnimationLocked(plan, value),
     /** TP.F0: a saved premium-look value (src/lib/page-look.ts) visitors don't
-     *  get — a Pro choice without premiumThemes. No caller yet: the first
-     *  locked control (and its copy) arrives with the brick that shows it. */
+     *  get — a Pro choice without premiumThemes. First caller: the Name &
+     *  Handle hub's Layout tab (NAME.MOVE.1). */
     lookLocked: (key: LookOptionKey, value: unknown): boolean =>
       ready && isLookOptionLocked(plan, key, value),
+    /** NAME.MOVE.1: the plan the owner's edit canvas resolves the look with, so
+     *  it shows what visitors get. Undefined while the plan loads — resolveLook
+     *  then returns what is saved, and nothing flashes for a Pro owner. */
+    lookPlan: ready ? plan : undefined,
     /** The lock's full sentence — hover title, note and upsell description. */
     hint: (feature: LockFeature): string => t(COPY[feature].hint),
     /** The upgrade CTA for a locked item. */

@@ -8,8 +8,8 @@
 // switch a legibility scrim on only when that band is light.
 //
 // Pure maths lives here so it can be unit-tested without a browser
-// (scripts/hero-luminance.test.mjs); sampleHeroBand is the one DOM-touching
-// entry point and never throws — any failure (CORS taint, decode error,
+// (scripts/hero-luminance.test.mjs); loadHeroSample (and sampleHeroBand over
+// it) is the one DOM-touching entry point and never throws — any failure (CORS taint, decode error,
 // no document) resolves to null and the caller keeps the default (no scrim).
 
 /**
@@ -63,6 +63,22 @@ export function nameBandRect(w: number, h: number): PixelRect {
 }
 
 /**
+ * NAME.MOVE.1 — the spot a MOVED name sits over, in a w × h sample of what the
+ * hero box shows: the rows from the name's `top` to its `bottom` (fractions of
+ * the height, 0 = the box's top edge), and the left, middle or right 60% of
+ * the width — the side the name is aligned to. Whole pixels, never empty,
+ * always inside the sample. Pure.
+ */
+export function nameSpotRect(w: number, h: number, top: number, bottom: number, side: 'left' | 'center' | 'right'): PixelRect {
+  const width = Math.max(1, Math.round(w * BAND_WIDTH_FRACTION));
+  const x = side === 'left' ? 0 : side === 'right' ? w - width : Math.floor(w * BAND_LEFT_FRACTION);
+  // `|| 0`: a fraction that is not a number reads as the top edge.
+  const y = Math.max(0, Math.min(h - 1, Math.floor(h * top) || 0));
+  const end = Math.max(y + 1, Math.min(h, Math.ceil(h * bottom) || 0));
+  return { x, y, width, height: end - y };
+}
+
+/**
  * HERO.FIT.2 — the part of a naturalWidth × naturalHeight picture a window
  * (percent of it) covers, in pixels, clamped inside the picture. Null when the
  * window is unusable — the caller then samples the whole picture, as before.
@@ -109,18 +125,18 @@ export function loadCorsImage(src: string): Promise<HTMLImageElement | null> {
   });
 }
 
+type HeroWindow = { x: number; y: number; w: number; h: number };
+
 /**
- * Loads `src` with CORS, draws it to an offscreen canvas 32 px wide and returns
- * the mean luminance of the name band, or null on ANY failure. Never throws.
+ * Loads `src` with CORS and draws it to an offscreen canvas 32 px wide: the
+ * sample the luminance checks read (its 2D context; `.canvas` has the size).
+ * Null on ANY failure; never throws.
  *
  * HERO.FIT.2: with a `window` (percent of the picture — the part the hero box
- * shows), only that part is drawn, so the band is the band of what is on
- * screen. Without one the whole picture is sampled, exactly as before.
+ * shows), only that part is drawn, so the sample is what is on screen. Without
+ * one the whole picture is sampled, exactly as before.
  */
-export async function sampleHeroBand(
-  src: string,
-  window?: { x: number; y: number; w: number; h: number } | null,
-): Promise<number | null> {
+export async function loadHeroSample(src: string, window?: HeroWindow | null): Promise<CanvasRenderingContext2D | null> {
   try {
     if (!src || typeof document === 'undefined') return null;
     const img = await loadCorsImage(src);
@@ -135,7 +151,21 @@ export async function sampleHeroBand(
     if (!ctx) return null;
     if (part) ctx.drawImage(img, part.x, part.y, part.width, part.height, 0, 0, w, h);
     else ctx.drawImage(img, 0, 0, w, h);
-    const band = nameBandRect(w, h);
+    return ctx;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The mean luminance of the name band of `src` (the band behind the default
+ * name), or null on ANY failure. Never throws.
+ */
+export async function sampleHeroBand(src: string, window?: HeroWindow | null): Promise<number | null> {
+  try {
+    const ctx = await loadHeroSample(src, window);
+    if (!ctx) return null;
+    const band = nameBandRect(ctx.canvas.width, ctx.canvas.height);
     // getImageData throws SecurityError on a tainted canvas — caught below.
     const { data } = ctx.getImageData(band.x, band.y, band.width, band.height);
     return meanLuminance(data);

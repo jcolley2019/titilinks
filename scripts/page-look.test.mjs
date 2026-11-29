@@ -37,8 +37,11 @@ const EXPECTED = {
   pageStyle:      { today: 'hero',     free: ['hero', 'full_bleed'], pro: { sheet: 'full_bleed', band: 'hero' } },
   photoTreatment: { today: 'fade',     free: ['fade', 'clean'],      pro: { shade: 'fade', twoTone: 'fade' } },
   namePlacement:  { today: 'page',     free: ['page', 'below'],      pro: { photo: 'page' } },
-  nameAlign:      { today: 'center',   free: ['left', 'center'],     pro: {} },
+  nameAlign:      { today: 'center',   free: ['left', 'center'],     pro: { right: 'center' } },
   nameScale:      { today: 'normal',   free: ['normal'],             pro: all(['wordmark', 'large', 'poster'], 'normal') },
+  // NAME.MOVE.1: how far up its travel a name placed on the photo sits. An open
+  // choice like dockedLink: '0' is listed, the integers 1-100 are accepted (Pro).
+  nameY:          { today: '0',        free: ['0'],                  pro: all(['1', '9', '10', '50', '70', '99', '100'], '0'), open: true },
   lettering:      { today: 'normal',   free: ['normal'],             pro: all(['caps', 'wide'], 'normal') },
   roleLine:       { today: 'off',      free: ['off'],                pro: all(['above', 'beside'], 'off') },
   showHandle:     { today: 'on',       free: ['on', 'off'],          pro: {} },
@@ -148,7 +151,17 @@ for (const key of lookKeys) {
 }
 assert.equal(resolveLookOption('nameFont', 'custom:Brand Sans'), 'same', 'an uploaded font is not a catalog font');
 assert.equal(resolveLookOption('dockedLink', 'x'.repeat(65)), 'off', 'an overlong id is not a link id');
-ok('wrongly typed and unknown values resolve to today (an uploaded name font included)');
+// NAME.MOVE.1 — nameY is a string holding an integer '0'..'100', nothing else.
+for (const bad of ['101', '-1', '1.5', 7, '07', '+7', ' 7', '7 ', '1e1', '100.0', 'NaN', '', 1000, 0, null, undefined, true]) {
+  assert.equal(resolveLookOption('nameY', bad), '0', `nameY ${JSON.stringify(bad)} → '0'`);
+  assert.equal(resolveLook({ look: { v: 1, options: { namePlacement: 'photo', nameY: bad } } }, 'page1').nameY, '0', `nameY ${JSON.stringify(bad)} in a record → '0'`);
+  assert.equal(isLookProValue('nameY', bad), false, `nameY ${JSON.stringify(bad)} is not a value, so not Pro`);
+}
+for (let n = 0; n <= 100; n++) {
+  assert.equal(resolveLookOption('nameY', String(n)), String(n), `nameY '${n}' is a value`);
+  assert.equal(isLookProValue('nameY', String(n)), n !== 0, `nameY '${n}': every accepted value but today's is Pro`);
+}
+ok('wrongly typed and unknown values resolve to today (an uploaded name font included; nameY takes only the integers 0-100 as strings)');
 
 // ── 3. Without a plan: what is saved ────────────────────────────────────────
 for (const key of KEYS) {
@@ -205,6 +218,30 @@ assert.deepEqual(
   'downgraded Cartel = today\'s page with Cartel colours and its free choices',
 );
 ok('a downgraded Cartel page keeps its colours and free choices; every Pro choice falls back');
+
+// NAME.MOVE.1 — the movable name as a Free owner's visitors get it: right →
+// center, photo → page, large / poster → normal, any nameY → '0'. The saved
+// record is not changed.
+for (const scale of ['large', 'poster']) {
+  for (const y of ['1', '50', '70', '100']) {
+    const moved = deepFreeze({
+      ...structuredClone(DEFAULT_THEME),
+      look: { v: 1, options: { nameAlign: 'right', namePlacement: 'photo', nameScale: scale, nameY: y, showHandle: 'off' } },
+    });
+    const movedJson = JSON.stringify(moved);
+    const asPro = resolveLook(moved, 'page1', 'pro');
+    assert.deepEqual([asPro.nameAlign, asPro.namePlacement, asPro.nameScale, asPro.nameY], ['right', 'photo', scale, y], `Pro keeps ${scale} at ${y}`);
+    const asSaved = resolveLook(moved, 'page1');
+    assert.deepEqual([asSaved.nameAlign, asSaved.namePlacement, asSaved.nameScale, asSaved.nameY], ['right', 'photo', scale, y], 'the owner canvas reads what is saved');
+    for (const plan of ['free', null, 'enterprise']) {
+      const asFree = resolveLook(moved, 'page1', plan);
+      assert.deepEqual({ ...asFree }, { ...todayLook, theme: null, palette: null, showHandle: 'off' },
+        `${String(plan)}: ${scale} at ${y}, right = today's page (the free handle switch stays)`);
+    }
+    assert.equal(JSON.stringify(moved), movedJson, 'the saved record is unchanged');
+  }
+}
+ok('a moved name resolves to the default page on Free (right → center, photo → page, large / poster → normal, nameY → 0); the record is untouched');
 
 // ── 5. Page style: unbuilt styles fall back exactly as today ────────────────
 // Today's rule, copied from resolveEffectivePageStyle before TP.F0.
@@ -304,7 +341,8 @@ ok('isLookOptionLocked locks exactly what a visitor is served the free value of,
     nameFont: 'playfair',               // home typography
     linkCard: 'grouped',                // home block
     itemCard: 'featured',               // home item
-    nameAlign: 'right',                 // not a choice
+    nameAlign: 'justify',               // not a choice
+    nameY: '101',                       // outside 0-100
     showHandle: false,                  // wrong type
     iconsAlign: 7,                      // wrong type
     notAnOption: 'x',
@@ -326,8 +364,19 @@ ok('isLookOptionLocked locks exactly what a visitor is served the free value of,
       else assert.deepEqual(out.look, { v: 1, options: { [key]: v } }, `${key}=${v} stored`);
     }
     assert.equal(writeLookOptions(base, { [key]: 'bogus value!' }).look?.options?.[key],
-      key === 'dockedLink' ? 'bogus value!' : undefined, `${key}: an unlisted value is ignored (a link id is the one open choice)`);
+      key === 'dockedLink' ? 'bogus value!' : undefined, `${key}: an unlisted value is ignored (a link id takes any short string)`);
   }
+  // The open choices: dockedLink (any link id) and nameY (the integers 1-100).
+  assert.deepEqual(LOOK_HOME_KEYS.filter((k) => typeof LOOK_OPTIONS[k].accepts === 'function').sort(), ['dockedLink', 'nameY'], 'the open look-home choices');
+  assert.deepEqual(writeLookOptions(base, { nameY: '70' }).look, { v: 1, options: { nameY: '70' } }, 'nameY 70 is stored');
+  assert.equal('look' in writeLookOptions(base, { nameY: '0' }), false, 'nameY 0 is today: nothing stored');
+  for (const bad of ['101', '-1', '1.5', 7, '07', '']) {
+    assert.equal('look' in writeLookOptions(base, { nameY: bad }), false, `nameY ${JSON.stringify(bad)} is never written`);
+  }
+  const movedRecord = writeLookOptions(base, { namePlacement: 'photo', nameY: '70', nameScale: 'poster', nameAlign: 'right' });
+  assert.deepEqual(movedRecord.look, { v: 1, options: { namePlacement: 'photo', nameY: '70', nameScale: 'poster', nameAlign: 'right' } }, 'a moved name is stored');
+  assert.equal('look' in writeLookOptions(movedRecord, { namePlacement: 'page', nameY: '0', nameScale: 'normal', nameAlign: 'center' }), false,
+    'Default puts every key back to today: the look key is removed');
   ok('only keys whose home is look, and only values the table allows, are written');
 
   // c. A value equal to today deletes the key; options empty + no theme/palette → no look key.
