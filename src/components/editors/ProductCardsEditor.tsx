@@ -33,6 +33,7 @@ import { toast } from 'sonner';
 import { Loader2, Plus, Trash2, ShoppingBag, ImagePlus, ShieldAlert, Crop } from 'lucide-react';
 import { useLanguage } from '@/hooks/useLanguage';
 import { translateContent } from '@/lib/content-i18n';
+import { openSampleDraft, type SampleHints } from '@/lib/sample-draft';
 import type { Tables } from '@/integrations/supabase/types';
 import { ITEM_CAPS, validateUrl } from '@/lib/validation';
 import { prepareImage, validateImageInput } from '@/lib/prepare-image';
@@ -127,6 +128,24 @@ export function ProductCardsEditor({ blockId, open, onOpenChange, onSave, panelM
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [items, setItems] = useState<ProductItem[]>([]);
+  // FIRST.RUN.1 — seeded sample products open EMPTY, their stored text shown
+  // as hints (src/lib/sample-draft.ts). Per item id: the hints, the row as
+  // stored, and the emptied draft it opened as. A sample nobody has typed into
+  // is saved as the row it is, so it stays a sample and never blocks a save.
+  const [samples, setSamples] = useState<Record<string, { hints: SampleHints; stored: ProductItem; opened: ProductItem }>>({});
+  const openSamples = (rows: ProductItem[], isSample: (row: ProductItem, index: number) => boolean = () => true) => {
+    const map: typeof samples = {};
+    const drafts = rows.map((row, index) => {
+      const { draft, hints } = isSample(row, index) ? openSampleDraft(row) : { draft: row, hints: null };
+      if (hints) map[row.id] = { hints, stored: row, opened: draft };
+      return draft;
+    });
+    return { drafts, map };
+  };
+  const untouchedSample = (item: ProductItem) => {
+    const from = samples[item.id];
+    return from && JSON.stringify(item) === JSON.stringify(from.opened) ? from : null;
+  };
   const [existingItems, setExistingItems] = useState<BlockItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [config, setConfig] = useState<ProductCardsConfig>({
@@ -189,7 +208,8 @@ export function ProductCardsEditor({ blockId, open, onOpenChange, onSave, panelM
       if (error) throw error;
 
       setExistingItems(data || []);
-      const loaded = (data || []).map(toProductItem);
+      const { drafts: loaded, map } = openSamples((data || []).map(toProductItem));
+      setSamples(map);
       setItems(loaded);
       markClean({ items: loaded, config: loadedConfig });
     } catch (error) {
@@ -323,8 +343,12 @@ export function ProductCardsEditor({ blockId, open, onOpenChange, onSave, panelM
   };
 
   const handleSave = async () => {
+    // FIRST.RUN.1 — what is written: the draft, or the stored row for a sample
+    // nobody typed into (its emptied draft is not something to validate or save).
+    const keptSample = items.map((item) => !!untouchedSample(item));
+    const toSave = items.map((item) => untouchedSample(item)?.stored ?? item);
     // Each product needs a title + a valid store link.
-    for (const item of items) {
+    for (const item of toSave) {
       if (!item.label.trim()) {
         toast.error(t('productCardsEditor.titleRequired'));
         setSelectedId(item.id);
@@ -354,8 +378,8 @@ export function ProductCardsEditor({ blockId, open, onOpenChange, onSave, panelM
       // stands in the DB, so the draft can take real ids after the loop (a
       // 'new-' id surviving the save is what inserted it twice on a re-save).
       const savedRows: BlockItem[] = [];
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i];
+      for (let i = 0; i < toSave.length; i++) {
+        const item = toSave[i];
         let imageUrl = item.image_url || null;
         if (item.imageFile) imageUrl = await uploadImage(item.imageFile);
 
@@ -407,7 +431,8 @@ export function ProductCardsEditor({ blockId, open, onOpenChange, onSave, panelM
       // TL.PROD.ADD.3 — the draft becomes the saved shape: real ids, uploaded
       // image_url, no pending files. existingItems and the dirty baseline come
       // from the same rows, so a second Save neither re-inserts nor is enabled.
-      const saved = savedRows.map(toProductItem);
+      const { drafts: saved, map } = openSamples(savedRows.map(toProductItem), (_row, index) => keptSample[index]);
+      setSamples(map);
       setExistingItems(savedRows);
       setItems(saved);
       markClean({ items: saved, config });
@@ -547,14 +572,15 @@ export function ProductCardsEditor({ blockId, open, onOpenChange, onSave, panelM
                           <ShoppingBag className="h-7 w-7 text-white/30" />
                         </div>
                       )}
-                      {item.badge && (
+                      {/* An untouched sample's tile keeps showing the sample. */}
+                      {(item.badge || untouchedSample(item)?.hints.badge) && (
                         <span className="absolute top-1.5 left-1.5 z-[1] text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#C9A55C] text-[#0e0c09]">
-                          {tc(item.badge)}
+                          {tc(item.badge || untouchedSample(item)?.hints.badge)}
                         </span>
                       )}
-                      {item.label && (
+                      {(item.label || untouchedSample(item)?.hints.label) && (
                         <span className="absolute inset-x-0 bottom-0 z-[1] px-2 pb-1.5 pt-5 text-left bg-gradient-to-t from-black/75 to-transparent">
-                          <span className="block truncate text-[11px] font-semibold text-white">{tc(item.label)}</span>
+                          <span className="block truncate text-[11px] font-semibold text-white">{tc(item.label || untouchedSample(item)?.hints.label)}</span>
                         </span>
                       )}
                       <button
@@ -596,7 +622,7 @@ export function ProductCardsEditor({ blockId, open, onOpenChange, onSave, panelM
                       ref={titleInputRef}
                       value={selected.label}
                       onChange={(e) => updateItem(selected.id, { label: e.target.value })}
-                      placeholder={t('productCardsEditor.productNamePlaceholder')}
+                      placeholder={tc(samples[selected.id]?.hints.label) || t('productCardsEditor.productNamePlaceholder')}
                       className="h-9 text-sm"
                     />
                   </div>
@@ -656,7 +682,7 @@ export function ProductCardsEditor({ blockId, open, onOpenChange, onSave, panelM
                       <Input
                         value={selected.badge || ''}
                         onChange={(e) => updateItem(selected.id, { badge: e.target.value })}
-                        placeholder={t('productCardsEditor.badgePlaceholder')}
+                        placeholder={tc(samples[selected.id]?.hints.badge) || t('productCardsEditor.badgePlaceholder')}
                         className="h-9 text-sm"
                       />
                     </div>

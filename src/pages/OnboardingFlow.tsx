@@ -615,6 +615,15 @@ export default function OnboardingFlow() {
   // the phone renders an in-memory projection of what step 3 will create; once
   // the page exists the read-only hook swaps in the real rows.
   const isLgUp = useIsLgUp();
+  // FIRST.RUN.1 — phone width: the steps scroll with the window, and the window
+  // kept its position when the step changed, so a step reached from the bottom
+  // of the last one opened scrolled down with its top bar and heading cut off
+  // (measured at 390x664: step 4 opened 117-175px down). Every step now opens
+  // at its top, instantly. The desktop branch scrolls its own panel: untouched.
+  useEffect(() => {
+    if (isLgUp) return;
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [state.currentStep, isLgUp]);
   const { can, showBadge } = useEntitlements();
   // PROMO.TOGGLE.1: free is always branded; paid tiers follow the owner's
   // setting — the same line the editor uses, so the preview brands identically.

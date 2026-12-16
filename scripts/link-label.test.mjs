@@ -5,7 +5,7 @@
 // Run: `npx tsx scripts/link-label.test.mjs`.
 
 import assert from 'node:assert/strict';
-import { looksLikeUrl, displayLabel, labelFromUrl } from '../src/lib/link-label';
+import { looksLikeUrl, displayLabel, labelFromUrl, cleanPulledTitle } from '../src/lib/link-label';
 
 let passed = 0;
 const ok = (m) => { passed++; console.log(`ok ${m}`); };
@@ -109,6 +109,62 @@ const ok = (m) => { passed++; console.log(`ok ${m}`); };
   assert.equal(naive('https://www.pinterest.com/pin/1/', 'https://www.pinterest.com/pin/1/'),
     'https://www.pinterest.com/pin/1/', 'the pre-1d behaviour: the raw URL renders');
   ok('inverted, loosened and absent rules each reproduce the defect');
+}
+
+// ── FIRST.RUN.1 — the title pulled from a pasted link ───────────────────────
+{
+  const LONG = '10 Ways to Grow Your Audience in 2027 | Acme Marketing Blog';
+  // The three ruled examples.
+  assert.equal(cleanPulledTitle(LONG, { siteName: 'Acme Marketing Blog' }),
+    '10 Ways to Grow Your Audience in 2027', 'the site name after " | " goes');
+  assert.equal(cleanPulledTitle('Acme - Pricing', { siteName: 'Acme' }), 'Pricing',
+    'the site name before " - " goes');
+  assert.equal(cleanPulledTitle('Rock - Paper - Scissors', { siteName: 'Games Inc' }),
+    'Rock - Paper - Scissors', 'a dash that is not the site name is the title');
+
+  // Every separator, either end, any case.
+  for (const sep of [' | ', ' · ', ' – ', ' — ', ' - ']) {
+    assert.equal(cleanPulledTitle(`Spring Sale${sep}ACME`, { siteName: 'Acme' }), 'Spring Sale', `trailing "${sep}"`);
+    assert.equal(cleanPulledTitle(`acme${sep}Spring Sale`, { siteName: 'Acme' }), 'Spring Sale', `leading "${sep}"`);
+  }
+  assert.equal(cleanPulledTitle('Acme | Spring Sale | Acme', { siteName: 'Acme' }), 'Spring Sale', 'both ends');
+  // A hyphen inside a word is not a separator.
+  assert.equal(cleanPulledTitle('Self-care tips - Acme', { siteName: 'Acme' }), 'Self-care tips', 'word hyphens stay');
+
+  // The host's brand stands in for a site name the page did not give.
+  assert.equal(cleanPulledTitle('Pricing — Acme', { url: 'https://www.acme.com/pricing' }), 'Pricing', 'brand from the host');
+  assert.equal(cleanPulledTitle('Big Shop | Bigshop', { url: 'https://bigshop.co.uk/x' }), 'Big Shop', 'brand under a two-part suffix');
+  assert.equal(cleanPulledTitle('Acme Corp - About', { siteName: null, url: 'acmecorp.com' }), 'About', 'spaces ignored against the host');
+
+  // No site name: only a last " | " segment goes; nothing else is guessed.
+  assert.equal(cleanPulledTitle('How to Bake Bread | The Daily Loaf'), 'How to Bake Bread', 'a last pipe segment, no site name');
+  assert.equal(cleanPulledTitle('One | Two | Three'), 'One | Two', 'only the LAST pipe segment');
+  assert.equal(cleanPulledTitle('Rock - Paper - Scissors'), 'Rock - Paper - Scissors', 'dashes are never guessed at');
+  assert.equal(cleanPulledTitle('The Daily Loaf | How to Bake Bread', { url: 'https://example.org/a' }), 'The Daily Loaf',
+    'no site name, no brand match: the last pipe segment only');
+  assert.equal(cleanPulledTitle('Pipes | Explained', { siteName: 'Plumbing Weekly' }), 'Pipes | Explained',
+    'a site name that matches nothing removes nothing');
+
+  // Whitespace collapses; 60 characters at a word boundary, ending in an ellipsis.
+  assert.equal(cleanPulledTitle('  Hello \n  big   world  '), 'Hello big world', 'whitespace collapses');
+  const seventy = 'The quick brown fox jumps over the lazy dog and then keeps running far';
+  const capped = cleanPulledTitle(seventy);
+  assert.equal(capped, 'The quick brown fox jumps over the lazy dog and then keeps…', 'cut at a word boundary');
+  assert.ok(capped.length <= 60, `capped length ${capped.length} <= 60`);
+  assert.ok(capped.endsWith('…') && !capped.endsWith(' …'), 'ends with the ellipsis, no space before it');
+  const sixty = 'x'.repeat(60);
+  assert.equal(cleanPulledTitle(sixty), sixty, 'exactly 60 is left alone');
+  const oneWord = cleanPulledTitle('y'.repeat(80));
+  assert.equal(oneWord, 'y'.repeat(59) + '…', 'one long word is cut hard');
+
+  // Never empty from a non-empty title.
+  assert.equal(cleanPulledTitle('Acme', { siteName: 'Acme' }), 'Acme', 'the title IS the site name: kept');
+  assert.equal(cleanPulledTitle('Acme | Acme', { siteName: 'Acme' }), 'Acme', 'nothing but the site name: one kept');
+  assert.equal(cleanPulledTitle(' | Acme', { siteName: 'Acme' }), '| Acme', 'no real title beside it: kept as written');
+  assert.equal(cleanPulledTitle(''), '', 'empty stays empty');
+  assert.equal(cleanPulledTitle(null), '', 'null is empty');
+  assert.equal(cleanPulledTitle('   '), '', 'whitespace is empty');
+  ok('cleanPulledTitle: site name off either end, pipe fallback, 60-character cap, never empty');
 }
 
 console.log(`\nAll ${passed} link-label checks passed.`);

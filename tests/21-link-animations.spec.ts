@@ -23,7 +23,9 @@ const DESKTOP = { width: 1440, height: 1000 };
 const LINKS_BLOCK_ID = 'anim-links-block';
 const ITEM_ID = 'anim-item-1';
 const ITEM_LABEL = 'Animate Me';
-const ITEM_URL = 'https://example.com/anim';
+// A real host: an example.com item with no image is a sample, and the editor opens a sample
+// empty with Save off (FIRST.RUN.1), so its animation pick would never be saved.
+const ITEM_URL = 'https://fixture.titilinks.test/anim';
 
 const wantsObject = (route: Route) =>
   (route.request().headers()['accept'] || '').includes('application/vnd.pgrst.object+json');

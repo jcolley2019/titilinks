@@ -72,3 +72,66 @@ export function labelFromUrl(url: string | null | undefined): string {
   if (!raw) return 'Link';
   return hostnameOf(raw) || raw;
 }
+
+// ── FIRST.RUN.1 — the title pulled from a pasted link ───────────────────────
+// A page's own <title> is written for a browser tab: "Headline | Site name".
+// On a link card the site name is noise and the whole thing is too long. This
+// is the ONE cleaner; LinksEditor's applyMeta is its only caller.
+
+const PULLED_TITLE_MAX = 60;
+/** " | ", " · ", " – ", " — " or " - ": a separator only with a space each side. */
+const TITLE_SEPARATOR = /(\s(?:\||·|–|—|-)\s)/;
+const SECOND_LEVEL_SUFFIX = new Set(['co', 'com', 'org', 'net', 'gov', 'edu', 'ac']);
+
+/** Letters and digits only, lower case: "Acme Corp" and "acmecorp" compare equal. */
+const brandKey = (value: string): string => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+
+/** The brand label of a host: "acme" for shop.acme.com, "bigshop" for bigshop.co.uk. */
+function hostBrand(url: string | null | undefined): string {
+  const parts = hostnameOf(url).split('.').filter(Boolean);
+  if (parts.length < 2) return '';
+  const last = parts.length - 1;
+  const twoPartSuffix = parts.length >= 3 && parts[last].length === 2 && SECOND_LEVEL_SUFFIX.has(parts[last - 1]);
+  return parts[twoPartSuffix ? last - 2 : last - 1] || '';
+}
+
+/**
+ * A pulled page title, made fit for a link card.
+ * - A segment at either end that is the site's own name (the page's siteName,
+ *   or the brand in its host) goes, when one of the separators above sets it off.
+ * - With no siteName to go by and nothing matched, only a last " | " segment goes.
+ * - Whitespace collapses; over 60 characters it is cut at a word and ends "…".
+ * - A title with content never comes back empty.
+ */
+export function cleanPulledTitle(
+  title: string | null | undefined,
+  source: { siteName?: string | null; url?: string | null } = {},
+): string {
+  const original = (title ?? '').replace(/\s+/g, ' ').trim();
+  if (!original) return '';
+
+  const siteKey = brandKey(source.siteName ?? '');
+  const hostKey = brandKey(hostBrand(source.url));
+  const isSite = (segment: string) => {
+    const key = brandKey(segment);
+    return !!key && (key === siteKey || key === hostKey);
+  };
+
+  // Segments at even indexes, the separators that joined them at odd ones.
+  const parts = original.split(TITLE_SEPARATOR);
+  let start = 0;
+  let end = parts.length - 1;
+  let matched = false;
+  while (end - start >= 2 && isSite(parts[end])) { end -= 2; matched = true; }
+  while (end - start >= 2 && isSite(parts[start])) { start += 2; matched = true; }
+  if (!matched && !siteKey && end - start >= 2 && parts[end - 1].trim() === '|') end -= 2;
+
+  const cleaned = parts.slice(start, end + 1).join('').trim() || original;
+  if (cleaned.length <= PULLED_TITLE_MAX) return cleaned;
+
+  // Room for the "…": cut at the last word that fits, or mid-word when the
+  // title is one unbroken run.
+  const room = cleaned.slice(0, PULLED_TITLE_MAX - 1);
+  const atWord = /\s/.test(cleaned[PULLED_TITLE_MAX - 1]) ? room : room.replace(/\s+\S*$/, '');
+  return `${(atWord.trim() || room).replace(/[\s|·–—\-,:;]+$/, '')}…`;
+}

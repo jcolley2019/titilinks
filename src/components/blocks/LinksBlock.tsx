@@ -28,7 +28,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { translateContent } from '@/lib/content-i18n';
 import { LinkButton } from '@/components/LinkButton';
 import { gatedHref, isGated } from '@/lib/adult-gate';
-import { leadingIconFor, useProfileAvatar } from './link-leading-icon';
+import { linkVisuals, useProfileAvatar } from './link-leading-icon';
 import { displayLabel } from '@/lib/link-label';
 import type { BlockStyleConfig } from '@/lib/theme-defaults';
 import { planLinkLayout, VALID_SIZES, type ItemSize } from '@/lib/link-layout';
@@ -258,7 +258,7 @@ export function LinksBlock({
         accessibleLabel={sj?.hide_title === true ? tc(displayLabel(item.label, item.url)) : undefined}
         title={tc(shownLabel)}
         subtitle={item.subtitle ? tc(item.subtitle) : undefined}
-        media={item.image_url ? { kind: 'image', src: item.image_url } : undefined}
+        {...linkVisuals(item, profileAvatar)}
         meta={
           item.is_adult && item.badge
             ? `18+ · ${tc(item.badge)}`
@@ -270,14 +270,6 @@ export function LinksBlock({
         }
         size={renderSize}
         span={span}
-        socialIcon={leadingIconFor({
-          url: item.url,
-          iconSource: sj?.icon_source as string | undefined,
-          hasImage: !!item.image_url,
-          avatarUrl: profileAvatar,
-          iconColor: sj?.icon_color as string | undefined,
-          iconImage: sj?.icon_image as string | undefined,
-        })}
         onClick={(e) => handleClick(e, item)}
       />
     );

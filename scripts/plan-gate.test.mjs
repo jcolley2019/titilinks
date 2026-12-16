@@ -11,6 +11,7 @@ import {
   isAnimationLocked,
   isFontLocked,
   isLookOptionLocked,
+  lockHidesBlock,
   lockedBlockFeature,
   visiblePageCount,
 } from '../src/lib/plan-gate';
@@ -180,6 +181,23 @@ for (const plan of PLAN_ORDER) {
   assert.equal(isFontLocked(plan, 'custom:X'), gateFontForVisitor(plan, 'custom:X') !== 'custom:X', `${plan}: font`);
 }
 ok('owner lock == visitor gate on every tier');
+
+// FIRST.RUN.1 — which lock takes the block off the visitor's page entirely.
+// Email capture is dropped; a carousel still renders, as links. The predicate
+// and gateBlocksForVisitor are checked against each other, not asserted apart.
+{
+  const blocks = [
+    { type: 'carousel', title: null, items: [{ style_json: null }] },
+    { type: 'email_subscribe', title: null, items: [{ style_json: null }] },
+  ];
+  const seen = gateBlocksForVisitor('free', blocks);
+  assert.equal(lockHidesBlock('emailSubscribe'), true, 'email capture: hidden from visitors');
+  assert.equal(lockHidesBlock('carousel'), false, 'carousel: still rendered');
+  assert.equal(lockHidesBlock('emailSubscribe'), seen.length === 1 && seen[0].type === 'links',
+    'the gate drops exactly the block the predicate calls hidden');
+  assert.equal(lockHidesBlock(null), false, 'no lock hides nothing');
+}
+ok('lockHidesBlock: emailSubscribe yes, carousel no, in step with the visitor gate');
 
 // ── 6. premiumThemes (TP.F0) — the premium look ─────────────────────────────
 // The look's table and resolver are src/lib/page-look.ts (scripts/

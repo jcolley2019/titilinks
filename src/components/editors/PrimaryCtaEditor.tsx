@@ -27,6 +27,7 @@ import { toast } from 'sonner';
 import { Loader2, MousePointer, Palette, ChevronDown, ChevronUp, Lock } from 'lucide-react';
 import { useLanguage } from '@/hooks/useLanguage';
 import { translateContent } from '@/lib/content-i18n';
+import { openSampleDraft, type SampleHints } from '@/lib/sample-draft';
 import type { Tables } from '@/integrations/supabase/types';
 import { DEFAULT_BLOCK_STYLE, type BlockStyleConfig } from '@/lib/theme-defaults';
 import { useEntitlements } from '@/hooks/useEntitlements';
@@ -91,6 +92,9 @@ export function PrimaryCtaEditor({ blockId, open, onOpenChange, onSave, panelMod
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [existingItem, setExistingItem] = useState<BlockItem | null>(null);
+  // FIRST.RUN.1 — the seeded sample's stored text, shown as hints while its
+  // fields open empty (src/lib/sample-draft.ts). Null for a real button.
+  const [sampleHints, setSampleHints] = useState<SampleHints | null>(null);
   const [styleConfig, setStyleConfig] = useState<BlockStyleConfig>(DEFAULT_BLOCK_STYLE);
   const [styleExpanded, setStyleExpanded] = useState(false);
 
@@ -175,14 +179,19 @@ export function PrimaryCtaEditor({ blockId, open, onOpenChange, onSave, panelMod
 
       if (data) {
         setExistingItem(data);
+        // FIRST.RUN.1 — a sample opens empty; the emptied form is the clean
+        // baseline below, so opening and closing it writes nothing.
+        const { draft, hints } = openSampleDraft(data);
+        setSampleHints(hints);
         form.reset({
-          label: data.label,
-          url: data.url,
-          subtitle: data.subtitle || '',
-          badge: data.badge || '',
+          label: draft.label,
+          url: draft.url,
+          subtitle: draft.subtitle || '',
+          badge: draft.badge || '',
         });
       } else {
         setExistingItem(null);
+        setSampleHints(null);
         form.reset({
           label: '',
           url: '',
@@ -249,6 +258,8 @@ export function PrimaryCtaEditor({ blockId, open, onOpenChange, onSave, panelMod
       }
 
       markClean({ fields: data, style: styleConfig });
+      // What was typed is now the button: the sample's hints go with the sample.
+      setSampleHints(null);
       toast.success(t('primaryCtaEditor.saveSuccess'));
       onSave?.();
       onOpenChange(false);
@@ -410,7 +421,7 @@ export function PrimaryCtaEditor({ blockId, open, onOpenChange, onSave, panelMod
             </Label>
             <Input
               id="label"
-              placeholder={t('primaryCtaEditor.shopNowPlaceholder')}
+              placeholder={tc(sampleHints?.label) || t('primaryCtaEditor.shopNowPlaceholder')}
               {...form.register('label')}
             />
             {form.formState.errors.label && (
@@ -436,7 +447,7 @@ export function PrimaryCtaEditor({ blockId, open, onOpenChange, onSave, panelMod
             <Label htmlFor="subtitle">{t('primaryCtaEditor.subtitle')}</Label>
             <Input
               id="subtitle"
-              placeholder={t('primaryCtaEditor.subtitlePlaceholder')}
+              placeholder={tc(sampleHints?.subtitle) || t('primaryCtaEditor.subtitlePlaceholder')}
               {...form.register('subtitle')}
             />
             {form.formState.errors.subtitle && (
@@ -448,7 +459,7 @@ export function PrimaryCtaEditor({ blockId, open, onOpenChange, onSave, panelMod
             <Label htmlFor="badge">{t('primaryCtaEditor.badge')}</Label>
             <Input
               id="badge"
-              placeholder={t('primaryCtaEditor.badgePlaceholder')}
+              placeholder={tc(sampleHints?.badge) || t('primaryCtaEditor.badgePlaceholder')}
               {...form.register('badge')}
             />
             {form.formState.errors.badge && (

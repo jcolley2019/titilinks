@@ -1346,7 +1346,7 @@ export const translations: Record<Language, Record<string, string>> = {
     'editor.sampleTag.hint': 'Sample items show only here. Replace them with your own links or images to publish them, or turn the block off.',
     // TL.PLAN.ENFORCE.3 — saved Pro items a Free owner sees locked in the editor.
     'editor.planLock.carousel': 'Carousel is a Pro feature. Visitors see these cards as plain links until you upgrade. You can still move or hide this block.',
-    'editor.planLock.emailSubscribe': "Email capture is a Pro feature. Visitors don't see this form until you upgrade. You can still move or hide this block.",
+    'editor.planLock.emailSubscribe': "Email capture is a Pro feature. Visitors don't see this form until you upgrade. Your settings are kept, and you can still move this block.",
     'editor.planLock.page2': 'Your second page is a Pro feature. Visitors see only page 1 until you upgrade. You can still turn page 2 off in Pages.',
     'editor.planLock.font': 'Custom fonts are a Pro feature. Visitors see the default font until you upgrade.',
     'editor.planLock.animation': 'Animations are a Pro feature. Visitors see no motion until you upgrade.',
@@ -1538,6 +1538,7 @@ export const translations: Record<Language, Record<string, string>> = {
     'sections.empty': 'No sections yet. Add content to build your page.',
     'sections.statusShown': 'Shown on your page',
     'sections.statusHidden': 'Hidden',
+    'sections.statusLocked': 'Pro · not shown to visitors',
     'sections.bothPages': 'Both pages',
     'wizard.q1Title': 'What describes you best?',
     'wizard.q1Subtitle': 'Pick the closest match',
@@ -3325,7 +3326,7 @@ export const translations: Record<Language, Record<string, string>> = {
     'editor.sampleTag.hint': 'Los elementos de muestra solo se ven aquí. Reemplázalos con tus propios enlaces o imágenes para publicarlos, o desactiva el bloque.',
     // TL.PLAN.ENFORCE.3 — elementos Pro guardados que un dueño Free ve bloqueados en el editor.
     'editor.planLock.carousel': 'El carrusel es una función Pro. Tus visitantes ven estas tarjetas como enlaces simples hasta que actualices. Aún puedes mover u ocultar este bloque.',
-    'editor.planLock.emailSubscribe': 'La captura de correos es una función Pro. Tus visitantes no ven este formulario hasta que actualices. Aún puedes mover u ocultar este bloque.',
+    'editor.planLock.emailSubscribe': 'La captura de correos es una función Pro. Tus visitantes no ven este formulario hasta que actualices. Tu configuración se conserva y aún puedes mover este bloque.',
     'editor.planLock.page2': 'La segunda página es una función Pro. Tus visitantes solo ven la página 1 hasta que actualices. Aún puedes desactivar la página 2 en Páginas.',
     'editor.planLock.font': 'Las fuentes personalizadas son una función Pro. Tus visitantes ven la fuente predeterminada hasta que actualices.',
     'editor.planLock.animation': 'Las animaciones son una función Pro. Tus visitantes no ven movimiento hasta que actualices.',
@@ -3517,6 +3518,7 @@ export const translations: Record<Language, Record<string, string>> = {
     'sections.empty': 'Aún no hay secciones. Agrega contenido para crear tu página.',
     'sections.statusShown': 'Visible en tu página',
     'sections.statusHidden': 'Oculta',
+    'sections.statusLocked': 'Pro · no visible para visitantes',
     'sections.bothPages': 'Ambas páginas',
     'wizard.q1Title': '¿Qué te describe mejor?',
     'wizard.q1Subtitle': 'Elige la opción más parecida',

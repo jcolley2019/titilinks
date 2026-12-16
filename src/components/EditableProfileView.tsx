@@ -1436,6 +1436,7 @@ function SortablePreviewCard({
   isDragActive,
   theme,
   lockHint,
+  onLockedToggle,
 }: {
   block: BlockWithItems;
   onEdit: () => void;
@@ -1451,10 +1452,16 @@ function SortablePreviewCard({
   /** TL.PLAN.ENFORCE.3: set = the owner's plan locks this block — the caller
    *  has pointed onEdit at the upsell; the card dims and carries the PRO pill. */
   lockHint?: string;
+  /** FIRST.RUN.1: set = the lock keeps this block off the page for visitors
+   *  (Email Capture on Free). The toggle is drawn off, a tap calls this (the
+   *  upsell) instead of onToggle, and the card dims as a switched-off block
+   *  does. is_enabled is never written. */
+  onLockedToggle?: () => void;
 }) {
   const { t } = useLanguage();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: block.id });
+  const shownOnPage = block.is_enabled && !onLockedToggle;
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -1471,7 +1478,7 @@ function SortablePreviewCard({
         'transition-all duration-200 ease-out',
         isDragging && 'shadow-2xl ring-1 ring-[#C9A55C]/60 scale-[1.01] z-50',
         isDragActive && !isDragging && 'opacity-50',
-        !block.is_enabled && 'opacity-40',
+        !shownOnPage && 'opacity-40',
       )}
     >
       {/* Control bar */}
@@ -1490,16 +1497,17 @@ function SortablePreviewCard({
         {countSampleItems(block) > 0 && <SampleTag count={countSampleItems(block)} total={block.items.length} color={chrome.textMuted} />}
         {/* Toggle */}
         <button
-          onClick={() => onToggle(!block.is_enabled)}
+          onClick={() => (onLockedToggle ? onLockedToggle() : onToggle(!block.is_enabled))}
+          data-toggle-state={onLockedToggle ? 'locked' : block.is_enabled ? 'on' : 'off'}
           className={cn(
             'w-[33px] h-[18px] rounded-full flex-shrink-0 p-[1.5px] transition-colors',
-            block.is_enabled ? 'bg-[#C9A55C]' : 'bg-white/20'
+            shownOnPage ? 'bg-[#C9A55C]' : 'bg-white/20'
           )}
         >
           <div
             className={cn(
               'h-[15px] w-[15px] rounded-full bg-white shadow-md transition-transform',
-              block.is_enabled ? 'translate-x-[15px]' : 'translate-x-0'
+              shownOnPage ? 'translate-x-[15px]' : 'translate-x-0'
             )}
           />
         </button>
@@ -3238,12 +3246,15 @@ export function EditableProfileView({
                   // TL.PLAN.ENFORCE.3: a saved Pro block the owner's plan lacks
                   // stays on the canvas, locked — opening it raises the upsell
                   // instead of its editor; drag and the on/off toggle still work.
+                  // FIRST.RUN.1: except a lock that keeps the block off the page
+                  // (Email Capture) — its toggle is drawn off and raises the upsell.
                   const lockFeature = planLock.blockLock(block.type);
                   return (
                     <SortablePreviewCard
                       key={block.id}
                       block={block}
                       lockHint={lockFeature ? planLock.hint(lockFeature) : undefined}
+                      onLockedToggle={lockFeature && planLock.blockHiddenByLock(block.type) ? () => planLock.upsell(lockFeature) : undefined}
                       onEdit={lockFeature ? () => planLock.upsell(lockFeature) : () => onBlockEdit(block.id)}
                       onToggle={(enabled) => onBlockToggle(block.id, enabled)}
                       onGalleryDelete={handleGalleryDelete}

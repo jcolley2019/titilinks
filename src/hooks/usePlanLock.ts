@@ -26,6 +26,7 @@ import {
   isFontLocked,
   isLookOptionLocked,
   lockedBlockFeature,
+  lockHidesBlock,
   visiblePageCount,
   type LockedBlockFeature,
 } from '@/lib/plan-gate';
@@ -53,6 +54,11 @@ export function usePlanLock() {
     /** The feature a saved block needs and the owner lacks — null = editable. */
     blockLock: (blockType: string): LockedBlockFeature | null =>
       ready ? lockedBlockFeature(plan, blockType) : null,
+    /** FIRST.RUN.1: the lock on this saved block keeps it off the page for
+     *  visitors (Email Capture), so its switch must not read as on. False for a
+     *  lock that still renders (carousel) and while the plan loads. */
+    blockHiddenByLock: (blockType: string): boolean =>
+      ready && lockHidesBlock(lockedBlockFeature(plan, blockType)),
     /** The owner has more pages than their plan shows visitors. */
     pagesLocked: (pageCount: number): boolean =>
       ready && visiblePageCount(plan, pageCount) < pageCount,

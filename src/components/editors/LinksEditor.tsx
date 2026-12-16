@@ -38,7 +38,7 @@ import { ITEM_CAPS, validateUrl } from '@/lib/validation';
 import { ThumbnailUpload } from './ThumbnailUpload';
 import { LinkButton } from '@/components/LinkButton';
 import { InlineColorPicker } from '@/components/ui/color-picker';
-import { leadingIconFor } from '@/components/blocks/link-leading-icon';
+import { leadingIconFor, linkVisuals } from '@/components/blocks/link-leading-icon';
 import { DEFAULT_BLOCK_STYLE, DEFAULT_THEME, type BlockStyleConfig } from '@/lib/theme-defaults';
 import { platformFromUrl } from '@/lib/platform-from-url';
 import { useEntitlements } from '@/hooks/useEntitlements';
@@ -55,7 +55,9 @@ import {
   parseWhatsAppUrl,
 } from '@/lib/whatsapp';
 import { isAdultPlatformLabel, isAdultUrl } from '@/lib/adult-gate';
-import { displayLabel, labelFromUrl, looksLikeUrl } from '@/lib/link-label';
+import { cleanPulledTitle, displayLabel, labelFromUrl, looksLikeUrl } from '@/lib/link-label';
+import { openSampleDraft, type SampleHints } from '@/lib/sample-draft';
+import { translateContent } from '@/lib/content-i18n';
 import { findPartnerId } from '@/lib/link-layout';
 import { cn } from '@/lib/utils';
 import { PhotoCropSheet } from './PhotoCropSheet';
@@ -77,6 +79,34 @@ function withPicture<T extends { image_url?: string | null; style_json?: Record<
   if ((card.image_url || null) === (url || null)) return card;
   return { ...card, image_url: url, style_json: writePictureFit(card.style_json, { mode: 'cover' }) };
 }
+
+/** FIRST.RUN.1 — a picture PULLED from a pasted link starts in "Fit whole
+ *  picture": a link preview usually carries its own words, and Fill would crop
+ *  them. The framing sheet is not opened. A card already showing this picture
+ *  is left exactly as it is (a saved card is never re-framed). */
+function withPulledPicture<T extends { image_url?: string | null; style_json?: Record<string, any> | null }>(card: T, url: string): T {
+  if ((card.image_url || null) === url) return card;
+  return { ...card, image_url: url, style_json: writePictureFit(card.style_json, { mode: 'fit', bg: null }) };
+}
+
+/** FIRST.RUN.1 — the pulled picture's own edge colour becomes the background
+ *  behind it, while the card still shows that picture in the Fit it was given
+ *  and no background has been chosen. */
+function withPulledEdge<T extends { image_url?: string | null; style_json?: Record<string, any> | null }>(card: T, url: string, bg: string | null): T {
+  if (!bg || card.image_url !== url) return card;
+  const now = resolvePictureFit(card.style_json, 1);
+  if (now.mode !== 'fit' || now.bg) return card;
+  return { ...card, style_json: writePictureFit(card.style_json, { mode: 'fit', bg }) };
+}
+
+/** The picture's edge colour, or null when it cannot be read in time (a remote
+ *  picture without CORS, a slow host). Never rejects. */
+const readPulledEdge = (url: string): Promise<string | null> => Promise.race([
+  analyzePictureEdge(url).then((read) => read?.edgeColor ?? null).catch(() => null),
+  new Promise<null>((resolve) => setTimeout(() => resolve(null), PICTURE_READ_CAP_MS)),
+]);
+
+const isCardSize = (size: string | null | undefined) => size === 'big' || size === 'small';
 
 type BlockItem = Tables<'block_items'>;
 
@@ -161,7 +191,16 @@ type SavedCards = { primary: LinkItem; partner: LinkItem | null };
 /** TL.LINKS.ADD.1 — what isDirty compares: both cards, every persisted field. */
 const dirtyKey = (a: LinkItem, b: LinkItem | null) => JSON.stringify({ a, b });
 
-type UnfurlMeta = { title?: string | null; image?: string | null; description?: string | null };
+type UnfurlMeta = { title?: string | null; image?: string | null; description?: string | null; siteName?: string | null };
+
+/** FIRST.RUN.1 — a slot that was opened from a seeded sample: its stored text
+ *  (the hints), the row as stored, and the emptied draft it opened as. */
+type OpenSample = { hints: SampleHints; stored: LinkItem; opened: LinkItem };
+const asOpenSample = (stored: LinkItem): { card: LinkItem; sample: OpenSample | null } => {
+  const { draft, hints } = openSampleDraft(stored);
+  // A card that was never saved has no stored text to hint at.
+  return { card: draft, sample: hints && !stored.id.startsWith('new-') ? { hints, stored, opened: draft } : null };
+};
 
 /** TL.LINKS.ADD.1 — the most Add/Save will wait for an unfurl before saving. */
 const SAVE_UNFURL_CAP_MS = 4000;
@@ -322,8 +361,19 @@ function LinkDetailPanel({
   const { can } = useEntitlements();
   const canAnimations = can('linkAnimations');
   const showUpsell = useProUpsell();
-  const [cardA, setCardA] = useState<LinkItem>(item);
-  const [cardB, setCardB] = useState<LinkItem | null>(partnerItem ?? null);
+  // FIRST.RUN.1 — a seeded sample opens EMPTY, its stored text shown as hints
+  // (src/lib/sample-draft.ts). The emptied draft is the dirty baseline, so
+  // opening and closing a sample writes nothing.
+  const tc = (text: string | null | undefined) => translateContent(text, t);
+  const [firstOpen] = useState(() => ({ a: asOpenSample(item), b: partnerItem ? asOpenSample(partnerItem) : null }));
+  const [cardA, setCardA] = useState<LinkItem>(firstOpen.a.card);
+  const [cardB, setCardB] = useState<LinkItem | null>(firstOpen.b?.card ?? null);
+  const [sample, setSample] = useState<Record<'a' | 'b', OpenSample | null>>({ a: firstOpen.a.sample, b: firstOpen.b?.sample ?? null });
+  /** The sample this slot still is: opened from one and not touched since. */
+  const untouchedSample = (slot: 'a' | 'b', card: LinkItem | null): OpenSample | null => {
+    const from = sample[slot];
+    return from && card && JSON.stringify(card) === JSON.stringify(from.opened) ? from : null;
+  };
   const [activeSlot, setActiveSlot] = useState<'a' | 'b'>(
     initialActiveSlot === 'b' && partnerItem ? 'b' : 'a',
   );
@@ -352,9 +402,13 @@ function LinkDetailPanel({
   // marks the existing URL as already-seen; titleEdited/imageEdited freeze a
   // field once the user edits it this session.
   const unfurlState = useRef<Record<'a' | 'b', { lastUrl: string; titleEdited: boolean; imageEdited: boolean }>>({
-    a: { lastUrl: normalizeUrl(item.url || ''), titleEdited: false, imageEdited: false },
-    b: { lastUrl: normalizeUrl(partnerItem?.url || ''), titleEdited: false, imageEdited: false },
+    a: { lastUrl: normalizeUrl(firstOpen.a.card.url || ''), titleEdited: false, imageEdited: false },
+    b: { lastUrl: normalizeUrl(firstOpen.b?.card.url || ''), titleEdited: false, imageEdited: false },
   });
+  // FIRST.RUN.1 — the picture each slot's link last answered with, and the
+  // read of its edge colour while that is still in flight (Save waits for it).
+  const pulled = useRef<Record<'a' | 'b', { url: string; image: string } | null>>({ a: null, b: null });
+  const edgeRead = useRef<Record<'a' | 'b', Promise<{ url: string; bg: string | null }> | null>>({ a: null, b: null });
   // TL.LINKS.ADD.1 — the unfurl request per slot, keyed by URL, so Add/Save can
   // await one the typing pause already started instead of firing a second.
   const unfurlRequest = useRef<Record<'a' | 'b', { url: string; promise: Promise<UnfurlMeta | null> } | null>>({
@@ -376,8 +430,14 @@ function LinkDetailPanel({
   const applyMeta = (card: LinkItem, st: { titleEdited: boolean; imageEdited: boolean }, meta: UnfurlMeta | null): LinkItem => {
     if (!meta) return card;
     let next = { ...card };
-    if (!st.titleEdited && meta.title && meta.title.trim()) next.label = meta.title.trim();
-    if (!st.imageEdited && meta.image) next = withPicture(next, meta.image);
+    // FIRST.RUN.1 — the page's own title, cleaned for a card (site name off, 60 characters).
+    if (!st.titleEdited && meta.title && meta.title.trim()) {
+      next.label = cleanPulledTitle(meta.title, { siteName: meta.siteName, url: card.url });
+    }
+    // FIRST.RUN.1 — a pulled picture belongs to a CARD, and starts in Fit. On
+    // a button the icon slot is the creator's choice ("Use link icon"), so the
+    // picture waits in `pulled` until the draft becomes a card (pickSize).
+    if (!st.imageEdited && meta.image && isCardSize(next.size)) next = withPulledPicture(next, meta.image);
     // Subtitle is user-only — never auto-filled from the link's OG description (it's optional).
     return next;
   };
@@ -406,14 +466,27 @@ function LinkDetailPanel({
 
   // Choose the size for the whole link group (Card A). Picking Small opens pair
   // mode (Card B slot appears); any other size closes it and drops Card B.
+  // FIRST.RUN.1 — the pulled picture follows the shape: a button drops one the
+  // creator did not choose (an uploaded, pasted or framed picture stays); a card
+  // with no picture takes the one its link answered with, in Fit.
   const pickSize = (key: 'big' | 'medium' | 'small' | 'button') => {
     setActiveSlot('a');
+    const st = unfurlState.current.a;
+    const got = pulled.current.a;
+    const reshape = (prev: LinkItem): LinkItem => {
+      if (st.imageEdited || !got) return prev;
+      if (isCardSize(key)) {
+        return !prev.image_url && got.url === normalizeUrl(prev.url) ? withPulledPicture(prev, got.image) : prev;
+      }
+      return prev.image_url === got.image ? withPicture(prev, null) : prev;
+    };
     if (key === 'small') {
-      setCardA(prev => ({ ...prev, size: 'small' }));
+      setCardA(prev => ({ ...reshape(prev), size: 'small' }));
     } else {
       setCardB(null);
-      setCardA(prev => ({ ...prev, size: key }));
+      setCardA(prev => ({ ...reshape(prev), size: key }));
     }
+    if (isCardSize(key) && got && !st.imageEdited && !cardA.image_url) framePulled('a', got.image);
   };
 
   // Tap the second slot: create an empty Small partner on first tap, then edit it.
@@ -444,16 +517,45 @@ function LinkDetailPanel({
     const r = unfurlRequest.current.a;
     unfurlRequest.current.a = unfurlRequest.current.b;
     unfurlRequest.current.b = r;
+    const p = pulled.current.a;
+    pulled.current.a = pulled.current.b;
+    pulled.current.b = p;
+    const e = edgeRead.current.a;
+    edgeRead.current.a = edgeRead.current.b;
+    edgeRead.current.b = e;
+    // A sample travels with its content: the slot it lands in opened from it.
+    setSample(prev => ({
+      a: prev.b ? { ...prev.b, opened: { ...prev.b.opened, size: 'small' } } : null,
+      b: prev.a ? { ...prev.a, opened: { ...prev.a.opened, size: 'small' } } : null,
+    }));
   };
 
   // Live-mirror the draft to the preview (single-card only). Pair mode suppresses
   // the partial mirror — the channel can't represent two cards — so the panel's
   // own two-slot preview shows the pair and the live preview refreshes on Save.
-  useEffect(() => { onDraftChange?.(isPair ? null : cardA); }, [cardA, isPair]);
+  // FIRST.RUN.1 — a sample nobody has typed into mirrors nothing: the canvas
+  // keeps showing the sample card, not the emptied draft.
+  const mirrorsDraft = !isPair && !untouchedSample('a', cardA);
+  useEffect(() => { onDraftChange?.(mirrorsDraft ? cardA : null); }, [cardA, mirrorsDraft]);
   useEffect(() => () => { onDraftChange?.(null); }, []);
+
+  // FIRST.RUN.1 — read the pulled picture's edge colour (capped) and give it to
+  // the card as its Fit background. A late answer for a picture that has since
+  // been replaced, or that the creator has since framed, is dropped.
+  const framePulled = (slot: 'a' | 'b', url: string) => {
+    const read = readPulledEdge(url).then((bg) => ({ url, bg }));
+    edgeRead.current[slot] = read;
+    void read.then(({ bg }) => {
+      if (edgeRead.current[slot] === read) edgeRead.current[slot] = null;
+      if (!bg || unfurlState.current[slot].imageEdited) return;
+      setSlot(slot, (c) => withPulledEdge(c, url, bg));
+    });
+    return read;
+  };
 
   // --- unfurl: auto-fill title + image from the active card's URL (best-effort) ---
   const handleUnfurl = async () => {
+    const slot = activeKey;
     const st = unfurlState.current[activeKey];
     const normalized = normalizeUrl(active.url);
     if (!/^https?:\/\//i.test(normalized)) return;            // only real web URLs
@@ -466,7 +568,10 @@ function LinkDetailPanel({
     try {
       const meta = await requestMeta(activeKey, normalized);
       if (!meta) return;
+      pulled.current[slot] = meta.image ? { url: normalized, image: meta.image } : null;
       setActive(prev => applyMeta(prev, st, meta));
+      const now = slot === 'b' ? cardsNow.current.b : cardsNow.current.a;
+      if (meta.image && !st.imageEdited && isCardSize(now?.size) && now?.image_url !== meta.image) framePulled(slot, meta.image);
     } catch {
       /* silent — autofill is best-effort, never blocks the user */
     } finally {
@@ -493,6 +598,21 @@ function LinkDetailPanel({
       if (value === null) delete next[key];
       else next[key] = value;
       return { ...prev, style_json: Object.keys(next).length ? next : null };
+    });
+  };
+
+  // FIRST.RUN.1 — on a button the icon slot is the creator's choice alone
+  // (off, Platform, Photo). A card picture the draft still carries would win
+  // that slot on the page, so making a choice clears it, through withPicture.
+  const setButtonIcon = (choice: { icon_source?: string | null; icon_image?: string | null }) => {
+    setActive(prev => {
+      const cleared = withPicture(prev, null);
+      const next: Record<string, any> = { ...(cleared.style_json || {}) };
+      for (const [key, value] of Object.entries(choice)) {
+        if (value == null) delete next[key];
+        else next[key] = value;
+      }
+      return { ...cleared, style_json: Object.keys(next).length ? next : null };
     });
   };
 
@@ -605,6 +725,8 @@ function LinkDetailPanel({
   };
 
   const applyPictureChoice = (slot: 'a' | 'b', src: string, choice: PictureFitChoice) => {
+    // A framing the creator chose is theirs: a pulled picture never replaces it.
+    unfurlState.current[slot].imageEdited = true;
     setSlot(slot, (c) => (c.image_url === src ? { ...c, style_json: writePictureFit(c.style_json, choice) } : c));
     setPictureSheet(null);
   };
@@ -745,8 +867,13 @@ function LinkDetailPanel({
   // unfurled, or its unfurl is still in flight, wait for it — capped at 4 s —
   // and fill the title/image the user has not touched. Best-effort: a timeout
   // or error saves the card as it is.
-  const unfurlBeforeSave = async (slot: 'a' | 'b', card: LinkItem): Promise<LinkItem> => {
+  const unfurlBeforeSave = async (slot: 'a' | 'b', given: LinkItem): Promise<LinkItem> => {
     const st = unfurlState.current[slot];
+    // FIRST.RUN.1 — a pulled picture whose edge colour is still being read:
+    // wait for it (capped), so the card is saved with its background.
+    const pending = edgeRead.current[slot];
+    const settled = pending ? await pending : null;
+    const card = settled && !st.imageEdited ? withPulledEdge(given, settled.url, settled.bg) : given;
     const normalized = normalizeUrl(card.url);
     if (!/^https?:\/\//i.test(normalized) || isWhatsAppUrl(normalized)) return card;
     if (st.titleEdited && st.imageEdited) return card;
@@ -759,12 +886,15 @@ function LinkDetailPanel({
         requestMeta(slot, normalized),
         new Promise<null>((resolve) => setTimeout(() => resolve(null), SAVE_UNFURL_CAP_MS)),
       ]);
+      if (meta) pulled.current[slot] = meta.image ? { url: normalized, image: meta.image } : null;
       const filled = applyMeta(card, st, meta);
-      if (filled !== card) {
-        if (slot === 'b') setCardB(prev => (prev ? applyMeta(prev, st, meta) : prev));
-        else setCardA(prev => applyMeta(prev, st, meta));
-      }
-      return filled;
+      if (filled === card) return card;
+      // A picture this save just pulled is framed before the row is written.
+      const image = filled.image_url && filled.image_url !== card.image_url ? filled.image_url : null;
+      const bg = image ? await readPulledEdge(image) : null;
+      const frame = (c: LinkItem) => (image ? withPulledEdge(c, image, bg) : c);
+      setSlot(slot, (prev) => frame(applyMeta(prev, st, meta)));
+      return frame(filled);
     } finally {
       setUnfurling(false);
     }
@@ -773,25 +903,36 @@ function LinkDetailPanel({
   // Run the parent's save and, when it hands back the saved rows, adopt them:
   // real ids (so a second press updates instead of inserting again) and a new
   // clean baseline (so Save goes back to disabled).
-  const commitSave = async (primary: LinkItem, partner: LinkItem | null) => {
+  // FIRST.RUN.1 — a slot that is still an untouched sample is saved as the row
+  // it is (never as the emptied draft) and stays a sample afterwards.
+  const commitSave = async (primary: LinkItem, partner: LinkItem | null, kept: { a: boolean; b: boolean } = { a: false, b: false }) => {
     const result = await onSave(primary, partner);
     if (!result) return;
-    setCardA(result.primary);
-    setCardB(result.partner);
-    markClean({ a: result.primary, b: result.partner });
+    const a = kept.a ? asOpenSample(result.primary) : { card: result.primary, sample: null };
+    const b = result.partner ? (kept.b ? asOpenSample(result.partner) : { card: result.partner, sample: null }) : null;
+    setCardA(a.card);
+    setCardB(b?.card ?? null);
+    setSample({ a: a.sample, b: b?.sample ?? null });
+    markClean({ a: a.card, b: b?.card ?? null });
   };
+
+  /** What a slot saves: the stored row for an untouched sample (nothing to
+   *  unfurl), otherwise the draft once its unfurl has landed. */
+  const forSave = (slot: 'a' | 'b', card: LinkItem | null) => untouchedSample(slot, card)?.stored ?? card;
+  const settleForSave = (slot: 'a' | 'b', card: LinkItem): Promise<LinkItem> | LinkItem =>
+    untouchedSample(slot, card)?.stored ?? unfurlBeforeSave(slot, card);
 
   const handleSave = async () => {
     if (saving) return;
     setSaving(true);
     try {
       if (isPair) {
-        const aHas = cardHasContent(cardA);
-        const bHas = cardHasContent(cardB);
+        const aHas = cardHasContent(forSave('a', cardA));
+        const bHas = cardHasContent(forSave('b', cardB));
         if (aHas && bHas) {
-          const a = await unfurlBeforeSave('a', cardA);
-          const b = await unfurlBeforeSave('b', cardB as LinkItem);
-          await commitSave(a, b);
+          const a = await settleForSave('a', cardA);
+          const b = await settleForSave('b', cardB as LinkItem);
+          await commitSave(a, b, { a: !!untouchedSample('a', cardA), b: !!untouchedSample('b', cardB) });
           return;
         }
         if (aHas !== bHas) { setConfirmRevert(true); return; }
@@ -808,8 +949,8 @@ function LinkDetailPanel({
     setConfirmRevert(false);
     setSaving(true);
     try {
-      const slot: 'a' | 'b' = cardHasContent(cardA) ? 'a' : 'b';
-      const filled = await unfurlBeforeSave(slot, slot === 'a' ? cardA : (cardB as LinkItem));
+      const slot: 'a' | 'b' = cardHasContent(forSave('a', cardA)) ? 'a' : 'b';
+      const filled = await settleForSave(slot, slot === 'a' ? cardA : (cardB as LinkItem));
       await commitSave({ ...filled, size: 'big' }, null);
     } finally {
       setSaving(false);
@@ -879,10 +1020,10 @@ function LinkDetailPanel({
             // auto social/link icon ONLY (no photo, not tappable).
             <ThumbnailUpload
               value={(active.style_json?.icon_image as string | undefined) || null}
-              onChange={(url) => { setStyleField('icon_image', url); if (url) setStyleField('icon_source', null); }}
+              onChange={(url) => (url ? setButtonIcon({ icon_image: url, icon_source: null }) : setStyleField('icon_image', null))}
               renderTrigger={({ open, uploading }) => {
                 const isMedium = active.size === 'medium';
-                const iconImg = active.style_json?.icon_image as string | undefined;
+                const iconImg = (active.style_json?.icon_image as string | undefined) || active.image_url || undefined;
                 const iconsOn = (active.style_json?.icon_source as string | undefined) !== 'none';
                 return (
                   <div className="absolute inset-0 flex items-center justify-center">
@@ -895,15 +1036,10 @@ function LinkDetailPanel({
                         fillGradient={gradFor(active)}
                         titleColor={active.title_color || undefined}
                         title={previewLabel(active) || t('linksEditor.title')}
+                        subtitle={active.subtitle || undefined}
                         size={isMedium ? 'medium' : 'button'}
-                        socialIcon={leadingIconFor({
-                          url: active.url,
-                          iconSource: active.style_json?.icon_source as string | undefined,
-                          hasImage: false,
-                          avatarUrl,
-                          iconColor: active.style_json?.icon_color as string | undefined,
-                          iconImage: isMedium ? iconImg : undefined,
-                        })}
+                        styleJson={active.style_json}
+                        {...linkVisuals(active, avatarUrl)}
                         onClick={(e) => e.preventDefault()}
                       />
                       {/* Large button: the leading-icon slot (48px at 12px left
@@ -1166,10 +1302,29 @@ function LinkDetailPanel({
               value={active.label}
               onChange={(e) => { unfurlState.current[activeKey].titleEdited = true; update('label', e.target.value); }}
               onClear={() => { unfurlState.current[activeKey].titleEdited = true; update('label', ''); }}
-              placeholder={t('linksEditor.myLink')}
+              placeholder={tc(sample[activeKey]?.hints.label) || t('linksEditor.myLink')}
               className="h-10"
             />
           </div>
+
+          {/* FIRST.RUN.1 — Subtitle, shown exactly when the live card paints one:
+              a Large button, or a Large card with a picture whose title is
+              shown. Small cards (pair mode) and Small buttons never paint one. */}
+          {!isPair && (active.size === 'medium'
+            || (active.size === 'big' && !!active.image_url && active.style_json?.hide_title !== true)) && (
+            <div className="space-y-1">
+              <Label className="text-sm">{t('primaryCtaEditor.subtitle')}</Label>
+              <ClearableInput
+                data-testid="link-subtitle"
+                value={active.subtitle || ''}
+                onChange={(e) => update('subtitle', e.target.value)}
+                onClear={() => update('subtitle', '')}
+                placeholder={tc(sample[activeKey]?.hints.subtitle) || t('primaryCtaEditor.subtitlePlaceholder')}
+                maxLength={100}
+                className="h-10"
+              />
+            </div>
+          )}
 
           {/* IMG.FIT.3 — "Show title": a Large/Small card with a picture can
               paint no title (style_json.hide_title; absent = shown). The stored
@@ -1332,16 +1487,19 @@ function LinkDetailPanel({
           {sizeTab !== 'cards' && (() => {
             const iconSource = (active.style_json?.icon_source as string | undefined) || 'platform';
             const iconImage = active.style_json?.icon_image as string | undefined;
+            // FIRST.RUN.1 — a button that carries a picture shows it in the icon
+            // slot on the page, so here it reads as the chosen Photo.
+            const photo = iconImage || active.image_url || undefined;
             const on = iconSource !== 'none';
             const isMedium = active.size === 'medium';
-            const selected = iconImage ? 'photo' : 'platform';
+            const selected = photo ? 'photo' : 'platform';
             return (
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-base font-semibold">{t('linksEditor.useLinkIcon')}</span>
                   <Switch
                     checked={on}
-                    onCheckedChange={(v) => setStyleField('icon_source', v ? null : 'none')}
+                    onCheckedChange={(v) => (v ? setStyleField('icon_source', null) : setButtonIcon({ icon_source: 'none' }))}
                   />
                 </div>
 
@@ -1352,17 +1510,18 @@ function LinkDetailPanel({
                     {isMedium && (
                       <ThumbnailUpload
                         value={iconImage}
-                        onChange={(url) => { setStyleField('icon_image', url); setStyleField('icon_source', null); }}
+                        onChange={(url) => setButtonIcon({ icon_image: url, icon_source: null })}
                         renderTrigger={({ open, uploading }) => (
                           <div className="flex rounded-lg overflow-hidden border border-border">
                             {([
-                              { key: 'platform', label: t('linksEditor.platform'), click: () => { setStyleField('icon_image', null); setStyleField('icon_source', null); } },
+                              { key: 'platform', label: t('linksEditor.platform'), click: () => setButtonIcon({ icon_image: null, icon_source: null }) },
                               { key: 'photo', label: uploading ? t('linksEditor.uploading') : t('linksEditor.photo'), click: open },
                             ] as const).map(({ key, label, click }) => (
                               <button
                                 key={key}
                                 type="button"
                                 onClick={click}
+                                aria-pressed={selected === key}
                                 className={`flex-1 py-2 text-sm font-medium transition-colors ${
                                   selected === key ? 'bg-secondary text-foreground' : 'text-muted-foreground'
                                 }`}
@@ -1375,13 +1534,13 @@ function LinkDetailPanel({
                       />
                     )}
 
-                    {iconImage && isMedium ? (
+                    {photo && isMedium ? (
                       <div className="flex items-center gap-2 rounded-lg border border-border p-2">
-                        <img src={iconImage} alt="" className="h-9 w-9 rounded-md object-cover" />
+                        <img src={photo} alt="" className="h-9 w-9 rounded-md object-cover" />
                         <span className="flex-1 truncate text-xs text-muted-foreground">{t('linksEditor.photoAdded')}</span>
                         <button
                           type="button"
-                          onClick={() => setStyleField('icon_image', null)}
+                          onClick={() => setButtonIcon({ icon_image: null })}
                           className="text-xs font-medium text-destructive hover:text-destructive/80"
                         >
                           {t('linksEditor.remove')}

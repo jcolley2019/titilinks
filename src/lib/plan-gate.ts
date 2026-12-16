@@ -147,6 +147,16 @@ export function lockedBlockFeature(plan: PlanLike, blockType: string): LockedBlo
   return null;
 }
 
+/**
+ * FIRST.RUN.1 — does this lock take the block OFF the page for visitors?
+ * gateBlocksForVisitor drops an Email Capture block outright; a locked carousel
+ * still renders, as a plain list of links. The editor reads this so a block
+ * visitors never see is not drawn as switched on.
+ */
+export function lockHidesBlock(feature: LockedBlockFeature | null | undefined): boolean {
+  return feature === 'emailSubscribe';
+}
+
 /** A saved font key visitors don't get: a `custom:` key without customFonts. */
 export function isFontLocked(plan: PlanLike, fontKey: string | null | undefined): boolean {
   return isCustomFontKey(fontKey) && !can(plan, 'customFonts');

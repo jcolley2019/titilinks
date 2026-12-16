@@ -93,3 +93,32 @@ export function leadingIconFor({
   const platform = platformFromUrl(u);
   return platform ? <PlatformIcon label={platform} size={14} color={glyph} /> : <LinkChainIcon size={14} color={glyph} />;
 }
+
+/**
+ * FIRST.RUN.1 — a link's picture and its leading icon, from the row alone.
+ *
+ * The live block (LinksBlock) and the editor's previews (LinksEditor) both
+ * spread this into LinkButton, so a draft previews exactly as its row will
+ * render: a row that carries a picture shows that picture, whatever its size,
+ * and the icon follows "Use link icon" (style_json.icon_source / icon_image /
+ * icon_color). Which of the two LinkButton paints is its own rule.
+ */
+export function linkVisuals(
+  item: { url: string | null | undefined; image_url?: string | null; style_json?: unknown },
+  avatarUrl?: string,
+): { media: { kind: 'image'; src: string } | undefined; socialIcon: ReactNode } {
+  const sj = (item.style_json && typeof item.style_json === 'object' && !Array.isArray(item.style_json))
+    ? (item.style_json as Record<string, unknown>)
+    : null;
+  return {
+    media: item.image_url ? { kind: 'image', src: item.image_url } : undefined,
+    socialIcon: leadingIconFor({
+      url: item.url,
+      iconSource: sj?.icon_source as string | undefined,
+      hasImage: !!item.image_url,
+      avatarUrl,
+      iconColor: sj?.icon_color as string | undefined,
+      iconImage: sj?.icon_image as string | undefined,
+    }),
+  };
+}

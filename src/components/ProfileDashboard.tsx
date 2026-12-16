@@ -1584,9 +1584,17 @@ export function ProfileDashboard({
             // The status line says what the toggle MEANS, in the creator's
             // terms. For events it also carries the TL.EVNT.SGL contract — one
             // block, both page styles — which only matters once Page 2 exists.
-            let status = block.is_enabled ? t('sections.statusShown') : t('sections.statusHidden');
-            if (block.type === 'events' && pagesEnabled) status = `${status} · ${t('sections.bothPages')}`;
             const lockFeature = planLock.blockLock(block.type);
+            // FIRST.RUN.1 — a lock that keeps the block off the page (Email
+            // Capture on Free) must not read as switched on: the row says so,
+            // the switch is drawn off with a lock, and a tap raises the upsell.
+            // is_enabled is never written, so the saved setting survives an upgrade.
+            const hiddenByLock = !!lockFeature && planLock.blockHiddenByLock(block.type);
+            const shownOnPage = block.is_enabled && !hiddenByLock;
+            let status = hiddenByLock
+              ? t('sections.statusLocked')
+              : block.is_enabled ? t('sections.statusShown') : t('sections.statusHidden');
+            if (block.type === 'events' && pagesEnabled) status = `${status} · ${t('sections.bothPages')}`;
             return (
               <div
                 key={block.id}
@@ -1606,7 +1614,7 @@ export function ProfileDashboard({
                       the toggle off the panel's right edge. */}
                   <div className="min-w-0 flex-1">
                     {lockFeature ? (
-                      <p className={`flex items-center gap-1.5 text-[13px] font-semibold leading-tight ${block.is_enabled ? 'text-white' : 'text-white/40'}`}>
+                      <p className={`flex items-center gap-1.5 text-[13px] font-semibold leading-tight ${shownOnPage ? 'text-white' : 'text-white/40'}`}>
                         <span className="min-w-0 truncate">{label}</span>
                         <PlanLockTag hint={planLock.hint(lockFeature)} />
                       </p>
@@ -1619,12 +1627,26 @@ export function ProfileDashboard({
                   </div>
                   <ChevronRight className="h-3.5 w-3.5 flex-shrink-0 text-white/20" />
                 </button>
-                <Switch
-                  data-testid={`section-toggle-${block.id}`}
-                  checked={block.is_enabled}
-                  onCheckedChange={(v) => onBlockToggle(block.id, v)}
-                  aria-label={`${t('sections.enabledLabel')}: ${label}`}
-                />
+                {hiddenByLock && lockFeature ? (
+                  <span className="flex flex-shrink-0 items-center gap-1.5">
+                    <Lock data-testid="section-toggle-lock" className="h-3 w-3 text-white/40" aria-hidden="true" />
+                    <Switch
+                      data-testid={`section-toggle-${block.id}`}
+                      checked={false}
+                      onCheckedChange={() => planLock.upsell(lockFeature)}
+                      aria-label={`${t('sections.enabledLabel')}: ${label}`}
+                      title={planLock.hint(lockFeature)}
+                      className="opacity-50"
+                    />
+                  </span>
+                ) : (
+                  <Switch
+                    data-testid={`section-toggle-${block.id}`}
+                    checked={block.is_enabled}
+                    onCheckedChange={(v) => onBlockToggle(block.id, v)}
+                    aria-label={`${t('sections.enabledLabel')}: ${label}`}
+                  />
+                )}
               </div>
             );
           })}
