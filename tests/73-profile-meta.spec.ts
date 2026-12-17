@@ -96,7 +96,11 @@ test.describe('TL.SEO.META.1 — Part A: the pure builders (dev server)', () => 
     // '/blog' — SEO.TITILINKS.BLOG.1: the English blog index, same reason.
     // '/u', '/u/x' — EMAIL.INFRA.1: /u/<token> is the email-unsubscribe function, never a handle lookup.
     // '/email', '/email/x.png' — EMAIL.DRIP.2: public/email/ holds the onboarding emails' images.
-    const cases = ['/joeyc', '/Joey-C/', '/', '/templates', '/dashboard', '/signup', '/blog', '/u', '/u/x', '/email', '/email/', '/email/welcome.en.png', '/a.b', '/x/y', '/-bad'];
+    // EDITOR.LINK.1 — link versions: ONE leading @ $ - + ! ~ before a handle-shaped rest is the same
+    // page, so the summary is the bare handle's ('/-bad' is now the '-' version of /bad). Two symbols, a
+    // symbol inside, a rest too short and a reserved rest are still not candidates.
+    const cases = ['/joeyc', '/Joey-C/', '/', '/templates', '/dashboard', '/signup', '/blog', '/u', '/u/x', '/email', '/email/', '/email/welcome.en.png', '/a.b', '/x/y', '/-bad',
+      '/@joeyc', '/$joeyc', '/-joeyc', '/+joeyc', '/!joeyc', '/~joeyc', '/@Joey-C/', '/@@joeyc', '/a@b', '/@ab', '/@dashboard', '/@a.b', '/@joeyc/x'];
     const got = await page.evaluate(async (paths) => {
       // @ts-expect-error vite runtime path — served by the dev server, unresolvable by tsc
       const m = (await import('/src/lib/seo-profile-html.ts')) as Mod;
@@ -117,7 +121,20 @@ test.describe('TL.SEO.META.1 — Part A: the pure builders (dev server)', () => 
       '/email/welcome.en.png': null,
       '/a.b': null,
       '/x/y': null,
-      '/-bad': null,
+      '/-bad': 'bad',
+      '/@joeyc': 'joeyc',
+      '/$joeyc': 'joeyc',
+      '/-joeyc': 'joeyc',
+      '/+joeyc': 'joeyc',
+      '/!joeyc': 'joeyc',
+      '/~joeyc': 'joeyc',
+      '/@Joey-C/': 'joey-c',
+      '/@@joeyc': null,
+      '/a@b': null,
+      '/@ab': null,
+      '/@dashboard': null,
+      '/@a.b': null,
+      '/@joeyc/x': null,
     });
   });
 

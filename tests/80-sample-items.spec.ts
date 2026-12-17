@@ -180,6 +180,7 @@ test.describe('TL.PUB.SAMPLES.1 — the public page drops sample items', () => {
 
 test.describe('TL.PUB.SAMPLES.1 — the editor keeps samples; its visitor preview drops them', () => {
   test('edit shows the samples, visitor hides them, back to edit shows them again', async ({ page }) => {
+    test.slow(); // three editor loads since EDITOR.LINK.1 (the visitor view is a load, not a click)
     test.skip(test.info().project.name !== 'desktop', 'desktop only');
     await page.setViewportSize(DESKTOP);
     await pinSampleFixture(page);
@@ -187,7 +188,6 @@ test.describe('TL.PUB.SAMPLES.1 — the editor keeps samples; its visitor previe
     await page.waitForLoadState('networkidle');
 
     const frame = page.getByTestId('device-frame');
-    const toggle = page.getByTestId('preview-mode-toggle');
     await expect(frame).toBeVisible();
 
     const samples = [SAMPLE_LINK_LABEL, ...PRODUCT_LABELS, CTA_LABEL];
@@ -202,7 +202,9 @@ test.describe('TL.PUB.SAMPLES.1 — the editor keeps samples; its visitor previe
     await expectSamplesShown();
 
     // Visitor: exactly what the public page shows — the real link only.
-    await toggle.click();
+    // (EDITOR.LINK.1: a load with the test-only ?view=visitor.)
+    await page.goto('/dashboard/editor?view=visitor');
+    await page.waitForLoadState('networkidle');
     await expect(frame.getByTitle('New photo')).toHaveCount(0);
     await expect(frame.locator(`a[href="${REAL_URL}"]`).first()).toBeVisible();
     for (const label of samples) {
@@ -210,8 +212,9 @@ test.describe('TL.PUB.SAMPLES.1 — the editor keeps samples; its visitor previe
     }
     await expect(frame.locator('a[href*="example.com"]'), 'no anchor points at example.com').toHaveCount(0);
 
-    // Session toggle, no reload: back to edit, the samples return.
-    await toggle.click();
+    // Back to edit (a load without the param): the samples return.
+    await page.goto('/dashboard/editor');
+    await page.waitForLoadState('networkidle');
     await expect(frame.getByTitle('New photo')).toBeVisible();
     await expectSamplesShown();
   });
@@ -235,7 +238,6 @@ test.describe('TL.EDIT.SAMPLETAG.1 — the edit canvas tags blocks that still ho
     await page.waitForLoadState('networkidle');
 
     const frame = page.getByTestId('device-frame');
-    const toggle = page.getByTestId('preview-mode-toggle');
     const expectTags = async () => {
       // links: one sample, one real — the count form, singular.
       await expect(tagAfter(page, 'Featured Links')).toHaveText('1 sample');
@@ -249,12 +251,14 @@ test.describe('TL.EDIT.SAMPLETAG.1 — the edit canvas tags blocks that still ho
     await tagAfter(page, 'Products').scrollIntoViewIfNeeded();
     await frame.screenshot({ path: 'tests/screenshots/sample-tag-editor.png' });
 
-    await toggle.click();
+    await page.goto('/dashboard/editor?view=visitor');
+    await page.waitForLoadState('networkidle');
     await expect(frame.getByTitle('New photo')).toHaveCount(0);
     await expect(frame.locator(`a[href="${REAL_URL}"]`).first()).toBeVisible();
     await expect(frame.getByTestId('sample-tag'), 'the visitor preview carries no sample tag').toHaveCount(0);
 
-    await toggle.click();
+    await page.goto('/dashboard/editor');
+    await page.waitForLoadState('networkidle');
     await expect(frame.getByTitle('New photo')).toBeVisible();
     await expectTags();
   });

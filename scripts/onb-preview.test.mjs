@@ -21,6 +21,8 @@ import {
   buildOnboardingTheme,
   buildPreviewPage,
   buildPreviewBlocks,
+  withPickedPlatforms,
+  PREVIEW_PICK_URL,
 } from '../src/lib/onboarding-preview';
 import { BLOCK_PRESETS } from '../src/lib/block-presets';
 import { writePictureFit } from '../src/lib/picture-fit';
@@ -304,9 +306,58 @@ ok('item counts match prefillBlockContent exactly');
 const social = blocks[0];
 assert.deepEqual(
   social.items.map((i) => ({ label: i.label, url: i.url })),
-  [{ label: 'instagram', url: '' }],
+  [{ label: 'instagram', url: PREVIEW_PICK_URL }],
 );
-ok("the social row is the user's own picks, with the empty url step 4 writes");
+ok("the social row is the user's own picks, with the preview url (step 4 still writes '')");
+
+// ── EDITOR.LINK.1c: withPickedPlatforms ─────────────────────────────────────
+assert.equal(PREVIEW_PICK_URL, '#');
+const row = (label, url, order_index) => ({ ...social.items[0], id: `row-${label}-${order_index}`, label, url, order_index });
+const realSocial = {
+  ...social,
+  id: 'real-social',
+  items: [
+    row('Instagram', 'https://instagram.com/me', 0),
+    row('TikTok', '', 1),
+    row('Twitch', '', 2),
+    row('YouTube', 'https://youtube.com/@me', 3),
+  ],
+};
+const realBlocks = [realSocial, blocks[1]];
+const snapshot = JSON.parse(JSON.stringify(realBlocks));
+const picked = withPickedPlatforms(realBlocks, ['Vrbo', 'instagram ', ' tiktok', 'Kwai']);
+const pickedItems = picked[0].items;
+assert.deepEqual(
+  pickedItems.map((i) => ({ label: i.label, url: i.url })),
+  [
+    { label: 'Instagram', url: 'https://instagram.com/me' },
+    { label: 'TikTok', url: '#' },
+    { label: 'YouTube', url: 'https://youtube.com/@me' },
+    { label: 'Vrbo', url: '#' },
+    { label: 'Kwai', url: '#' },
+  ],
+);
+ok('own rows first in their order, then each new tick in tick order with "#"');
+assert.equal(pickedItems[0], realSocial.items[0], 'a linked row is passed through untouched');
+assert.equal(pickedItems.filter((i) => i.label.toLowerCase() === 'instagram').length, 1);
+ok('a linked row is untouched and not duplicated when ticked in another letter case');
+assert.equal(pickedItems[1].id, 'row-TikTok-1');
+assert.equal(pickedItems[1].order_index, 1);
+ok('an empty-url row that is ticked stays in place with "#"');
+assert.ok(!pickedItems.some((i) => i.label === 'Twitch'));
+ok('an empty-url row that is not ticked is absent');
+assert.deepEqual(pickedItems.slice(3).map((i) => [i.block_id, i.order_index]), [['real-social', 4], ['real-social', 5]]);
+assert.equal(new Set(pickedItems.map((i) => i.id)).size, pickedItems.length);
+ok('appended items belong to the block, number on after its rows, and have unique ids');
+assert.equal(picked[1], realBlocks[1], 'other blocks are passed through');
+assert.deepEqual(realBlocks, snapshot);
+assert.equal(realSocial.items.length, 4);
+ok('the input is not mutated');
+const noSocial = [blocks[1], blocks[2]];
+assert.deepEqual(withPickedPlatforms(noSocial, ['Vrbo']), noSocial);
+ok('no social_links block returns the blocks unchanged');
+assert.deepEqual(withPickedPlatforms(realBlocks, []).flatMap((b) => b.items.map((i) => i.label)).slice(0, 2), ['Instagram', 'YouTube']);
+ok('no ticks: only the linked rows remain');
 
 const links = blocks.find((b) => b.type === 'links');
 assert.deepEqual(links.items.map((i) => i.size), ['medium', 'medium', 'medium']);

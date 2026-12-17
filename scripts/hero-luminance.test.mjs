@@ -9,7 +9,7 @@
 // Playwright spec against /mecivietnam; only the pure maths is tested here.
 
 import assert from 'node:assert/strict';
-import { meanLuminance, needsNameScrim, nameBandRect, nameSpotRect, windowSourceRect } from '../src/lib/hero-luminance';
+import { meanLuminance, needsNameScrim, nameBandRect, nameSpotRect, windowSourceRect, hasBrightNamePatch, nameNeedsShadow } from '../src/lib/hero-luminance';
 
 let passed = 0;
 const ok = (m) => { passed++; console.log(`ok ${m}`); };
@@ -157,6 +157,73 @@ const solid = (r, g, b, px = 16) => {
   assert.equal(needsNameScrim(spotLuminance(wide, nameSpotRect(32, 40, 0.4, 0.5, 'left'))), true, 'left-aligned over the bright side');
   assert.equal(needsNameScrim(spotLuminance(wide, nameSpotRect(32, 40, 0.4, 0.5, 'right'))), false, 'right-aligned over the dark side');
   ok('a name over the bright part of the photo needs the shadow, over the dark part does not (top / bottom, left / right)');
+}
+
+// ── 10. EDITOR.LINK.1 7c: a bright patch behind the un-moved name ────────────
+{
+  // A 32 × 40 sample (the hero box's own shape) painted from a rule.
+  const sample = (at) => {
+    const s = { data: new Uint8ClampedArray(32 * 40 * 4), width: 32, height: 40 };
+    for (let y = 0; y < 40; y++) for (let x = 0; x < 32; x++) s.data.set([...at(x, y), 255], (y * 32 + x) * 4);
+    return s;
+  };
+  const DARK = [16, 20, 30], YELLOW = [255, 232, 40];
+  const flat = (v) => sample(() => [v, v, v]);
+  // The Stage 0.3 picture: dark, with a yellow block behind the name — columns
+  // 228..552 and rows 672..868 of 780 × 964, which is sample columns 10..22 and
+  // rows 28..35.
+  const stripe = sample((x, y) => (x >= 10 && x <= 22 && y >= 28 && y <= 35 ? YELLOW : DARK));
+  // Today's rule misses it: the band's MEAN is under 0.55...
+  const bandMean = (s) => {
+    const b = nameBandRect(s.width, s.height);
+    const out = new Uint8ClampedArray(b.width * b.height * 4);
+    for (let y = 0; y < b.height; y++) out.set(s.data.subarray(((b.y + y) * s.width + b.x) * 4, ((b.y + y) * s.width + b.x + b.width) * 4), y * b.width * 4);
+    return meanLuminance(out);
+  };
+  assert.equal(needsNameScrim(bandMean(stripe)), false, 'the mean rule alone does not see the stripe');
+  // ...the patch rule sees it. The four fixtures:
+  assert.equal(nameNeedsShadow(stripe, 'center'), true, 'dark photo, bright stripe behind the name → shadow');
+  assert.equal(nameNeedsShadow(sample(() => DARK), 'center'), false, 'uniformly dark → none');
+  assert.equal(nameNeedsShadow(flat(128), 'center'), false, 'uniform mid-grey 0.5 → none');
+  assert.equal(nameNeedsShadow(flat(245), 'center'), true, 'bright → shadow');
+  for (const side of ['left', 'center', 'right']) {
+    assert.equal(hasBrightNamePatch(sample(() => DARK), side), false, `${side}: no patch in a dark photo`);
+    assert.equal(hasBrightNamePatch(flat(128), side), false, `${side}: mid-grey is not a bright patch`);
+    assert.equal(hasBrightNamePatch(flat(245), side), true, `${side}: a bright photo is one bright patch`);
+  }
+  ok('the four fixtures: stripe → true, dark → false, mid-grey → false, bright → true');
+
+  // Today's mean rule is unchanged and still decides alone when it is true.
+  const lowerHalfBright = sample((x, y) => (y >= 26 ? [200, 200, 200] : DARK));
+  assert.equal(needsNameScrim(bandMean(lowerHalfBright)), true);
+  assert.equal(nameNeedsShadow(lowerHalfBright, 'center'), true, 'a light band still gets the shadow');
+  // Only rows 0.70–0.90 count: the same block higher up, or under the name's rows, is no patch.
+  const high = sample((x, y) => (x >= 10 && x <= 22 && y >= 8 && y <= 15 ? YELLOW : DARK));
+  const low = sample((x, y) => (x >= 10 && x <= 22 && y >= 37 ? YELLOW : DARK));
+  assert.equal(hasBrightNamePatch(high, 'center'), false, 'a block at rows 0.20–0.40 is not behind the name');
+  assert.equal(hasBrightNamePatch(low, 'center'), false, 'a block under row 0.90 is not behind the name');
+  // The window is 5 sample columns wide, slid one column at a time: a sliver
+  // two columns wide is averaged away, five columns anywhere in the range is seen.
+  const cols = (from, to) => sample((x, y) => (x >= from && x <= to && y >= 28 && y <= 35 ? YELLOW : DARK));
+  assert.equal(hasBrightNamePatch(cols(15, 16), 'center'), false, 'two bright columns: no patch');
+  for (const from of [6, 7, 11, 19, 20]) assert.equal(hasBrightNamePatch(cols(from, from + 4), 'center'), true, `five bright columns from ${from}`);
+  // The columns come from the side the name is aligned to (nameSpotRect): left
+  // = columns 0..18, centre = 6..24, right = 13..31.
+  assert.deepEqual(['left', 'center', 'right'].map((s) => hasBrightNamePatch(cols(0, 4), s)), [true, false, false], 'a block at the left edge');
+  assert.deepEqual(['left', 'center', 'right'].map((s) => hasBrightNamePatch(cols(27, 31), s)), [false, false, true], 'a block at the right edge');
+  assert.deepEqual(['left', 'center', 'right'].map((s) => hasBrightNamePatch(cols(14, 18), s)), [true, true, true], 'a block in the middle');
+  // "Above" the threshold, and the threshold is a parameter.
+  const grey = flat(158); // 158 / 255 = 0.6196
+  assert.equal(hasBrightNamePatch(grey, 'center'), false, '0.6196 is not above 0.62');
+  assert.equal(hasBrightNamePatch(flat(159), 'center'), true, '0.6235 is above 0.62');
+  assert.equal(hasBrightNamePatch(grey, 'center', 0.58), true, 'a lower threshold');
+  // Never throws on a sample too small to hold a patch.
+  for (const [w, h] of [[1, 1], [3, 2], [32, 1]]) {
+    const tiny = { data: new Uint8ClampedArray(w * h * 4).fill(255), width: w, height: h };
+    assert.equal(hasBrightNamePatch(tiny, 'center'), true, `${w}×${h} white`);
+    assert.equal(nameNeedsShadow({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }, 'center'), false, `${w}×${h} black`);
+  }
+  ok('hasBrightNamePatch: rows 0.70–0.90, a 5-column window on the name\'s side, above 0.62');
 }
 
 console.log(`\nAll ${passed} hero-luminance checks passed.`);

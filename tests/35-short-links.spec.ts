@@ -93,6 +93,24 @@ test.describe('SHORT.1 — /s/:slug redirect', () => {
     await expect.poll(() => page.url(), { timeout: 10000 }).toContain('example.com/dest');
   });
 
+  // EDITOR.LINK.1 7b: stored slugs are lower-case (a CHECK constraint), so a
+  // link typed or printed in capitals is looked up in lower case.
+  test('a slug in any letter case is looked up lower-cased', async ({ page }) => {
+    const sent: unknown[] = [];
+    await page.route('**/rest/v1/rpc/resolve_short_link_by_slug*', (route) => {
+      sent.push(route.request().postDataJSON());
+      return route.fulfill({ json: 'https://example.com/dest' });
+    });
+    await page.route('https://example.com/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'text/html', body: '<html>ok</html>' }),
+    );
+
+    await page.goto('/s/MyLink-UPPER');
+    await expect.poll(() => page.url(), { timeout: 10000 }).toContain('example.com/dest');
+    expect(sent.length).toBeGreaterThan(0);
+    for (const body of sent) expect(body).toEqual({ p_slug: 'mylink-upper' });
+  });
+
   test('a miss shows a friendly 404 with a signup CTA', async ({ page }) => {
     await bootLang(page, 'en');
     await page.route('**/rest/v1/rpc/resolve_short_link_by_slug*', (route) =>

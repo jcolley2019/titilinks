@@ -149,10 +149,15 @@ export interface DesktopStageProps {
    *  stage's inner scroller when staged, `null` (meaning `window`) when not.
    *  The window does not scroll while the stage owns the scrolling. */
   onScrollHost?: (el: HTMLElement | null) => void;
+  /** EDITOR.LINK.1 — drawn in the WINDOW's upper left corner while staged, on the
+   *  backdrop and outside the phone frame ("Back to editor"). It has to come
+   *  from here: the frame's transform makes the frame the containing block for
+   *  any fixed child of the page. Not rendered when the page is un-staged. */
+  topLeft?: ReactNode;
   children: ReactNode;
 }
 
-export function DesktopStage({ backdropImage, theme, deviceId, onScrollHost, children }: DesktopStageProps) {
+export function DesktopStage({ backdropImage, theme, deviceId, onScrollHost, topLeft, children }: DesktopStageProps) {
   const wide = useIsWideViewport(STAGE_MIN_VIEWPORT_PX);
   const size = useStageSize(wide, deviceId);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -254,6 +259,10 @@ export function DesktopStage({ backdropImage, theme, deviceId, onScrollHost, chi
           </div>
         </div>
       </div>
+
+      {/* EDITOR.LINK.1: above the stage host (z-10, which spans the window), so it
+          takes its own clicks; 16 px from the top, 24 px from the left. */}
+      {topLeft && <div className="fixed left-6 top-4 z-20">{topLeft}</div>}
     </div>
   );
 }

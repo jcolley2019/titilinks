@@ -285,7 +285,10 @@ test.describe('FIX.MEDIA.1 — hero framing', () => {
       await expect.poll(async () => (await paintedProbe(page, CANVAS_VIDEO)).attr).not.toContain('pending');
       const edit = await paintedProbe(page, CANVAS_VIDEO);
 
-      await page.getByTestId('preview-mode-toggle').click();
+      // EDITOR.LINK.1: the visitor view is a load with the test-only param.
+      await page.goto('/dashboard/editor?view=visitor');
+      await page.waitForLoadState('networkidle');
+      await expect(page.getByTestId('device-frame').getByTitle('New photo'), 'the visitor view has no edit chrome').toHaveCount(0);
       await fireVideoMetadata(page);
       await expect.poll(async () => (await paintedProbe(page, CANVAS_VIDEO)).attr).not.toContain('pending');
       const visitor = await paintedProbe(page, CANVAS_VIDEO);

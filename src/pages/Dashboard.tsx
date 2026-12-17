@@ -22,6 +22,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
 import { toast } from 'sonner';
+import { pageUrl } from '@/lib/page-url';
 
 type TimeRange = '7d' | 'all';
 
@@ -103,7 +104,7 @@ export default function Dashboard() {
   const clicks = timeRange === '7d' ? analytics.clicks7Days : analytics.clicks30Days;
   const clickRate = views > 0 ? ((clicks / views) * 100).toFixed(1) + '%' : '0%';
 
-  const publicUrl = handle ? `${window.location.origin}/${handle}` : null;
+  const publicUrl = handle ? pageUrl(handle) : null;
 
   const copyLink = async () => {
     if (!publicUrl) return;

@@ -2,6 +2,11 @@
 // Editor.tsx so onboarding can mount the same preview (STAGE.2).
 // Pure move: no behaviour change.
 //
+// EDITOR.LINK.1 — the top bar is ONE centred group: link pill · device selector ·
+// Edit Profile · View Live. The stage box narrows by 420 px when Edit Profile
+// opens, so centred in the bar is centred over the phone. The Visitor button is
+// gone; the preview mode is whatever the caller seeds (`initialMode`).
+//
 // Backdrop, top bar, device frame, PublicHeader and the desktop
 // EditableProfileView mount. State and effects own the device preset,
 // fit-scale, frame scroller and the edit/visitor preview toggle.
@@ -9,13 +14,14 @@
 // TL.ONB.STAGE.2: every editing callback is OPTIONAL and the chrome is
 // switchable, so a read-only caller (onboarding) mounts the same stage with
 // no handlers. Every default reproduces the editor's output exactly.
-import { useState, useEffect, useRef, type CSSProperties } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { DEVICE_PRESETS, resolveDevicePreset } from '@/lib/device-presets';
-import { Eye, Pencil } from 'lucide-react';
 import { useLanguage } from '@/hooks/useLanguage';
 import { EditableProfileView } from '@/components/EditableProfileView';
 import { PublicHeader } from '@/components/PublicHeader';
+import { LinkMenu } from '@/components/LinkMenu';
 import { resolveEffectivePageStyle } from '@/lib/surface';
+import { resolveLookWithDraft } from '@/lib/page-look';
 import { visiblePageCount } from '@/lib/plan-gate';
 import { cn } from '@/lib/utils';
 import type { Plan } from '@/lib/entitlements';
@@ -24,6 +30,13 @@ import type { HeaderDraft } from '@/lib/header-draft';
 import type { ThemeJson } from '@/lib/theme-defaults';
 import type { HeroFraming } from '@/lib/hero-framing';
 import type { Tables } from '@/integrations/supabase/types';
+
+/** EDITOR.LINK.1 — below this much room (px) the pill drops its link text. */
+const LINK_TEXT_MIN = 80;
+/** Extra room (px) the text needs before it comes back: the pill's own text padding. */
+const LINK_TEXT_RETURN = 16;
+/** The wordmark hides when it would come this close (px) to the group. */
+const WORDMARK_GAP = 12;
 
 /** Defaults for the optional callbacks — a read-only stage needs no handlers. */
 const noop = () => {};
@@ -66,12 +79,13 @@ export interface EditorStageProps {
   /** Which top-bar controls this caller wants. Each flag defaults to shown. */
   chrome?: {
     label?: string;
-    modeToggle?: boolean;
+    /** The link pill (EDITOR.LINK.1). Sign-up passes false: no page to link to yet. */
     handle?: boolean;
     editProfile?: boolean;
     viewLive?: boolean;
   };
-  /** Seeds the preview mode. The editor boots into 'edit'; onboarding shows the visitor view. */
+  /** Seeds the preview mode. The editor boots into 'edit'; onboarding shows the visitor view.
+   *  EDITOR.LINK.1: nothing in the bar flips it any more — it is whatever the caller seeds. */
   initialMode?: 'edit' | 'visitor';
 }
 
@@ -126,11 +140,46 @@ export function EditorStage({
   // ── DP.2: visitor-preview toggle ──
   // 'edit' shows the WYSIWYG editing chrome; 'visitor' renders the same shared
   // EditableProfileView in view mode (editMode=false) — exactly what a visitor
-  // gets, including public 18+ gating (stripped hrefs + tap-to-gate). Session-
-  // only on purpose: it resets to 'edit' on reload so the editor never boots into
-  // a read-only surface. The device selector stays live in both modes.
-  const [previewMode, setPreviewMode] = useState<'edit' | 'visitor'>(initialMode);
+  // gets, including public 18+ gating (stripped hrefs + tap-to-gate). The device
+  // selector stays live in both modes. EDITOR.LINK.1: the bar no longer carries a
+  // control that flips it, so the mode is the one the caller seeded (sign-up on a
+  // computer, and Editor.tsx's test-only ?view=visitor).
+  const [previewMode] = useState<'edit' | 'visitor'>(initialMode);
   const isVisitor = previewMode === 'visitor';
+
+  // ── EDITOR.LINK.1: fitting the top bar ──
+  // The group is centred and nothing wraps. The pill's link text is the only
+  // part that shrinks; with less than LINK_TEXT_MIN px left for it the pill shows
+  // its three icons alone. The wordmark hides whenever it would come within
+  // WORDMARK_GAP px of the group. Both are read off the laid-out bar, on every
+  // resize of the bar (the Edit Profile panel sliding in) or of the group.
+  const barRef = useRef<HTMLDivElement>(null);
+  const groupRef = useRef<HTMLDivElement>(null);
+  const markRef = useRef<HTMLDivElement>(null);
+  const [linkCompact, setLinkCompact] = useState(false);
+  const [markHidden, setMarkHidden] = useState(false);
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    const group = groupRef.current;
+    const mark = markRef.current;
+    if (!bar || !group || !mark) return;
+    const fit = () => {
+      const cs = getComputedStyle(bar);
+      const inner = bar.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const text = group.querySelector<HTMLElement>('[data-testid="link-text"]');
+      // Everything in the group except the link text.
+      const fixed = group.scrollWidth - (text ? text.offsetWidth : 0);
+      // Coming back from icons-only the pill regains its text padding, so the
+      // text returns only once it would have its minimum AND that padding.
+      setLinkCompact((was) => inner - fixed < LINK_TEXT_MIN + (was ? LINK_TEXT_RETURN : 0));
+      setMarkHidden(mark.getBoundingClientRect().right + WORDMARK_GAP > group.getBoundingClientRect().left);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(bar);
+    ro.observe(group);
+    return () => ro.disconnect();
+  }, []);
 
   // TL.PLAN.ENFORCE.2: a visitor of a one-page plan is always served page 1, so
   // the visitor preview shows page 1 too (the editor holds only the selected
@@ -190,9 +239,19 @@ export function EditorStage({
       <div className="absolute inset-0 bg-black/50" />
     </div>
 
-    {/* Desktop top bar */}
-    <div className="relative z-30 flex items-center justify-between px-6 h-[52px] bg-black/30 backdrop-blur-md border-b border-white/5">
-      <div className="flex items-center">
+    {/* Desktop top bar — EDITOR.LINK.1: one centred group; the wordmark (and the
+        sign-up stage label) sits absolutely at the left and hides before it
+        would touch the group. Nothing wraps. */}
+    <div
+      ref={barRef}
+      data-testid="stage-topbar"
+      className="relative z-30 flex items-center justify-center px-6 h-[52px] bg-black/30 backdrop-blur-md border-b border-white/5"
+    >
+      <div
+        ref={markRef}
+        data-testid="stage-wordmark"
+        className={cn('absolute inset-y-0 left-6 flex items-center whitespace-nowrap', markHidden && 'invisible')}
+      >
         <span className="text-sm font-bold text-white">
           Titi<span className="italic text-[#C9A55C]">Links</span>
         </span>
@@ -201,10 +260,15 @@ export function EditorStage({
         )}
       </div>
 
-      <div className="flex items-center gap-3">
+      {/* min-w-0: the group never grows past the bar, so when the controls do not
+          fit they run off its right edge only (as the old bar did). */}
+      <div ref={groupRef} data-testid="stage-controls" className="flex min-w-0 items-center gap-3">
+        {chrome?.handle !== false && (
+          <LinkMenu handle={page.handle} userId={page.user_id} compact={linkCompact} />
+        )}
         {/* DP.1: device-truthful preview selector. Device names stay
             untranslated; the aria-label / caption are localized. */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <select
             data-testid="device-selector"
             aria-label={t('editor.devicePreset')}
@@ -228,43 +292,20 @@ export function EditorStage({
             </span>
           )}
         </div>
-        {/* DP.2: visitor-preview toggle — flips the frame between the editing
-            chrome and the exact public view (view mode + public 18+ gating).
-            Session-only; the device selector stays live in both modes. */}
-        {chrome?.modeToggle !== false && (
-          <button
-            type="button"
-            data-testid="preview-mode-toggle"
-            onClick={() => setPreviewMode((m) => (m === 'edit' ? 'visitor' : 'edit'))}
-            aria-pressed={isVisitor}
-            aria-label={isVisitor ? t('editor.previewBackToEditing') : t('editor.previewAsVisitor')}
-            title={isVisitor ? t('editor.previewBackToEditing') : t('editor.previewAsVisitor')}
-            className={cn(
-              'flex items-center gap-1.5 text-xs rounded-full border px-3 py-1.5 transition-colors',
-              isVisitor
-                ? 'bg-[#C9A55C] text-[#0e0c09] border-[#C9A55C] font-bold'
-                : 'bg-black/40 text-white/80 border-white/15 hover:border-white/30'
-            )}
-          >
-            {isVisitor ? <Pencil className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-            <span>{isVisitor ? t('editor.previewEditingLabel') : t('editor.previewVisitorLabel')}</span>
-          </button>
-        )}
-        {chrome?.handle !== false && (
-          <span className="text-xs text-white/50">@{page.handle}</span>
-        )}
         {chrome?.editProfile !== false && (
           <button
+            data-testid="stage-edit-profile"
             onClick={onOpenPanel}
-            className="text-xs font-bold px-4 py-1.5 rounded-full bg-[#C9A55C] text-[#0e0c09] active:scale-95 transition-transform"
+            className="shrink-0 whitespace-nowrap text-xs font-bold px-4 py-1.5 rounded-full bg-[#C9A55C] text-[#0e0c09] active:scale-95 transition-transform"
           >
             {t('dashLayout.editProfile')}
           </button>
         )}
         {chrome?.viewLive !== false && (
           <button
+            data-testid="stage-view-live"
             onClick={onViewLive}
-            className="text-xs px-3 py-1.5 rounded-full border border-white/20 text-white/70 hover:text-white hover:border-white/40 transition-colors"
+            className="shrink-0 whitespace-nowrap text-xs px-3 py-1.5 rounded-full border border-white/20 text-white/70 hover:text-white hover:border-white/40 transition-colors"
           >
             {t('editor.viewLive')} ↗
           </button>
@@ -327,6 +368,9 @@ export function EditorStage({
           scrollHost={frameScrollEl}
           isFullBleed={resolveEffectivePageStyle(page.theme_json, selectedMode) === 'full_bleed'}
           onSaveContact={isVisitor ? () => {} : undefined}
+          // EDITOR.LINK.1 — the hub's "Show Save contact button" previews here
+          // before Save: the draft's look over the saved one, like the canvas.
+          showSaveContact={resolveLookWithDraft(page.theme_json, headerDraft, selectedMode).saveContact !== 'off'}
           // TL.HDR.OVL.1 — no inset: the edit overlays sit below the header, so add-contact keeps its live position in both modes.
         />
         <div

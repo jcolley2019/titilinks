@@ -35,7 +35,7 @@ test.describe('Onboarding Flow', () => {
     await page.click('text=Continue');
     await page.waitForTimeout(500);
     await screenshotPage(page, 'onboarding-step2');
-    await expect(page.locator('text=Upload photo')).toBeVisible();
+    await expect(page.locator('text=Add your photo')).toBeVisible();
     await expect(page.locator('text=Hero Photo')).toBeVisible();
   });
 

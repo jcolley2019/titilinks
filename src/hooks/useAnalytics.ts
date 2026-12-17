@@ -4,6 +4,7 @@ import { useAuth } from './useAuth';
 import { useLanguage } from './useLanguage';
 import { pageLabel } from '@/lib/page-labels';
 import type { Tables, Json } from '@/integrations/supabase/types';
+import { LINK_VERSION_SYMBOLS, type LinkVersion } from '@/lib/link-versions';
 
 type Event = Tables<'events'>;
 type Page = Tables<'pages'>;
@@ -23,6 +24,12 @@ interface AnalyticsData {
   clicksByMode: { page1: number; page2: number };
   topDestinations: { domain: string; count: number }[];
   referrerBreakdown: { tiktok: number; instagram: number; other: number };
+  /** EDITOR.LINK.1 — page views (last 30 days) by the link version the visitor
+   *  used (`null` = the plain link, which is always listed; a version is listed
+   *  only when it has visits). Most visits first. */
+  linkVersionVisits: { version: LinkVersion | null; count: number }[];
+  /** The page's handle, for the labels above. */
+  pageHandle: string | null;
   goalClicks: {
     primaryOffer: number | null;
     secondary: number | null;
@@ -205,6 +212,22 @@ export function useAnalytics(): AnalyticsData {
       }
     });
 
+    // EDITOR.LINK.1 — visits by link version, from the same page views (no new
+    // request). A page_view carries `link_version` only when a version was used;
+    // an event without the key (or with anything that is not a symbol) is the
+    // plain link.
+    const versionCounts = new Map<LinkVersion | null, number>();
+    pageViewEvents.forEach((e) => {
+      const metadata = e.metadata_json;
+      const used = metadata && isMetadataObject(metadata) ? metadata.link_version : undefined;
+      const version = LINK_VERSION_SYMBOLS.find((s) => s === used) ?? null;
+      versionCounts.set(version, (versionCounts.get(version) ?? 0) + 1);
+    });
+    const linkVersionVisits = [null, ...LINK_VERSION_SYMBOLS]
+      .map((version) => ({ version, count: versionCounts.get(version) ?? 0 }))
+      .filter((row) => row.version === null || row.count > 0)
+      .sort((a, b) => b.count - a.count);
+
     // Goal clicks
     let primaryOfferClicks: number | null = null;
     let secondaryClicks: number | null = null;
@@ -244,6 +267,8 @@ export function useAnalytics(): AnalyticsData {
       clicksByMode,
       topDestinations,
       referrerBreakdown,
+      linkVersionVisits,
+      pageHandle: page?.handle ?? null,
       goalClicks: {
         primaryOffer: primaryOfferClicks,
         secondary: secondaryClicks,

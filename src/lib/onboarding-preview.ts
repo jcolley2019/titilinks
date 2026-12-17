@@ -134,6 +134,38 @@ type PreviewItemSeed = {
   size?: string;
 };
 
+function previewItem(
+  blockId: string,
+  itemId: string,
+  orderIndex: number,
+  seed: PreviewItemSeed,
+): BlockWithItems['items'][number] {
+  return {
+    id: itemId,
+    block_id: blockId,
+    label: seed.label,
+    url: seed.url,
+    subtitle: seed.subtitle ?? null,
+    badge: seed.badge ?? null,
+    size: seed.size ?? null,
+    order_index: orderIndex,
+    archived_at: null,
+    bg_color: null,
+    compare_at_price: null,
+    created_at: '',
+    cta_label: null,
+    currency: null,
+    ends_at: null,
+    image_url: null,
+    is_adult: null,
+    price: null,
+    starts_at: null,
+    style_json: null,
+    title_color: null,
+    updated_at: '',
+  };
+}
+
 function previewBlock(
   type: Tables<'blocks'>['type'],
   title: string,
@@ -150,31 +182,57 @@ function previewBlock(
     order_index: orderIndex,
     created_at: '',
     updated_at: '',
-    items: seeds.map((seed, i) => ({
-      id: `${id}-${i}`,
-      block_id: id,
-      label: seed.label,
-      url: seed.url,
-      subtitle: seed.subtitle ?? null,
-      badge: seed.badge ?? null,
-      size: seed.size ?? null,
-      order_index: i,
-      archived_at: null,
-      bg_color: null,
-      compare_at_price: null,
-      created_at: '',
-      cta_label: null,
-      currency: null,
-      ends_at: null,
-      image_url: null,
-      is_adult: null,
-      price: null,
-      starts_at: null,
-      style_json: null,
-      title_color: null,
-      updated_at: '',
-    })),
+    items: seeds.map((seed, i) => previewItem(id, `${id}-${i}`, i, seed)),
   };
+}
+
+/**
+ * EDITOR.LINK.1c — the url a ticked-but-unlinked platform carries in the
+ * preview. Non-empty, so EditableProfileView's non-edit path keeps the row; not
+ * an absolute URL, so safeHref returns undefined and the icon renders as the
+ * decorative span (same circle and glyph, no link). Never written to the DB:
+ * step 4 still writes url ''.
+ */
+export const PREVIEW_PICK_URL = '#';
+
+/** The label comparison handleStep4Next uses. */
+const normLabel = (s: string | null | undefined) => (s ?? '').trim().toLowerCase();
+
+/**
+ * EDITOR.LINK.1c — the sign-up phone shows the platforms the user has ticked.
+ *
+ * Returns a copy of `blocks` in which the FIRST social_links block's items are
+ *   1. its own rows in order: a linked row unchanged; an empty-url row kept
+ *      (with PREVIEW_PICK_URL) only if its label is ticked, otherwise dropped;
+ *   2. then one preview item per ticked platform with no row of that label, in
+ *      tick order — the order handleStep4Next inserts them.
+ * Pure: the input is not mutated. No social_links block → `blocks` unchanged.
+ */
+export function withPickedPlatforms(blocks: BlockWithItems[], picks: string[]): BlockWithItems[] {
+  const at = blocks.findIndex((b) => b.type === 'social_links');
+  if (at === -1) return blocks;
+  const block = blocks[at];
+  const ticked = new Set(picks.map(normLabel));
+
+  const own: BlockWithItems['items'] = [];
+  for (const item of block.items) {
+    if ((item.url ?? '').trim()) own.push(item);
+    else if (ticked.has(normLabel(item.label))) own.push({ ...item, url: PREVIEW_PICK_URL });
+  }
+
+  const present = new Set(block.items.map((i) => normLabel(i.label)));
+  let next = block.items.reduce((m, i) => Math.max(m, i.order_index + 1), 0);
+  const added: BlockWithItems['items'] = [];
+  for (const platform of picks) {
+    const key = normLabel(platform);
+    if (!key || present.has(key)) continue;
+    present.add(key);
+    added.push(previewItem(block.id, `${block.id}-pick-${key}`, next++, { label: platform, url: PREVIEW_PICK_URL }));
+  }
+
+  const copy = blocks.slice();
+  copy[at] = { ...block, items: [...own, ...added] };
+  return copy;
 }
 
 /**
@@ -216,14 +274,10 @@ export function buildPreviewBlocks(state: OnboardingState): BlockWithItems[] {
   };
 
   // ONB.7g: social platforms are never seeded — the icon row shows only what
-  // the user picks in the Links step. These rows are the user's own picks,
-  // which step 4 writes with an empty url.
-  const social = previewBlock(
-    'social_links',
-    'Social Links',
-    0,
-    state.selectedSocialPlatforms.map((platform) => ({ label: platform, url: '' })),
-  );
+  // the user picks in the Links step. Step 4 writes those picks with an empty
+  // url; the preview gives them PREVIEW_PICK_URL (withPickedPlatforms, below)
+  // so the visitor-mode phone draws their icons.
+  const social = previewBlock('social_links', 'Social Links', 0, []);
 
   const presetBlocks = preset.blocks.map((b, i) => previewBlock(b.type, b.title, i + 1, seedsFor(b.type)));
 
@@ -247,5 +301,8 @@ export function buildPreviewBlocks(state: OnboardingState): BlockWithItems[] {
   // from the user's step-4 picks, never from seeded placeholders.
   const socialIconRow = previewBlock('social_icon_row', 'Social Icons', tail + 1, []);
 
-  return [social, ...presetBlocks, emailSubscribe, socialIconRow];
+  return withPickedPlatforms(
+    [social, ...presetBlocks, emailSubscribe, socialIconRow],
+    state.selectedSocialPlatforms,
+  );
 }

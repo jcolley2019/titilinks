@@ -405,8 +405,12 @@ async function readEverywhere(page: Page, pin: Pin, opts: { visitor?: boolean } 
   await page.waitForTimeout(600);
   out['canvas 1440x900'] = await read(page, 'canvas');
   if (opts.visitor) {
-    await page.getByTestId('preview-mode-toggle').click();
+    // EDITOR.LINK.1: the visitor view is a load with the test-only param (the
+    // routes above stay installed across it).
+    await page.goto('/dashboard/editor?view=visitor');
     await expect(page.getByTestId('device-frame').locator('[data-name-scrim] h1')).toBeVisible({ timeout: 30_000 });
+    await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => {});
+    await settled(page, pin);
     await page.waitForTimeout(900);
     out['visitor 1440x900'] = await read(page, 'visitor');
   }

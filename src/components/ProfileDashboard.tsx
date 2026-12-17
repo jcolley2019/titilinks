@@ -188,6 +188,7 @@ const arrangementOf = (look: ResolvedLook): HubArrangement => ({
   nameAlign: look.nameAlign,
   showHandle: look.showHandle,
   handlePosition: look.handlePosition,
+  saveContact: look.saveContact,
   namePlacement: look.namePlacement,
   nameY: look.nameY,
   nameScale: look.nameScale,
@@ -2193,6 +2194,17 @@ export function ProfileDashboard({
                           checked={arrangementDraft.showHandle !== 'off'}
                           onCheckedChange={(v) => patchArrangement({ showHandle: v ? 'on' : 'off' })}
                           aria-label={t('typoHub.showHandle')}
+                        />
+                      </div>
+                      {/* EDITOR.LINK.1 — the Save contact button in the page's header
+                          row. Free; draft-only like its neighbour, Save writes it. */}
+                      <div className="flex items-center justify-between gap-3">
+                        <label htmlFor="hub-show-save-contact" className="min-w-0 text-white/40 text-[10px]">{t('typoHub.showSaveContact')}</label>
+                        <Switch
+                          id="hub-show-save-contact"
+                          checked={arrangementDraft.saveContact !== 'off'}
+                          onCheckedChange={(v) => patchArrangement({ saveContact: v ? 'on' : 'off' })}
+                          aria-label={t('typoHub.showSaveContact')}
                         />
                       </div>
                       {/* NAME.MOVE.1: a moved name has no line to share, so the row

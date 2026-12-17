@@ -1,6 +1,11 @@
-// DP.2 Task A — the visitor-preview toggle.
+// DP.2 Task A — the visitor preview.
 //
-// The editor's device frame and its top-bar toggle are DESKTOP-only chrome
+// EDITOR.LINK.1 took the Visitor button out of the editor's top bar. The stage
+// still renders the visitor view (sign-up on a computer mounts it that way), and
+// these tests reach it through /dashboard/editor?view=visitor — a test-only
+// param Editor.tsx reads once. "Back to editing" is a load without the param.
+//
+// The editor's device frame is DESKTOP-only chrome
 // (lg:block), so every test forces a desktop-width viewport and scopes its
 // assertions to the frame. This is deliberately NOT gated with test.skip: the
 // frame is width-gated, not project-gated, so widening the viewport lets the
@@ -74,29 +79,30 @@ test.describe('Editor visitor-preview toggle (DP.2 Task A)', () => {
     await page.waitForLoadState('networkidle');
 
     const frame = page.getByTestId('device-frame');
-    const toggle = page.getByTestId('preview-mode-toggle');
     await expect(frame).toBeVisible();
 
     // Edit mode: the hero carries its edit-only "New photo" control.
     await expect(frame.getByTitle('New photo')).toBeVisible();
 
-    // Flip to visitor: that edit-only control is gone (public chrome only).
-    await toggle.click();
+    // The visitor view: that edit-only control is gone (public chrome only).
+    await page.goto('/dashboard/editor?view=visitor');
+    await page.waitForLoadState('networkidle');
+    await expect(frame.locator('h1').first(), 'the visitor view rendered the public name').toBeVisible();
     await expect(frame.getByTitle('New photo')).toHaveCount(0);
 
-    // Session toggle, no reload: flipping back restores the editing chrome.
-    await toggle.click();
+    // Back without the param: the editing chrome is there again.
+    await page.goto('/dashboard/editor');
+    await page.waitForLoadState('networkidle');
     await expect(frame.getByTitle('New photo')).toBeVisible();
   });
 
-  test('the toggle flips 18+ gating: exempt href in edit, stripped in visitor', async ({ page }) => {
+  test('the visitor view flips 18+ gating: exempt href in edit, stripped in visitor', async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await seedGatedLinksBlock(page);
     await page.goto('/dashboard/editor');
     await page.waitForLoadState('networkidle');
 
     const frame = page.getByTestId('device-frame');
-    const toggle = page.getByTestId('preview-mode-toggle');
     const gatedCard = frame.locator('a', { hasText: 'Gated Card' }).first();
 
     // Edit mode is exempt — the editor needs its real links, so the adult URL
@@ -106,7 +112,8 @@ test.describe('Editor visitor-preview toggle (DP.2 Task A)', () => {
 
     // Preview as a visitor: the SAME item is now stripped — no adult href, and
     // no adult host anywhere in the frame DOM. This is the compliance self-check.
-    await toggle.click();
+    await page.goto('/dashboard/editor?view=visitor');
+    await page.waitForLoadState('networkidle');
     const visitorCard = frame.locator('a', { hasText: 'Gated Card' }).first();
     await expect(visitorCard).toBeVisible();
     await expect(visitorCard).not.toHaveAttribute('href', /.*/);
@@ -187,7 +194,9 @@ test.describe('TL.PREV.HDR.1 — fade-in header in the phone preview', () => {
       test.slow();
       const frame = page.getByTestId('device-frame');
       if (mode === 'visitor') {
-        await page.getByTestId('preview-mode-toggle').click();
+        await page.goto('/dashboard/editor?view=visitor');
+        await page.waitForLoadState('networkidle');
+        await expect(frame.locator('h1').first(), 'the visitor view rendered the public name').toBeVisible();
         await expect(frame.getByTitle('New photo')).toHaveCount(0);
       }
       const scroller = frame.getByTestId('device-frame-scroll');

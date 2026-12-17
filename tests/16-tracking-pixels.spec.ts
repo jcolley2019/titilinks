@@ -145,11 +145,14 @@ test.describe('Tracking Pixels (PIXELS.1)', () => {
     // Edit mode: no injected pixels.
     await expect(page.locator('script[data-pixel]')).toHaveCount(0);
 
-    // Flip to the visitor-preview (shared EditableProfileView, editMode=false).
+    // The visitor preview (shared EditableProfileView, editMode=false), reached
+    // through the test-only ?view=visitor since EDITOR.LINK.1 removed the button.
     // Still nothing — the preview shares the view branch but not the route.
-    const toggle = page.getByTestId('preview-mode-toggle');
     await expect(page.getByTestId('device-frame')).toBeVisible();
-    await toggle.click();
+    await page.goto('/dashboard/editor?view=visitor');
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByTestId('device-frame').locator('h1').first(), 'the visitor view rendered').toBeVisible();
+    await expect(page.getByTestId('device-frame').getByTitle('New photo')).toHaveCount(0);
     await expect(page.locator('script[data-pixel]')).toHaveCount(0);
   });
 });

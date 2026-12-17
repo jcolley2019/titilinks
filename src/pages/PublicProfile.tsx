@@ -34,6 +34,9 @@ import { transformUrl } from '@/lib/media-url';
 import { HERO_MAX_PX } from '@/lib/crop';
 import { LoadErrorState } from '@/components/LoadErrorState';
 import { retryRead } from '@/lib/retry-read';
+import { parseHandleSegment } from '@/lib/link-versions';
+import { resolveLook } from '@/lib/page-look';
+import { BackToEditor } from '@/components/BackToEditor';
 
 type Page = Tables<'pages'>;
 type Mode = Tables<'modes'>;
@@ -80,9 +83,38 @@ function detectMode(searchParams: URLSearchParams): ModeDetectionResult {
 }
 
 export default function PublicProfile() {
-  const { handle } = useParams<{ handle: string }>();
+  // EDITOR.LINK.1 — the page at /handle also opens at /@handle, /$handle, …
+  // (src/lib/link-versions.ts). The route param is parsed ONCE, here, and the
+  // result is named `handle`, so every reader below receives the bare handle.
+  // The address bar is not rewritten.
+  const { handle: handleSegment } = useParams<{ handle: string }>();
+  const { handle, linkVersion } = useMemo(() => {
+    const parsed = handleSegment ? parseHandleSegment(handleSegment) : null;
+    return { handle: parsed?.handle, linkVersion: parsed?.version ?? null };
+  }, [handleSegment]);
   const { t } = useLanguage();
   const [searchParams] = useSearchParams();
+  // EDITOR.LINK.1 — "Back to editor": only in a tab the editor opened. Decided
+  // ONCE, on mount: the opener exists, is this origin (reading a cross-origin
+  // opener throws) and sits under /dashboard. Visitors never get the element.
+  const [openedByEditor] = useState(() => {
+    try {
+      const opener = window.opener as Window | null;
+      return !!opener
+        && opener.location.origin === window.location.origin
+        && opener.location.pathname.startsWith('/dashboard');
+    } catch {
+      return false;
+    }
+  });
+  // A click closes the tab; a browser that refuses leaves it open, and then the
+  // tab itself goes to the editor.
+  const backToEditor = useCallback(() => {
+    window.close();
+    window.setTimeout(() => {
+      if (!window.closed) window.location.assign('/dashboard/editor');
+    }, 200);
+  }, []);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState<Page | null>(null);
   // PRICE.TRUTH.1 / PROMO.TOGGLE.1: page owner's plan + optional-badge toggle,
@@ -220,9 +252,9 @@ export default function PublicProfile() {
   // Track page load events when page is loaded
   useEffect(() => {
     if (page && !loading) {
-      trackPageLoad(routingReason);
+      trackPageLoad(routingReason, linkVersion);
     }
-  }, [page, loading, trackPageLoad, routingReason]);
+  }, [page, loading, trackPageLoad, routingReason, linkVersion]);
 
   useEffect(() => {
     if (handle) {
@@ -531,7 +563,13 @@ export default function PublicProfile() {
           else — the narrow page is untouched. Above it, the page moves inside a
           phone-shaped stage and every measured container aspect becomes the
           phone's, so the desktop render IS the mobile render. */}
-      <DesktopStage backdropImage={backdropImage} theme={publicTheme} deviceId={stageDeviceId} onScrollHost={setScrollHost}>
+      <DesktopStage
+        backdropImage={backdropImage}
+        theme={publicTheme}
+        deviceId={stageDeviceId}
+        onScrollHost={setScrollHost}
+        topLeft={openedByEditor ? <BackToEditor onBack={backToEditor} /> : undefined}
+      >
       <div className="min-h-screen bg-[#0e0c09]">
         {/* TL.PREV.HDR.1: the fade-in header + full-bleed scrim, shared with the
             editor's phone preview. Same markup as before the extraction. */}
@@ -540,6 +578,8 @@ export default function PublicProfile() {
           scrollHost={scrollHost}
           isFullBleed={isFullBleedPage}
           onSaveContact={() => setContactSheetOpen(true)}
+          showSaveContact={resolveLook(page?.theme_json, selectedMode, ownerBranding.plan).saveContact !== 'off'}
+          onBack={openedByEditor ? backToEditor : undefined}
         />
 
         {/* Contact sheet — Save to Contacts (Step A) */}

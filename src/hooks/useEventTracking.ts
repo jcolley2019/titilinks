@@ -12,6 +12,7 @@
 import { useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import type { Enums, Json } from '@/integrations/supabase/types';
+import type { LinkVersion } from '@/lib/link-versions';
 
 type ModeType = Enums<'mode_type'>;
 type EventType = Enums<'event_type'>;
@@ -109,7 +110,12 @@ export function useEventTracking(pageId: string | null, mode: ModeType) {
     sendBeaconEvent(pageId, mode, eventType, metadata);
   }, [pageId, mode]);
 
-  const trackPageLoad = useCallback(async (routingReason: 'param' | 'utm' | 'referrer' | 'default') => {
+  // EDITOR.LINK.1 — `linkVersion` is the symbol of the link version the visitor
+  // used (/@handle → '@'). The plain address passes nothing and sends no key.
+  const trackPageLoad = useCallback(async (
+    routingReason: 'param' | 'utm' | 'referrer' | 'default',
+    linkVersion?: LinkVersion | null,
+  ) => {
     if (!pageId || trackedRef.current) return;
     trackedRef.current = true;
 
@@ -120,6 +126,7 @@ export function useEventTracking(pageId: string | null, mode: ModeType) {
     await trackEvent('page_view', {
       referrer_domain: referrerDomain,
       user_agent: userAgent,
+      ...(linkVersion ? { link_version: linkVersion } : {}),
     });
 
     // Track mode_routed

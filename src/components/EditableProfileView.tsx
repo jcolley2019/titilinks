@@ -70,7 +70,7 @@ import { SmoothImage } from '@/components/SmoothImage';
 import { cn, randomUUID } from '@/lib/utils';
 import { isEffectivelyGated } from '@/lib/adult-gate';
 import { safeHref } from '@/lib/safe-url';
-import { sampleHeroBand, needsNameScrim } from '@/lib/hero-luminance';
+import { heroNameNeedsShadow } from '@/lib/hero-luminance';
 import type { MovedNameProps, NameGeometry } from '@/components/MovedName';
 import { resolveHeroWindowFraming } from '@/lib/hero-window';
 import { pictureFitSeed, pictureFitSourceAspect } from '@/lib/picture-fit';
@@ -2375,12 +2375,12 @@ export function EditableProfileView({
     // HERO.FIT.2: a windowed hero is sampled once its box is measured (below).
     if (heroBandWindowed) return;
     let cancelled = false;
-    sampleHeroBand(heroAnalysisUrl).then((lum) => {
+    heroNameNeedsShadow(heroAnalysisUrl, null, nameAlign).then((light) => {
       if (cancelled) return;
-      setHeroIsLight(lum != null && needsNameScrim(lum));
+      setHeroIsLight(light);
     });
     return () => { cancelled = true; };
-  }, [heroImage, heroAnalysisUrl, editMode, heroBandWindowed]);
+  }, [heroImage, heroAnalysisUrl, editMode, heroBandWindowed, nameAlign]);
   // TL.POLISH.1b: auto-Fit for LOGO-like heroes on pages that NEVER chose a
   // display mode. resolveHeroConfig merges HERO_DEFAULTS in and loses that
   // distinction, so "never chose" is read off the RAW theme_json slot the
@@ -2495,13 +2495,13 @@ export function EditableProfileView({
   useEffect(() => {
     if (editMode || !heroImage || !heroBandWindowed || heroContainerAspect == null) return;
     let cancelled = false;
-    sampleHeroBand(heroAnalysisUrl, pictureFitSeed(heroWindowJson, heroContainerAspect).crop).then((lum) => {
+    heroNameNeedsShadow(heroAnalysisUrl, pictureFitSeed(heroWindowJson, heroContainerAspect).crop, nameAlign).then((light) => {
       if (cancelled) return;
-      setHeroIsLight(lum != null && needsNameScrim(lum));
+      setHeroIsLight(light);
     });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [heroImage, heroAnalysisUrl, editMode, heroBandWindowed, heroBoxMeasured, heroBandKey]);
+  }, [heroImage, heroAnalysisUrl, editMode, heroBandWindowed, heroBoxMeasured, heroBandKey, nameAlign]);
   // NAME.MOVE.1: a MOVED name asks the same question of the photo where the name
   // sits, on the edit canvas too, so the creator sees what visitors see (the
   // handle keeps the rule and the band above). MovedName takes the sample: the

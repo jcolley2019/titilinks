@@ -46,6 +46,8 @@ const EXPECTED = {
   roleLine:       { today: 'off',      free: ['off'],                pro: all(['above', 'beside'], 'off') },
   showHandle:     { today: 'on',       free: ['on', 'off'],          pro: {} },
   handlePosition: { today: 'under',    free: ['under', 'beside'],    pro: {} },
+  // EDITOR.LINK.1: the Save contact button in the page's header row. Free for everyone.
+  saveContact:    { today: 'on',       free: ['on', 'off'],          pro: {} },
   taglineSize:    { today: 'normal',   free: ['small', 'normal', 'large', 'headline'], pro: {} },
   followButton:   { today: 'off',      free: ['off'],                pro: { on: 'off' } },
   statusPill:     { today: 'off',      free: ['off'],                pro: all(['text', 'openNow'], 'off') },

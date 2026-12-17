@@ -1319,7 +1319,7 @@ function LinkDetailPanel({
                 value={active.subtitle || ''}
                 onChange={(e) => update('subtitle', e.target.value)}
                 onClear={() => update('subtitle', '')}
-                placeholder={tc(sample[activeKey]?.hints.subtitle) || t('primaryCtaEditor.subtitlePlaceholder')}
+                placeholder={tc(sample[activeKey]?.hints.subtitle) || t('linksEditor.subtitlePlaceholder')}
                 maxLength={100}
                 className="h-10"
               />

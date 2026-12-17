@@ -20,9 +20,11 @@
 // resyncs whenever the host changes so a late-mounting scroller never leaves
 // the header stuck at 0.
 
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { UserPlus } from 'lucide-react';
 import { useLanguage } from '@/hooks/useLanguage';
+import { MediaStageContext } from '@/hooks/useResponsiveSrc';
+import { BackToEditor } from '@/components/BackToEditor';
 
 /** Scroll distance over which the header fades from 0 to 1 (the public page's constant). */
 export const HEADER_FADE_DISTANCE_PX = 220;
@@ -36,6 +38,14 @@ export interface PublicHeaderProps {
   isFullBleed: boolean;
   /** Opens the Save-Contact sheet. Undefined → the button renders inert (visual parity only). */
   onSaveContact?: () => void;
+  /** EDITOR.LINK.1 — "Back to editor", first in the row, for a live page the
+   *  editor opened ON A PHONE. Inside a DesktopStage the words are drawn by the
+   *  stage (the window's corner), so nothing is rendered here. Absent → the row
+   *  is today's. */
+  onBack?: () => void;
+  /** EDITOR.LINK.1 — the page's `saveContact` look option. False → the button is
+   *  not rendered and nothing else in the row moves. Default true: today's DOM. */
+  showSaveContact?: boolean;
   /** `fixed` (public page, default) or `absolute` (inside the editor's device frame). */
   position?: 'fixed' | 'absolute';
   fadeDistancePx?: number;
@@ -50,6 +60,8 @@ export function PublicHeader({
   scrollHost,
   isFullBleed,
   onSaveContact,
+  showSaveContact = true,
+  onBack,
   position = 'fixed',
   fadeDistancePx = HEADER_FADE_DISTANCE_PX,
   rightInsetPx,
@@ -69,6 +81,8 @@ export function PublicHeader({
   }, [scrollHost, fadeDistancePx]);
 
   const inert = !onSaveContact;
+  // null outside a DesktopStage (the context's default): the page owns the window.
+  const staged = useContext(MediaStageContext) != null;
 
   return (
     <>
@@ -82,6 +96,7 @@ export function PublicHeader({
           className="flex items-center justify-between px-4 h-14"
           style={rightInsetPx ? { paddingRight: 16 + rightInsetPx } : undefined}
         >
+          {onBack && !staged && <BackToEditor onBack={onBack} className="mr-3" />}
           <div
             data-testid="public-header-name"
             className="min-w-0 flex-1"
@@ -91,6 +106,7 @@ export function PublicHeader({
               {name}
             </p>
           </div>
+          {showSaveContact && (
           <button
             type="button"
             onClick={onSaveContact}
@@ -102,6 +118,7 @@ export function PublicHeader({
           >
             <UserPlus className="h-5 w-5" />
           </button>
+          )}
         </div>
       </header>
 

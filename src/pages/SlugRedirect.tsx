@@ -25,7 +25,9 @@ export default function SlugRedirect() {
     }
     let active = true;
     (async () => {
-      const { data, error } = await supabase.rpc('resolve_short_link_by_slug', { p_slug: slug });
+      // EDITOR.LINK.1 7b: stored slugs are lower-case (CHECK constraint), so a
+      // link typed or printed in capitals still resolves.
+      const { data, error } = await supabase.rpc('resolve_short_link_by_slug', { p_slug: slug.trim().toLowerCase() });
       if (!active) return;
       if (error) {
         console.error('resolve_short_link_by_slug error:', error);

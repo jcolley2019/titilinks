@@ -18,6 +18,7 @@
 // summary and sameAs obey the same rule through isEffectivelyGated.
 
 import { HANDLE_PATTERN } from './handle-rules';
+import { parseHandleSegment } from './link-versions';
 import { isEffectivelyGated } from './adult-gate';
 
 export const SITE = 'https://www.titilinks.com';
@@ -35,15 +36,20 @@ export const RESERVED_FIRST_SEGMENTS: readonly string[] = [
 
 /**
  * The lowercase handle when `pathname` is exactly one segment (`/x` or `/x/`),
- * has no '.', is not reserved and matches HANDLE_PATTERN; otherwise null.
+ * has no '.', is not reserved and matches HANDLE_PATTERN; otherwise null. One
+ * leading link-version symbol (src/lib/link-versions.ts) is read past.
  */
 export function candidateHandle(pathname: string): string | null {
   const m = /^\/([^/]+)\/?$/.exec(pathname);
   if (!m) return null;
   const segment = m[1].toLowerCase();
   if (segment.includes('.')) return null;
-  if (RESERVED_FIRST_SEGMENTS.includes(segment)) return null;
-  return HANDLE_PATTERN.test(segment) ? segment : null;
+  // EDITOR.LINK.1 — /@handle, /$handle, … are the page at /handle: the summary
+  // is the bare page's (canonical, og:url and JSON-LD are built from the page's
+  // own handle, so they stay the bare address).
+  const { handle } = parseHandleSegment(segment);
+  if (RESERVED_FIRST_SEGMENTS.includes(handle)) return null;
+  return HANDLE_PATTERN.test(handle) ? handle : null;
 }
 
 /** Escape & < > " ' for text and double-quoted attribute values. */

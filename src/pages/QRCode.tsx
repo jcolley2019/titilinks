@@ -13,6 +13,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
 import { toast } from 'sonner';
+import { pageUrl } from '@/lib/page-url';
 
 /** Brand palette (mirrors src/index.css --gold + planBadgeStyles warm-black). */
 const WARM_BLACK = '#0e0c09';
@@ -76,7 +77,7 @@ export default function QRCodePage() {
     };
   }, [user?.id]);
 
-  const publicUrl = handle ? `${window.location.origin}/${handle}` : null;
+  const publicUrl = handle ? pageUrl(handle) : null;
   const { fg, bg } = resolveColors(style, gold);
 
   const copyUrl = useCallback(async () => {

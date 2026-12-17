@@ -63,7 +63,7 @@ test.describe('TL.ONB.STAGE.2 — onboarding on the desktop stage', () => {
     // Nothing is typed yet, so the phone shows the preview placeholders rather
     // than a nameless hero over a bare "@".
     await expect(frame(page)).toContainText('Your Name');
-    await expect(frame(page)).toContainText('@yourname');
+    await expect(frame(page)).toContainText('@username');
 
     await screenshotPage(page, 'desktop-onb-step1');
   });
@@ -115,6 +115,23 @@ test.describe('TL.ONB.STAGE.2 — onboarding on the desktop stage', () => {
     await expect(panel(page).getByText(T['onboardingFlow.yourSocialPlatforms'], { exact: true })).toBeVisible();
     await expect(frame(page)).toContainText(`@${TEST_HANDLE}`);
     await screenshotPage(page, 'desktop-onb-step4-real');
+
+    // EDITOR.LINK.1c: a ticked platform shows its icon in the phone straight
+    // away, though it has no url yet (step 4 writes url '' and the visitor-mode
+    // phone drops url-less rows) — the preview gives the tick a url of its own.
+    // Vrbo: a platform the battery page has no row for, linked or not.
+    const PICK = 'Vrbo';
+    const icon = frame(page).locator(`span[title="${PICK}"]`);
+    await expect(icon, 'precondition: the battery page has no Vrbo icon').toHaveCount(0);
+    const chip = panel(page).locator('button', { hasText: new RegExp(`^${PICK}$`) });
+    await chip.click();
+    await expect(icon).toBeVisible();
+    // It sits in the header icon row, under the handle.
+    const handleBox = await frame(page).getByText(`@${TEST_HANDLE}`, { exact: true }).first().boundingBox();
+    const iconBox = await icon.boundingBox();
+    expect(iconBox!.y, 'the icon is below the handle').toBeGreaterThanOrEqual(handleBox!.y + handleBox!.height - 0.5);
+    await chip.click();
+    await expect(icon).toHaveCount(0);
     // Deliberately NOT clicking Continue: step 4 writes the social rows.
   });
 

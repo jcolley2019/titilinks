@@ -215,7 +215,10 @@ test.describe('TL.HDR.OVL.1 — desktop device frame', () => {
     const scale = await frameScale(frame);
     const editGap = rightGap(await box(frame, 'device frame'), await box(headerBtn, 'add-contact'), scale);
 
-    await page.getByTestId('preview-mode-toggle').click();
+    // EDITOR.LINK.1: the visitor view is a load with the test-only param.
+    await page.goto('/dashboard/editor?view=visitor');
+    await page.waitForLoadState('networkidle');
+    await expect(frame.locator('h1').first(), 'the visitor view rendered the public name').toBeVisible();
     await expect(frame.getByTitle('New photo'), 'visitor mode has no edit overlays').toHaveCount(0);
     await expect(heroPencil(frame), 'visitor mode has no pencil either').toHaveCount(0);
     await expect(headerBtn, 'visitor mode arms add-contact').toBeEnabled();

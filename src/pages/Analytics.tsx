@@ -17,6 +17,7 @@ import {
   AlertCircle,
   Link2,
   Lock,
+  AtSign,
 } from 'lucide-react';
 import {
   Table,
@@ -30,6 +31,8 @@ import { useAnalytics } from '@/hooks/useAnalytics';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { formatDistanceToNow } from 'date-fns';
+import { linkVersionPath } from '@/lib/link-versions';
+import { LINK_DISPLAY_HOST } from '@/lib/page-url';
 
 /** Wraps a PRO-only analytics section — free plans see a blurred preview
  *  with an upgrade CTA instead of the live data (PRICE.TRUTH.1). */
@@ -281,6 +284,39 @@ export default function Analytics() {
           </Card>
         </div>
 
+        {/* EDITOR.LINK.1 — visits by link version (/handle, /@handle, …): which
+            address the page's visitors used, from the page views already loaded. */}
+        <Card data-testid="analytics-link-versions" className="bg-card border-border">
+          <CardHeader>
+            <CardTitle className="flex items-center justify-between text-foreground">
+              <div className="flex items-center gap-2">
+                <AtSign className="h-5 w-5 text-primary" />
+                {t('analytics.linkVersions')}
+              </div>
+              <div className="text-sm font-normal text-muted-foreground">{t('analytics.last30Days')}</div>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ProGate locked={!canAdvanced}>
+              {analytics.pageViews30Days > 0 && analytics.pageHandle ? (
+                <div className="space-y-4">
+                  {analytics.linkVersionVisits.map((row) => (
+                    <ReferrerBar
+                      key={row.version ?? 'plain'}
+                      label={`${LINK_DISPLAY_HOST}${linkVersionPath(analytics.pageHandle!, row.version)}`}
+                      count={row.count}
+                      total={analytics.pageViews30Days}
+                      color="bg-primary"
+                    />
+                  ))}
+                </div>
+              ) : (
+                <EmptyState message={t('analytics.noViews')} />
+              )}
+            </ProGate>
+          </CardContent>
+        </Card>
+
         {/* Short Links Metrics */}
         <Card className="bg-card border-border">
           <CardHeader>
@@ -436,9 +472,12 @@ function ReferrerBar({
 
   return (
     <div className="space-y-1">
-      <div className="flex items-center justify-between text-sm">
-        <span className="text-foreground">{label}</span>
-        <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between gap-3 text-sm">
+        {/* EDITOR.LINK.1: a link-version label is one long unbreakable word
+            (titilinks.com/@handle) — on a phone it truncates rather than
+            pushing the count off the card. Short labels are unchanged. */}
+        <span className="min-w-0 truncate text-foreground" title={label}>{label}</span>
+        <div className="flex shrink-0 items-center gap-2">
           <span className="text-muted-foreground">{count}</span>
           <span className="text-xs text-muted-foreground">({percentage}%)</span>
         </div>

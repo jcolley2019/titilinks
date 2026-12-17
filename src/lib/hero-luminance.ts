@@ -78,6 +78,67 @@ export function nameSpotRect(w: number, h: number, top: number, bottom: number, 
   return { x, y, width, height: end - y };
 }
 
+/** A w × h RGBA sample: what a canvas hands back, or a plain array in a test. */
+export interface LuminanceSample {
+  data: Uint8ClampedArray;
+  width: number;
+  height: number;
+}
+
+// EDITOR.LINK.1 7c — the bright-patch rule. The band's MEAN misses a dark photo
+// with one bright thing right behind the name (a white shirt, a lamp, a sign):
+// the dark around it pulls the mean under 0.55 and the white name is drawn
+// straight onto the bright patch with no shadow. So the rows the un-moved name
+// rides over (0.70–0.90 of what the box shows) are also searched for a bright
+// PATCH: a window five sample columns wide, slid one column at a time across
+// the side the name is aligned to.
+const PATCH_TOP_FRACTION = 0.7;
+const PATCH_BOTTOM_FRACTION = 0.9;
+const PATCH_COLUMNS = 5;
+/** A patch is bright when its mean luminance is ABOVE this. */
+export const NAME_PATCH_THRESHOLD = 0.62;
+
+/** The mean luminance of one rectangle of a sample. Pure. */
+function rectLuminance(sample: LuminanceSample, rect: PixelRect): number {
+  const { data, width } = sample;
+  let sum = 0;
+  for (let y = rect.y; y < rect.y + rect.height; y++) {
+    for (let x = rect.x; x < rect.x + rect.width; x++) {
+      const i = (y * width + x) * 4;
+      sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+    }
+  }
+  return sum / 255 / (rect.width * rect.height);
+}
+
+/**
+ * True when some patch behind the un-moved name is bright: rows 0.70–0.90 of
+ * the sample, the left / middle / right 60% of its width (nameSpotRect's side
+ * logic), any window 5 columns wide whose mean luminance is above `threshold`.
+ * A range narrower than 5 columns is one window. Pure; never throws.
+ */
+export function hasBrightNamePatch(sample: LuminanceSample, side: 'left' | 'center' | 'right', threshold = NAME_PATCH_THRESHOLD): boolean {
+  const { data, width: w, height: h } = sample;
+  if (!(w > 0) || !(h > 0) || data.length < w * h * 4) return false;
+  const rect = nameSpotRect(w, h, PATCH_TOP_FRACTION, PATCH_BOTTOM_FRACTION, side);
+  const span = Math.min(PATCH_COLUMNS, rect.width);
+  for (let x = rect.x; x + span <= rect.x + rect.width; x++) {
+    if (rectLuminance(sample, { x, y: rect.y, width: span, height: rect.height }) > threshold) return true;
+  }
+  return false;
+}
+
+/**
+ * Whether the un-moved name needs its legibility shadow over this sample:
+ * today's rule (the band's mean is light — unchanged), OR a bright patch
+ * behind the name. Pure.
+ */
+export function nameNeedsShadow(sample: LuminanceSample, side: 'left' | 'center' | 'right'): boolean {
+  const { data, width: w, height: h } = sample;
+  if (!(w > 0) || !(h > 0) || data.length < w * h * 4) return false;
+  return needsNameScrim(rectLuminance(sample, nameBandRect(w, h))) || hasBrightNamePatch(sample, side);
+}
+
 /**
  * HERO.FIT.2 — the part of a naturalWidth × naturalHeight picture a window
  * (percent of it) covers, in pixels, clamped inside the picture. Null when the
@@ -171,5 +232,28 @@ export async function sampleHeroBand(src: string, window?: HeroWindow | null): P
     return meanLuminance(data);
   } catch {
     return null;
+  }
+}
+
+/**
+ * EDITOR.LINK.1 7c — whether the un-moved name needs its legibility shadow over
+ * `src` (the part `window` shows, when there is one): nameNeedsShadow over the
+ * 32 px sample, for the side the name is aligned to. False on ANY failure — the
+ * caller keeps the default (no shadow). Never throws.
+ */
+export async function heroNameNeedsShadow(
+  src: string,
+  window: HeroWindow | null | undefined,
+  side: 'left' | 'center' | 'right',
+): Promise<boolean> {
+  try {
+    const ctx = await loadHeroSample(src, window);
+    if (!ctx) return false;
+    const { width, height } = ctx.canvas;
+    // getImageData throws SecurityError on a tainted canvas — caught below.
+    const { data } = ctx.getImageData(0, 0, width, height);
+    return nameNeedsShadow({ data, width, height }, side);
+  } catch {
+    return false;
   }
 }

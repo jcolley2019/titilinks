@@ -517,13 +517,14 @@ test.describe('FIX.STAGE.2b — true device pixels, scaled to fit', () => {
     expect(staged).not.toContain('pending');
 
     // The editor's DP.1 preview frame, same preset, same window.
-    await page.goto('/dashboard/editor');
+    // Visitor mode renders exactly what a visitor gets (DP.2), which is the
+    // surface the stage is supposed to reproduce. EDITOR.LINK.1: reached through
+    // the test-only ?view=visitor (the top bar's Visitor button is gone).
+    await page.goto('/dashboard/editor?view=visitor');
     await page.waitForLoadState('networkidle');
     const frame = page.getByTestId('device-frame');
     await expect(frame).toBeVisible();
-    // Visitor mode renders exactly what a visitor gets (DP.2), which is the
-    // surface the stage is supposed to reproduce.
-    await page.getByTestId('preview-mode-toggle').click();
+    await expect(frame.getByTitle('New photo'), 'the visitor view has no edit chrome').toHaveCount(0);
     await settle(page);
 
     // The frame is the device at true pixels — the property the stage adopted.

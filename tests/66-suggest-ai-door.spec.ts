@@ -224,20 +224,23 @@ test('free: the door is visible; the click lands on the Pro gate, no prompt inpu
   });
 });
 
-// ─── 3. Visitor toggle: the non-edit path has no door ───────────────────────
+// ─── 3. Visitor view: the non-edit path has no door ─────────────────────────
 
-test('visitor toggle drops the door (desktop stage)', async ({ page }, info) => {
-  // The phone-stage chrome (device frame + this toggle) is `hidden lg:block`;
-  // on the mobile project the control does not exist to click (as spec 48).
-  test.skip(info.project.name === 'mobile', 'visitor toggle is desktop-stage chrome (hidden lg:block)');
+test('the visitor view drops the door (desktop stage)', async ({ page }, info) => {
+  // The phone-stage chrome (the device frame) is `hidden lg:block`; on the
+  // mobile project there is no stage to preview in (as spec 48).
+  test.skip(info.project.name === 'mobile', 'the visitor view is desktop-stage chrome (hidden lg:block)');
   await seed(page);
   await gotoEditor(page);
 
   const frame = page.getByTestId('device-frame');
   await expect(frame.getByTestId(DOOR)).toHaveCount(1);
 
-  await page.getByTestId('preview-mode-toggle').click();
-  await page.waitForTimeout(400);
+  // EDITOR.LINK.1: the visitor view is a load with the test-only param.
+  await page.goto('/dashboard/editor?view=visitor');
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(900);
+  await expect(frame.getByTitle('New photo'), 'the visitor view has no edit chrome').toHaveCount(0);
 
   await expect(frame.getByTestId(DOOR), 'visitor mode renders the public path').toHaveCount(0);
   await expect(frame.getByText('My Website').first(), 'the real link survives').toBeVisible();

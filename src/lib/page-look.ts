@@ -95,6 +95,8 @@ export interface LookValues {
   roleLine: (typeof ROLE_LINES)[number];
   showHandle: (typeof ON_OFF)[number];
   handlePosition: (typeof HANDLE_POSITIONS)[number];
+  /** EDITOR.LINK.1 — the Save contact button in the page's header row. */
+  saveContact: (typeof ON_OFF)[number];
   taglineSize: (typeof TAGLINE_SIZES)[number];
   followButton: (typeof ON_OFF)[number];
   statusPill: (typeof STATUS_PILLS)[number];
@@ -200,6 +202,10 @@ export const LOOK_OPTIONS: { readonly [K in LookOptionKey]: LookOptionDef } = {
     home: { at: 'look' }, choices: HANDLE_POSITIONS, today: 'under', pro: [],
     panel: 'Layout', brick: 'F4',
   },
+  saveContact: {
+    home: { at: 'look' }, choices: ON_OFF, today: 'on', pro: [],
+    panel: 'Name & Handle', brick: 'EDITOR.LINK.1',
+  },
   taglineSize: {
     home: { at: 'look' }, choices: TAGLINE_SIZES, today: 'normal', pro: [],
     panel: 'Bio editor', brick: 'F5',
@@ -268,7 +274,7 @@ export const LOOK_OPTIONS: { readonly [K in LookOptionKey]: LookOptionDef } = {
  *  resolve through resolveLookOption. */
 export const PAGE_LOOK_KEYS = [
   'pageStyle', 'photoTreatment', 'namePlacement', 'nameAlign', 'nameY', 'nameScale', 'lettering',
-  'roleLine', 'showHandle', 'handlePosition', 'taglineSize', 'followButton', 'statusPill',
+  'roleLine', 'showHandle', 'handlePosition', 'saveContact', 'taglineSize', 'followButton', 'statusPill',
   'nameFont', 'iconsStyle', 'iconsAlign', 'iconsPlacement', 'dockedLink', 'emailField',
   'mediaFrame',
 ] as const satisfies readonly LookOptionKey[];

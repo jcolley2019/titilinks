@@ -12,9 +12,10 @@ import type { LookValues } from '@/lib/page-look';
 
 /** TP.F4 — the Name & Handle hub's arrangement choices (theme_json.look.options),
  *  read by the canvas through resolveLookWithDraft. NAME.MOVE.1 adds the moved
- *  name: its placement, its height on the photo and its size. */
+ *  name: its placement, its height on the photo and its size. EDITOR.LINK.1 adds
+ *  the Save contact button (the phone preview's header reads it the same way). */
 export type HeaderLookDraft = Partial<Pick<LookValues,
-  'nameAlign' | 'showHandle' | 'handlePosition' | 'namePlacement' | 'nameY' | 'nameScale'>>;
+  'nameAlign' | 'showHandle' | 'handlePosition' | 'saveContact' | 'namePlacement' | 'nameY' | 'nameScale'>>;
 
 export interface HeaderDraft {
   displayName?: string;

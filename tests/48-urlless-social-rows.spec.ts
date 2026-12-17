@@ -190,23 +190,26 @@ test.describe('editor canvas', () => {
   });
 });
 
-// ─── 3. The Visitor toggle agrees with the public page, not the canvas ──────
+// ─── 3. The visitor view agrees with the public page, not the canvas ────────
 
 test('visitor preview hides the placeholders it shows in edit mode', async ({ page }, info) => {
   // Desktop only, and not to dodge a failure: the whole phone-stage chrome —
-  // device frame, device selector, and this toggle — sits inside `hidden
-  // lg:block` (Editor.tsx), so on the mobile project the control does not
-  // exist to click. The public half of the same guarantee IS covered on both
-  // viewports by the public-page tests above.
-  test.skip(info.project.name === 'mobile', 'visitor toggle is desktop-stage chrome (hidden lg:block)');
+  // device frame and device selector — sits inside `hidden lg:block`
+  // (Editor.tsx), so on the mobile project there is no stage to preview in. The
+  // public half of the same guarantee IS covered on both viewports by the
+  // public-page tests above.
+  test.skip(info.project.name === 'mobile', 'the visitor view is desktop-stage chrome (hidden lg:block)');
   await seed(page);
   await gotoEditor(page);
 
   const frame = page.getByTestId('device-frame');
   await expect(placeholder(page, 'TikTok').filter({ visible: true }).first()).toBeVisible();
 
-  await page.getByTestId('preview-mode-toggle').click();
-  await page.waitForTimeout(400);
+  // EDITOR.LINK.1: the visitor view is a load with the test-only param.
+  await page.goto('/dashboard/editor?view=visitor');
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(900);
+  await expect(frame.getByTitle('New photo'), 'the visitor view has no edit chrome').toHaveCount(0);
 
   // Visitor mode renders the non-edit path: the placeholders are gone and the
   // linked row survives — the same answer the public page gives.

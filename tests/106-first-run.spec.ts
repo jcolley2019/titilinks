@@ -401,6 +401,11 @@ test.describe('FIRST.RUN.1 — Stage 1: the Subtitle field (a, b)', () => {
     await expect(sub, 'the Subtitle field exists').toBeVisible();
     await expect(sub).toHaveValue('Old subtitle');
     await expect(sub).toHaveAttribute('maxlength', '100');
+    // EDITOR.LINK.1 7a: a link that is not a sample shows the Links editor's own
+    // hint, not the Primary CTA's "Free shipping…" line.
+    await expect(sub).toHaveAttribute('placeholder', 'A short line under the title');
+    expect(ES['linksEditor.subtitlePlaceholder']).toBe('Una línea corta bajo el título');
+    expect(EN['primaryCtaEditor.subtitlePlaceholder'], 'the Primary CTA keeps its own hint').toBe('Free shipping on orders over $50');
     await expect(panelOf(page).getByText(EN['primaryCtaEditor.subtitle'], { exact: true })).toBeVisible();
     // Directly under Title, one column, inside the panel.
     const m = await measure(page, { panel: panelOf(page), title: titleField(page), sub });
@@ -913,7 +918,7 @@ type StepRead = {
   step: number; scrollY: number; docHeight: number; viewport: number;
   bar: Box | null; heading: Box | null; headingText: string;
   backdropImages: number; photoInStep: number;
-  row: { scrollWidth: number; clientWidth: number; children: { tag: string; left: number; right: number; width: number }[]; labelsRight: number } | null;
+  row: { scrollWidth: number; clientWidth: number; children: { tag: string; left: number; right: number; width: number }[]; labelsRight: number; gap: number } | null;
 };
 /** One read of where a step sits: scroll, the top bar, the heading, and what shows the photo. */
 const readStep = (page: Page, step: number): Promise<StepRead> => page.evaluate((n) => {
@@ -922,7 +927,8 @@ const readStep = (page: Page, step: number): Promise<StepRead> => page.evaluate(
     const r = el.getBoundingClientRect();
     return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom };
   };
-  const bar = document.querySelector('div.border-b.px-6.py-4');
+  // EDITOR.LINK.1 6a: the phone top bar is found by its test id (it is px-4 now).
+  const bar = document.querySelector('[data-testid="onboarding-topbar"]');
   const heading = document.querySelector('h2');
   const kids = bar ? Array.from(bar.children).map((c) => {
     const r = c.getBoundingClientRect();
@@ -939,7 +945,11 @@ const readStep = (page: Page, step: number): Promise<StepRead> => page.evaluate(
     headingText: heading?.textContent?.trim() ?? '',
     backdropImages: document.querySelectorAll('div[aria-hidden="true"].fixed img').length,
     photoInStep: Array.from(document.querySelectorAll('img')).filter((i) => !i.closest('div[aria-hidden="true"].fixed') && i.getBoundingClientRect().width > 0).length,
-    row: bar ? { scrollWidth: bar.scrollWidth, clientWidth: bar.clientWidth, children: kids, labelsRight: Math.max(0, ...labels) } : null,
+    row: bar ? {
+      scrollWidth: bar.scrollWidth, clientWidth: bar.clientWidth, children: kids, labelsRight: Math.max(0, ...labels),
+      // The wordmark's right edge to step 1's left edge (its circle or its label, whichever starts first).
+      gap: (bar.children[1]?.querySelector('.flex-col.items-center')?.getBoundingClientRect().left ?? NaN) - bar.children[0].getBoundingClientRect().right,
+    } : null,
   };
 }, step);
 
@@ -1013,8 +1023,9 @@ test.describe('FIRST.RUN.1 — Stage 5: phone sign-up (e)', () => {
         expect(r.bar!.y, `step ${r.step}: the top bar is at the top of the screen`).toBeGreaterThanOrEqual(-0.5);
         expect(r.heading!.y, `step ${r.step}: its heading is below the top bar`).toBeGreaterThan(r.bar!.bottom - 0.5);
         expect(r.heading!.bottom, `step ${r.step}: its heading is above the fold`).toBeLessThan(r.viewport);
-        // The top bar row holds its three parts without overflowing at 390.
+        // The top bar row holds its parts without overflowing at 390.
         expect(r.row!.scrollWidth, `step ${r.step}: the top bar does not overflow`).toBeLessThanOrEqual(r.row!.clientWidth);
+        expect(r.row!.gap, `step ${r.step}: the wordmark and step 1 are at least 12 px apart`).toBeGreaterThanOrEqual(12);
       }
     });
   }

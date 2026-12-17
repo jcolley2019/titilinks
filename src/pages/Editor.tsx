@@ -68,6 +68,12 @@ export default function Editor() {
   const [page, setPage] = useState<Page | null>(null);
   const [modes, setModes] = useState<Mode[]>([]);
   const [selectedMode, setSelectedMode] = useState<'page1' | 'page2'>('page1');
+  // EDITOR.LINK.1 — FOR TESTS ONLY: /dashboard/editor?view=visitor boots the
+  // desktop stage in the visitor view (the bar's Visitor button is gone, and the
+  // specs that used it still need the view). Read once; no control shows it.
+  const [stageInitialMode] = useState<'edit' | 'visitor'>(() =>
+    new URLSearchParams(window.location.search).get('view') === 'visitor' ? 'visitor' : 'edit'
+  );
   const [editingBlock, setEditingBlock] = useState<EditingBlockTarget | null>(null);
   const [allBlocks, setAllBlocks] = useState<BlockWithItems[]>([]);
   const [profileDashboardOpen, setProfileDashboardOpen] = useState(false);
@@ -842,6 +848,7 @@ export default function Editor() {
         onOpenPanel={() => setProfileDashboardOpen(true)}
         onViewLive={openLive}
         onVisitorOutbound={handleVisitorOutbound}
+        initialMode={stageInitialMode}
         onBlockEdit={handleEditBlock}
         onBlockToggle={handleBlockToggle}
         onBlockReorder={handleBlockReorder}

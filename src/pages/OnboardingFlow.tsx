@@ -14,7 +14,7 @@ import { StepYoureLive } from '@/components/onboarding/StepYoureLive';
 import { supabase } from '@/integrations/supabase/client';
 import { validateHandle } from '@/lib/handle-rules';
 import { currentAvatarUpload, startAvatarUpload, type AvatarUploadResult } from '@/lib/onboarding-upload';
-import { buildOnboardingTheme, buildPreviewPage, buildPreviewBlocks } from '@/lib/onboarding-preview';
+import { buildOnboardingTheme, buildPreviewPage, buildPreviewBlocks, withPickedPlatforms } from '@/lib/onboarding-preview';
 import { useIsLgUp } from '@/hooks/use-lg-up';
 import { useOnboardingPagePreview } from '@/hooks/useOnboardingPagePreview';
 import { useEntitlements } from '@/hooks/useEntitlements';
@@ -636,8 +636,13 @@ export default function OnboardingFlow() {
     }),
     [real.page, state, user?.id, t]
   );
+  // EDITOR.LINK.1c: the phone is in visitor mode, which drops url-less social
+  // rows — and a ticked platform has no url until the creator adds one in the
+  // editor. withPickedPlatforms gives the ticks a preview-only url so their
+  // icons show from the moment they are ticked (buildPreviewBlocks applies it
+  // to the pre-page projection; the real rows get it here).
   const previewBlocks = useMemo(
-    () => (real.page ? real.blocks : buildPreviewBlocks(state)),
+    () => (real.page ? withPickedPlatforms(real.blocks, state.selectedSocialPlatforms) : buildPreviewBlocks(state)),
     [real.page, real.blocks, state]
   );
 
@@ -656,7 +661,7 @@ export default function OnboardingFlow() {
         </aside>
         <EditorStage
           leftClass="left-[560px]"
-          chrome={{ label: t('onboardingFlow.stageLabel'), modeToggle: false, handle: false, editProfile: false, viewLive: false }}
+          chrome={{ label: t('onboardingFlow.stageLabel'), handle: false, editProfile: false, viewLive: false }}
           initialMode="visitor"
           page={previewPage}
           editBlocks={previewBlocks}
@@ -686,13 +691,13 @@ export default function OnboardingFlow() {
           </div>
         )
       )}
-      {/* Top bar */}
-      <div className="relative z-[60] flex items-center justify-between px-6 py-4 border-b border-white/5">
+      {/* Top bar. EDITOR.LINK.1 6a: the step indicator takes the width the
+          empty spacer used to hold, 14 px clear of the wordmark. */}
+      <div data-testid="onboarding-topbar" className="relative z-[60] flex items-center px-4 py-4 border-b border-white/5">
         {wordmark}
-        <div className="w-64">
+        <div className="ml-3.5 min-w-0 flex-1">
           <OnboardingStepIndicator currentStep={state.currentStep} stepLabels={stepLabels} />
         </div>
-        <div className="w-16" />
       </div>
 
       {/* Step content */}
