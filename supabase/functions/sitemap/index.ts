@@ -12,6 +12,9 @@
 // AND that has content (TL.SEO.SITEMAP.3c/3d, rules.ts): an unarchived item on an enabled,
 // non-social block (not social_links / social_icon_row / email_subscribe) whose url is a real
 // http(s) link (not example.com, not a numberless wa.me) or that has an image.
+// A page with an ACTIVE custom domain its plan allows is left out too
+// (CUSTOM.DOMAIN.1): its canonical address is the creator's own domain, and a
+// sitemap may only list URLs on its own host.
 // Never listed: /go/ hops (robots disallows them), /s/ short links, dashboard
 // or auth routes, and the battery/test accounts (handle prefix below).
 // The XML itself — marketing twins with their hreflang alternates
@@ -69,9 +72,19 @@ serve(async (req) => {
       .order("handle", { ascending: true });
     if (gErr) throw gErr;
 
+    // CUSTOM.DOMAIN.1 — pages whose canonical is their own domain. The few
+    // ACTIVE rows are each confirmed by page_custom_domain (the one place the
+    // plan rule lives); any failure keeps the page listed.
+    const onOwnDomain = new Set<string>();
+    const { data: domains } = await svc.from("custom_domains").select("page_id").eq("status", "active");
+    for (const d of (domains ?? []) as { page_id: string }[]) {
+      const { data: domain, error: dErr } = await svc.rpc("page_custom_domain", { p_page_id: d.page_id });
+      if (!dErr && typeof domain === "string" && domain) onOwnDomain.add(d.page_id);
+    }
+
     const handles = (pages ?? [])
       .filter((p: { id: string; handle: string; user_id: string }) =>
-        live.has(p.user_id) && withContent.has(p.id) && p.handle &&
+        live.has(p.user_id) && withContent.has(p.id) && !onOwnDomain.has(p.id) && p.handle &&
         !p.handle.startsWith(EXCLUDED_HANDLE_PREFIX))
       .map((p: { handle: string }) => p.handle);
 

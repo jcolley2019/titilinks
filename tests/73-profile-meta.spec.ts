@@ -230,6 +230,40 @@ test.describe('TL.SEO.META.1 — Part A: the pure builders (dev server)', () => 
     expect(dollars).toContain("<h1>$&amp; $&#39; $`</h1>");
   });
 
+  // CUSTOM.DOMAIN.1 — a page served on (or owning) a custom domain.
+  test('2b. buildProfileHtml with a canonicalUrl points canonical, og:url and JSON-LD at it', async ({ page }) => {
+    const { own, bad, plain, none } = await page.evaluate(async (shell) => {
+      // @ts-expect-error vite runtime path — served by the dev server, unresolvable by tsc
+      const m = (await import('/src/lib/seo-profile-html.ts')) as Mod;
+      const p = { handle: 'titi-test', displayName: 'Titi', bio: 'a & b', avatarUrl: null, links: [] };
+      return {
+        own: m.buildProfileHtml(shell, { ...p, canonicalUrl: 'https://links.creator.com/' }),
+        bad: m.buildProfileHtml(shell, { ...p, canonicalUrl: 'javascript:alert(1)' }),
+        plain: m.buildProfileHtml(shell, p),
+        none: m.buildProfileHtml(shell, { ...p, canonicalUrl: null }),
+      };
+    }, FIXTURE_SHELL);
+
+    const OWN = 'https://links.creator.com/';
+    const canonicals = tagsOf(own, /<link\b[^>]*rel="canonical"[^>]*>/g);
+    expect(canonicals, 'exactly one canonical').toHaveLength(1);
+    expect(attr(canonicals[0], 'href')).toBe(OWN);
+    const ogUrls = tagsOf(own, /<meta\b[^>]*property="og:url"[^>]*>/g);
+    expect(ogUrls, 'exactly one og:url').toHaveLength(1);
+    expect(attr(ogUrls[0], 'content')).toBe(OWN);
+    const ld = JSON.parse(jsonLdOf(own));
+    expect(ld.url).toBe(OWN);
+    expect(ld.mainEntity.url).toBe(OWN);
+    expect(own, 'the titilinks.com address is nowhere in the head').not.toContain(`${WWW}/titi-test`);
+    // Only the three URLs move: everything else is the same page.
+    expect(own.split(OWN).join(`${WWW}/titi-test`)).toBe(plain);
+
+    // Null, absent or not an http(s) URL keeps today's canonical, byte for byte.
+    expect(none).toBe(plain);
+    expect(bad).toBe(plain);
+    expect(attr(tagsOf(plain, /<link\b[^>]*rel="canonical"[^>]*>/g)[0], 'href')).toBe(`${WWW}/titi-test`);
+  });
+
   test('3. buildNotFoundHtml is noindex, titled "Page not found" and has no canonical', async ({ page }) => {
     const out = await page.evaluate(async (shell) => {
       // @ts-expect-error vite runtime path — served by the dev server, unresolvable by tsc

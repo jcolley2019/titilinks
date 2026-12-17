@@ -32,6 +32,11 @@ const USER_BUCKETS = ["avatars", "products", "fonts", "page-assets"] as const;
 /** Tables with a user_id but no FK to profiles — no cascade reaches them. */
 const ORPHAN_TABLES = ["custom_theme_presets"] as const;
 
+// CUSTOM.DOMAIN.1 — the Vercel project every page is served from. The same two
+// ids live in custom-domain/index.ts — change both.
+const VERCEL_PROJECT = "prj_bGPhgbxBcpRecgchkBIkcigWVIFs";
+const VERCEL_TEAM = "team_LcwO9URol92hJfZ2BUGMXo7U";
+
 /** Subscription states worth cancelling; anything else is already over. */
 const CANCELLABLE = ["active", "trialing", "past_due", "unpaid", "paused"];
 
@@ -103,6 +108,35 @@ async function purgeBucket(svc: Svc, bucket: string, userId: string): Promise<st
   return problems;
 }
 
+/**
+ * CUSTOM.DOMAIN.1 — take the account's own domain off the Vercel project.
+ * BEST EFFORT: it never throws and gives up after 8 s, so a missing token, a
+ * Vercel outage or a read error can never block or fail the account deletion.
+ * The custom_domains row itself goes with the page (ON DELETE CASCADE). A
+ * domain left behind on the project serves nothing: resolve_custom_domain no
+ * longer knows it, so the middleware sends its visitors to titilinks.com.
+ */
+async function releaseCustomDomain(svc: Svc, userId: string): Promise<void> {
+  try {
+    const { data } = await svc.from("custom_domains").select("domain").eq("user_id", userId);
+    const token = Deno.env.get("VERCEL_API_TOKEN");
+    for (const row of (data ?? []) as { domain: string }[]) {
+      if (!token) {
+        console.warn("[delete-account] custom domain left on Vercel: VERCEL_API_TOKEN is not set");
+        return;
+      }
+      const res = await fetch(
+        `https://api.vercel.com/v9/projects/${VERCEL_PROJECT}/domains/${encodeURIComponent(row.domain)}?teamId=${VERCEL_TEAM}`,
+        { method: "DELETE", headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8_000) },
+      );
+      // Status only — never the token or the response headers.
+      console.log(`[delete-account] custom domain release: status ${res.status}`);
+    }
+  } catch {
+    console.warn("[delete-account] custom domain release failed; continuing with the deletion");
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return preflight();
   if (req.method !== "POST") return fail("Method not allowed", 405);
@@ -163,6 +197,9 @@ Deno.serve(async (req) => {
         return fail(`Could not cancel your subscription: ${msg}`, 502);
       }
     }
+
+    // ---- 1b. The account's own domain (CUSTOM.DOMAIN.1), best effort -------
+    await releaseCustomDomain(svc, user.id);
 
     // ---- 2. Storage -------------------------------------------------------
     const problems: string[] = [];

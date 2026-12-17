@@ -37,6 +37,7 @@ import { retryRead } from '@/lib/retry-read';
 import { parseHandleSegment } from '@/lib/link-versions';
 import { resolveLook } from '@/lib/page-look';
 import { BackToEditor } from '@/components/BackToEditor';
+import { isAppHost } from '@/lib/domain-rules';
 
 type Page = Tables<'pages'>;
 type Mode = Tables<'modes'>;
@@ -82,16 +83,22 @@ function detectMode(searchParams: URLSearchParams): ModeDetectionResult {
   return { mode: 'page1', reason: 'default' };
 }
 
-export default function PublicProfile() {
+/** CUSTOM.DOMAIN.1 — true when this tab is open on a creator's own domain. */
+const ON_CREATOR_DOMAIN = typeof window !== 'undefined' && !isAppHost(window.location.hostname);
+
+/** `handleOverride` (CUSTOM.DOMAIN.1) stands in for the route param: on a creator's
+ *  own domain the page is at "/" and the handle comes from the domain lookup. */
+export default function PublicProfile({ handleOverride }: { handleOverride?: string } = {}) {
   // EDITOR.LINK.1 — the page at /handle also opens at /@handle, /$handle, …
   // (src/lib/link-versions.ts). The route param is parsed ONCE, here, and the
   // result is named `handle`, so every reader below receives the bare handle.
   // The address bar is not rewritten.
   const { handle: handleSegment } = useParams<{ handle: string }>();
   const { handle, linkVersion } = useMemo(() => {
+    if (handleOverride) return { handle: handleOverride, linkVersion: null };
     const parsed = handleSegment ? parseHandleSegment(handleSegment) : null;
     return { handle: parsed?.handle, linkVersion: parsed?.version ?? null };
-  }, [handleSegment]);
+  }, [handleSegment, handleOverride]);
   const { t } = useLanguage();
   const [searchParams] = useSearchParams();
   // EDITOR.LINK.1 — "Back to editor": only in a tab the editor opened. Decided
@@ -121,6 +128,25 @@ export default function PublicProfile() {
   // read through the same public security-definer RPC pattern as pixels/fonts
   // above. Fails toward { free, badge shown }.
   const ownerBranding = usePublicPageBranding(page?.id, handle);
+  // CUSTOM.DOMAIN.1 — on titilinks.com, ask whether this page has its own
+  // (active, plan-allowed) domain; it becomes the canonical address. Never
+  // blocks the page: an error or null keeps the titilinks.com URL.
+  const [pageDomain, setPageDomain] = useState<string | null>(null);
+  const pageId = page?.id;
+  useEffect(() => {
+    setPageDomain(null);
+    if (ON_CREATOR_DOMAIN || !pageId) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const { data, error } = await supabase.rpc('page_custom_domain', { p_page_id: pageId });
+        if (!cancelled && !error && typeof data === 'string' && data) setPageDomain(data);
+      } catch {
+        /* keep the titilinks.com URL */
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [pageId]);
   const [blocksByMode, setBlocksByMode] = useState<{ page1: BlockWithItems[]; page2: BlockWithItems[] }>({ page1: [], page2: [] });
   const [notFound, setNotFound] = useState(false);
   // FRAGILE.PUB.1 (audit P1): the page lookup itself never got an answer — not
@@ -477,7 +503,14 @@ export default function PublicProfile() {
     return <PublicProfileSkeleton />;
   }
 
-  const profileUrl = handle ? `https://www.titilinks.com/${encodeURIComponent(handle.toLowerCase())}` : 'https://www.titilinks.com/';
+  // CUSTOM.DOMAIN.1 — canonical, og:url and the vCard URL. On a creator's own
+  // domain the page IS that origin's root; on titilinks.com a page with an
+  // active allowed domain points at it.
+  const profileUrl = ON_CREATOR_DOMAIN
+    ? `${window.location.origin}/`
+    : pageDomain
+      ? `https://${pageDomain}/`
+      : handle ? `https://www.titilinks.com/${encodeURIComponent(handle.toLowerCase())}` : 'https://www.titilinks.com/';
 
   const handleSaveContact = () => {
     if (!page) return;
@@ -724,7 +757,7 @@ function NotFoundView({ handle }: { handle?: string }) {
   );
 }
 
-function PublicProfileSkeleton() {
+export function PublicProfileSkeleton() {
   return (
     <div className="min-h-screen bg-background">
       <div className="max-w-lg mx-auto px-4 py-8">

@@ -126,8 +126,8 @@ async function installWriteGuard(context: BrowserContext): Promise<string[]> {
     }
 
     // PostgREST invokes EVERY rpc via POST — read-only readbacks included.
-    // The app's read RPCs (the get_public_* readbacks and the slug
-    // resolver) are SELECT-shaped; denying them blanks every public page.
+    // The app's read RPCs (the get_public_* readbacks, the slug resolver and
+    // CUSTOM.DOMAIN.1's two domain lookups) are SELECT-shaped; denying them blanks every public page.
     // They pass as a standing class. The write-capable RPCs —
     // subscribe_to_page, claim_referral, and anything new that doesn't
     // match the read-naming convention — stay denied unless opted in
@@ -138,7 +138,7 @@ async function installWriteGuard(context: BrowserContext): Promise<string[]> {
     // added, it must be excluded here by name, not trusted to its prefix.
     if (
       method === 'POST' &&
-      /^rest\/v1\/rpc\/(get_public_[a-z0-9_]+|resolve_short_link_by_slug)$/.test(path)
+      /^rest\/v1\/rpc\/(get_public_[a-z0-9_]+|resolve_short_link_by_slug|resolve_custom_domain|page_custom_domain)$/.test(path)
     ) {
       return route.fallback();
     }

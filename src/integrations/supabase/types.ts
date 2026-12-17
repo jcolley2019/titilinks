@@ -643,6 +643,7 @@ export type Database = {
           tiktok_pixel_id: string
         }[]
       }
+      page_custom_domain: { Args: { p_page_id: string }; Returns: string }
       plan_allows: {
         Args: { p_feature: string; p_plan: string }
         Returns: boolean
@@ -657,6 +658,13 @@ export type Database = {
         Returns: undefined
       }
       reorder_blocks: { Args: { p_ids: string[] }; Returns: undefined }
+      resolve_custom_domain: {
+        Args: { p_host: string }
+        Returns: {
+          allowed: boolean
+          handle: string
+        }[]
+      }
       resolve_short_link_by_slug: { Args: { p_slug: string }; Returns: string }
       set_my_language: { Args: { p_language: string }; Returns: undefined }
       subscribe_to_page: {
