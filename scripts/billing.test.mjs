@@ -778,29 +778,6 @@ ok('rule R6: thresholds are named constants with ToS references');
     assert.match(src, /PLAN_REQUIRED/, `${fn} must answer PLAN_REQUIRED`);
   }
   ok('TL.EDGE.2: aiTools mirrored in entitlements.ts ↔ #47 (+#31 note) and enforced by suggest-links / ai-enhance');
-
-  // CUSTOM.DOMAIN.1 — the CURRENT plan_allows body lives in #57, which restates
-  // #47's flags and adds customDomain (Pro/Business). Pin entitlements.ts, the
-  // #57 mirror and its supersedes note, and the edge function's gate.
-  const cd1 = readFileSync(
-    path.resolve(import.meta.dirname, '../supabase/migrations/20261217120000_custom_domains.sql'),
-    'utf-8',
-  );
-  assert.match(cd1, /^-- RE-RUNNABLE — CUSTOM\.DOMAIN\.1/, '#57 first line names its class');
-  assert.match(cd1, /SUPERSEDES the plan_allows body in 20260905150000_edge2_plan_allows_aitools\.sql/, '#57 must say it supersedes #47');
-  const cd1Body = cd1.match(/create or replace function public\.plan_allows\(p_plan text, p_feature text\)[\s\S]*?\$\$;/);
-  assert.ok(cd1Body, '#57 must define plan_allows');
-  const cd1Flags = [...cd1Body[0].matchAll(/when '(\w+)' then coalesce\(p_plan, 'free'\) in \('pro', 'business'\)/g)].map((m) => m[1]);
-  assert.deepEqual(cd1Flags, [...edge2Flags, 'customDomain'], `#57 = #47's flags + customDomain (got ${cd1Flags.join(', ')})`);
-  assert.match(cd1Body[0], /else false\s+end;/, '#57: an unknown feature is false');
-  for (const flag of cd1Flags) {
-    assert.equal(ENTITLEMENTS.free[flag], false, `entitlements.ts: free must NOT have ${flag}`);
-    assert.equal(ENTITLEMENTS.pro[flag], true, `entitlements.ts: pro must have ${flag}`);
-    assert.equal(ENTITLEMENTS.business[flag], true, `entitlements.ts: business must have ${flag}`);
-  }
-  const cdFn = readFileSync(path.resolve(import.meta.dirname, '../supabase/functions/custom-domain/index.ts'), 'utf-8');
-  assert.match(cdFn, /planAllows\(svc, user\.id, "customDomain"\)/, 'custom-domain must gate on planAllows(…, "customDomain")');
-  ok(`CUSTOM.DOMAIN.1: customDomain mirrored in entitlements.ts ↔ #57 (${cd1Flags.length} flags) and enforced by custom-domain`);
 }
 
 // ── 12. BILL.RECON.1 — which subscription speaks for the customer ────────────

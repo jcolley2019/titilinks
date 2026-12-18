@@ -34,8 +34,3 @@ verify_jwt = false
 # (RESEND_WEBHOOK_SECRET) is the credential.
 [functions.resend-webhook]
 verify_jwt = false
-
-# CUSTOM.DOMAIN.1 — takes a signed-in creator's JWT (getAuthedUser); the
-# gateway check stays on.
-[functions.custom-domain]
-verify_jwt = true

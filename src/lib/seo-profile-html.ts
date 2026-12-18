@@ -69,13 +69,6 @@ export type ProfileSeo = {
   avatarUrl: string | null;
   /** isAdult mirrors block_items.is_adult; gated links never reach the HTML. */
   links: { label: string; url: string; isAdult?: boolean | null }[];
-  /**
-   * CUSTOM.DOMAIN.1 — the page's own address (https://<domain>/) when it is
-   * served on, or has, an active custom domain. Replaces the built
-   * titilinks.com URL in canonical, og:url and the JSON-LD. Ignored unless it
-   * is an absolute http(s) URL.
-   */
-  canonicalUrl?: string | null;
 };
 
 /** The trimmed URL when it is an absolute http(s) URL, else null. */
@@ -165,7 +158,7 @@ export const SUMMARY_STYLE =
 
 export function buildProfileHtml(shell: string, p: ProfileSeo): string {
   const handle = p.handle.toLowerCase();
-  const canonical = httpUrl(p.canonicalUrl) ?? `${SITE}/${encodeURIComponent(handle)}`;
+  const canonical = `${SITE}/${encodeURIComponent(handle)}`;
   const name = (p.displayName ?? '').trim() || handle;
   const bio = (p.bio ?? '').trim();
   const description = bio ? clip(bio, MAX_DESCRIPTION) : DEFAULT_DESCRIPTION;

@@ -67,8 +67,6 @@ export interface PlanEntitlements {
    *  `whiteLabel` is the broader, still-unbuilt Business-tier concept
    *  (custom app chrome/branding) and must not be conflated with it. */
   removeBranding: boolean;
-  /** Serve the page on the creator's own domain (CUSTOM.DOMAIN.1); server-enforced by plan_allows('customDomain'). */
-  customDomain: boolean;
   /** Business-tier extras. */
   teamCollab: boolean;
   whiteLabel: boolean;
@@ -93,7 +91,6 @@ export const ENTITLEMENTS: Record<Plan, PlanEntitlements> = {
     linkAnimations: false,
     customFonts: false,
     removeBranding: false,
-    customDomain: false,
     teamCollab: false,
     whiteLabel: false,
     apiAccess: false,
@@ -115,7 +112,6 @@ export const ENTITLEMENTS: Record<Plan, PlanEntitlements> = {
     linkAnimations: true,
     customFonts: true,
     removeBranding: true,
-    customDomain: true,
     teamCollab: false,
     whiteLabel: false,
     apiAccess: false,
@@ -137,7 +133,6 @@ export const ENTITLEMENTS: Record<Plan, PlanEntitlements> = {
     linkAnimations: true,
     customFonts: true,
     removeBranding: true,
-    customDomain: true,
     teamCollab: true,
     whiteLabel: true,
     apiAccess: true,

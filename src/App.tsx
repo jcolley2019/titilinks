@@ -18,8 +18,6 @@ import Goodbye from "./pages/Goodbye";
 import AdultLinkHop from "./pages/AdultLinkHop";
 import PublicProfile from "./pages/PublicProfile";
 import NotFound from "./pages/NotFound";
-import CustomDomainPage from "./pages/CustomDomainPage";
-import { isAppHost } from "@/lib/domain-rules";
 
 // TL.BUNDLE.1 (AUDIT_rev6 #13): route-level code splitting. Every page used to
 // ride in ONE 3.4 MB chunk, so a visitor to /:handle downloaded the editor, the
@@ -46,20 +44,6 @@ const RouteFallback = () => <div className="min-h-screen" aria-busy="true" />;
 
 const queryClient = new QueryClient();
 
-// CUSTOM.DOMAIN.1 — decided once per load. On a creator's own domain the app is
-// ONLY that creator's page: "/" plus the one same-origin route the page can send
-// a visitor to (the /go hop for age-gated links). Nothing else of the app exists
-// there — any other path replaces to "/".
-const ON_APP_HOST = typeof window === "undefined" || isAppHost(window.location.hostname);
-
-const CreatorDomainRoutes = () => (
-  <Routes>
-    <Route path="/" element={<CustomDomainPage />} />
-    <Route path="/go/:itemId" element={<AdultLinkHop />} />
-    <Route path="*" element={<Navigate to="/" replace />} />
-  </Routes>
-);
-
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <LanguageProvider>
@@ -69,7 +53,6 @@ const App = () => (
         <Toaster />
         <Sonner />
         <BrowserRouter>
-          {!ON_APP_HOST ? <CreatorDomainRoutes /> : (<>
           {/* BILL.B3 — stashes ?ref=<code> on any route; renders nothing. */}
           <ReferralCapture />
           {/* TL.SEO.I18N.1b — an /es URL reached by client navigation (back/forward, links) switches the UI to Spanish. */}
@@ -178,7 +161,6 @@ const App = () => (
             <Route path="*" element={<NotFound />} />
           </Routes>
           </Suspense>
-          </>)}
         </BrowserRouter>
       </TooltipProvider>
       </ThemeProvider>
