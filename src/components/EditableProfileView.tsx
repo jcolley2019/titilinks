@@ -99,7 +99,7 @@ import { ContentSectionBlock } from '@/components/blocks/ContentSectionBlock';
 import { TextBlock } from '@/components/blocks/TextBlock';
 import { CarouselBlock } from '@/components/blocks/CarouselBlock';
 import { EventsBlock } from '@/components/blocks/EventsBlock';
-import { resolveFontFamily } from '@/lib/fonts';
+import { HANDLE_FONT_FAMILY, pageFontEverywhere, pageFontKey, resolveFontFamily, resolveNameFontFamily } from '@/lib/fonts';
 import { removePublicObject } from '@/lib/storage-cleanup';
 import { resolveGalleryCrop, resolveGalleryMediaStyle } from '@/lib/gallery-framing';
 import { ResponsiveImg } from '@/components/ResponsiveImg';
@@ -110,7 +110,7 @@ import { resolveLookWithDraft } from '@/lib/page-look';
 import { createPortal } from 'react-dom';
 import { countSampleItems } from '@/lib/placeholder-item';
 import type { Plan } from '@/lib/entitlements';
-import { gateFontForVisitor, gateThemeForVisitor, visiblePageCount } from '@/lib/plan-gate';
+import { gateFontForVisitor, gatePageFont, gateThemeForVisitor, visiblePageCount } from '@/lib/plan-gate';
 import { SampleTag } from '@/components/SampleTag';
 import { PlanLockTag } from '@/components/PlanLock';
 
@@ -186,26 +186,6 @@ interface EditableProfileViewProps {
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
-
-function getFontFamily(theme: ThemeJson): string {
-  switch (theme.typography.font) {
-    case 'inter': return "'Inter', sans-serif";
-    case 'system': return 'system-ui, sans-serif';
-    case 'serif': return 'Georgia, serif';
-    case 'mono': return 'monospace';
-    case 'playfair': return "'Playfair Display', serif";
-    case 'bebas': return "'Bebas Neue', cursive";
-    case 'abril': return "'Abril Fatface', cursive";
-    case 'pacifico': return "'Pacifico', cursive";
-    case 'orbitron': return "'Orbitron', sans-serif";
-    case 'caveat': return "'Caveat', cursive";
-    case 'archivo': return "'Archivo Black', sans-serif";
-    case 'lora': return "'Lora', serif";
-    case 'patrick': return "'Patrick Hand', cursive";
-    case 'space': return "'Space Grotesk', sans-serif";
-    default: return resolveFontFamily(theme.typography.font) ?? "'Inter', sans-serif";
-  }
-}
 
 // NAMEFX.1b: optional name/handle text effect from
 // theme_json.typography.text_effect ({ type: 'none'|'shadow'|'outline',
@@ -1130,6 +1110,7 @@ function NameHandleCard({
   localHandleColor,
   onDisplayNameChange,
   draftDisplayName,
+  nameFont,
   nameFx,
   chrome,
   gapNameHandle,
@@ -1141,6 +1122,8 @@ function NameHandleCard({
   page: any;
   chrome: ChromeTokens;
   draftDisplayName?: string;
+  // FONTS.MENU.1 — the name's CSS font family.
+  nameFont: string;
   // HDR.SPACE.2 — resolved name -> handle gap (draft ?? saved ?? HEADER_GAP_A).
   gapNameHandle: number;
   // TP.F4 — the look's nameAlign / showHandle / handlePosition. The defaults
@@ -1208,6 +1191,7 @@ function NameHandleCard({
       placeholder={`@${page.handle}`}
       className={`font-bold mb-0 bg-transparent border-0 outline-none ${handleBeside ? 'text-left' : left ? 'text-left w-full' : align === 'right' ? 'text-right w-full' : 'text-center w-full'}`}
       style={{
+        fontFamily: nameFont,
         fontSize: localNameSize,
         lineHeight: 1,
         padding: 0,
@@ -1240,7 +1224,7 @@ function NameHandleCard({
               <span
                 aria-hidden="true"
                 className="font-bold"
-                style={{ gridArea: '1 / 1', visibility: 'hidden', whiteSpace: 'pre', overflow: 'hidden', fontSize: localNameSize, lineHeight: 1 }}
+                style={{ gridArea: '1 / 1', visibility: 'hidden', whiteSpace: 'pre', overflow: 'hidden', fontFamily: nameFont, fontSize: localNameSize, lineHeight: 1 }}
               >
                 {localDisplayName || `@${page.handle}`}
               </span>
@@ -1257,7 +1241,7 @@ function NameHandleCard({
             </Suspense>
           ) : nameInput}
           {showHandle && (
-            <p style={{ fontSize: localHandleSize, color: localHandleColor === '#ffffff99' ? 'var(--handle-default, rgba(255,255,255,1))' : localHandleColor, textShadow: 'none', ...nameFx, margin: 0, marginTop: handleBeside ? 0 : gapNameHandle }}>
+            <p style={{ fontFamily: HANDLE_FONT_FAMILY, fontSize: localHandleSize, color: localHandleColor === '#ffffff99' ? 'var(--handle-default, rgba(255,255,255,1))' : localHandleColor, textShadow: 'none', ...nameFx, margin: 0, marginTop: handleBeside ? 0 : gapNameHandle }}>
               @{page.handle}
             </p>
           )}
@@ -2294,10 +2278,18 @@ export function EditableProfileView({
   // A moved name leaves no line for the handle to share: beside renders as under.
   const handleBeside = pageLook.handlePosition === 'beside' && !nameMoved;
   const iconsAlign: IconsAlign = pageLook.iconsAlign;
-  // An in-progress hub font draft (L4) wins; resolveFontFamily returns undefined
-  // for an absent draft, so the saved font is the fallback.
-  const draftFont = visitorPlan ? gateFontForVisitor(visitorPlan, headerDraft?.font) : headerDraft?.font;
-  const fontFamily = resolveFontFamily(draftFont) ?? getFontFamily(theme);
+  // FONTS.MENU.1: the page's font and the name's own font, the open Fonts menu's
+  // draft (L4) first and then the saved value, both at the plan pageLook uses.
+  const fontPlan = editMode ? planLock.lookPlan : visitorPlan;
+  const typographyNow = headerDraft?.font
+    ? { ...theme.typography, font: headerDraft.font, font_everywhere: headerDraft.fontEverywhere }
+    : theme.typography;
+  const pageFont = fontPlan === undefined ? pageFontKey(typographyNow.font) : gatePageFont(fontPlan, typographyNow);
+  const fontFamily = resolveFontFamily(pageFont);
+  // FONTS.MENU.1a: on = the link cards and the block titles take the page font
+  // too, through the [data-page-font] rules in index.css.
+  const fontEverywhere = pageFontEverywhere(pageFont, typographyNow.font_everywhere);
+  const nameFontFamily = resolveNameFontFamily(pageLook.nameFont);
   const chrome = getChromeTokens(theme);
 
   const saveHeaderConfig = async (config: Record<string, unknown>): Promise<boolean> => {
@@ -2510,6 +2502,7 @@ export function EditableProfileView({
   // default name's; MovedName leaves it off when an Effects choice is in force.
   const movedName = nameMoved ? {
     y: pageLook.nameY,
+    font: nameFontFamily,
     scale: pageLook.nameScale,
     side: nameAlign,
     geo: NAME_GEOMETRY,
@@ -2722,7 +2715,8 @@ export function EditableProfileView({
     <ProfileAvatarContext.Provider value={linkAvatarUrl}>
     <div
       className="relative max-w-[640px] mx-auto"
-      style={{ fontFamily, color: theme.typography.text_color }}
+      data-page-font={fontEverywhere ? pageFont : undefined}
+      style={{ fontFamily, color: theme.typography.text_color, ...(fontEverywhere ? { '--page-font': fontFamily } : {}) } as React.CSSProperties}
     >
       {/* FB.1a/FB.4a: full-bleed background — fixed to the viewport with
           a legibility gradient; content floats above it. A profile video
@@ -2979,6 +2973,7 @@ export function EditableProfileView({
                 <h1
                   className="font-bold mb-0"
                   style={{
+                    fontFamily: nameFontFamily,
                     fontSize: `${headerConfig.nameSize}px`,
                     color: headerNameColor,
                     textShadow: 'none',
@@ -2994,6 +2989,7 @@ export function EditableProfileView({
                 {handleShown && (
                   <p
                     style={{
+                      fontFamily: HANDLE_FONT_FAMILY,
                       fontSize: `${headerConfig.handleSize}px`,
                       color: headerHandleColor,
                       textShadow: 'none',
@@ -3179,6 +3175,7 @@ export function EditableProfileView({
                     chrome={chrome}
                     page={page}
                     draftDisplayName={headerDraft?.displayName}
+                    nameFont={nameFontFamily}
                     nameFx={editNameFx}
                     gapNameHandle={headerSpacing.nameHandle}
                     align={nameAlign}

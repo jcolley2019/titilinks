@@ -58,10 +58,8 @@ export interface NameGeometry {
   camera: readonly [top: number, bottom: number, reach: number];
 }
 
-/** The public <h1>'s face (src/index.css gives every h1 this family, bold). The
- *  stand-in is not an h1, so it names the family itself. */
-const NAME_FONT = "'Playfair Display', Georgia, serif";
-const NAME_FACE = `700 100px ${NAME_FONT}`;
+/** The name's face at the size it is measured at (the name is always bold). */
+const nameFace = (font: string) => `700 100px ${font}`;
 /** Head-room over the measured width, so a rounded-up glyph never overflows. */
 const FIT_MARGIN = 1.02;
 const LARGE_FACTOR = 1.5;
@@ -91,25 +89,32 @@ export function posterLines(text: string): string[] {
 
 /** The widest of `texts` (newline-joined), per 1 px of font size, in the name's
  *  face. Null when there is nothing to measure. */
-function useWidthRatio(texts: string): number | null {
+function useWidthRatio(texts: string, font: string): number | null {
   const [faceLoaded, setFaceLoaded] = useState(0);
   useEffect(() => {
     if (!texts || !document.fonts) return;
     let live = true;
-    document.fonts.load(NAME_FACE, texts).then(() => { if (live) setFaceLoaded((n) => n + 1); }, () => {});
-    return () => { live = false; };
-  }, [texts]);
+    const measureAgain = () => { if (live) setFaceLoaded((n) => n + 1); };
+    document.fonts.load(nameFace(font), texts).then(measureAgain, () => {});
+    // An uploaded font's @font-face can be registered after this load() found
+    // nothing to load (the editor adds it when a font picker opens).
+    document.fonts.addEventListener?.('loadingdone', measureAgain);
+    return () => { live = false; document.fonts.removeEventListener?.('loadingdone', measureAgain); };
+  }, [texts, font]);
   return useMemo(() => {
     const ctx = texts ? document.createElement('canvas').getContext('2d') : null;
     if (!ctx) return null;
-    ctx.font = NAME_FACE;
+    ctx.font = nameFace(font);
     return Math.max(...texts.split('\n').map((t) => ctx.measureText(t).width)) / 100 || null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [texts, faceLoaded]);
+  }, [texts, font, faceLoaded]);
 }
 
 export interface MovedNameProps {
   text: string;
+  /** The name's CSS font family (FONTS.MENU.1), as the default name has it. The
+   *  stand-in is not an h1, so both name it themselves. */
+  font: string;
   /** look.options.nameY: '0' (lowest) to '100' (highest). */
   y: string;
   /** look.options.nameScale. 'large' and 'poster' are built; anything else is the normal size. */
@@ -138,14 +143,14 @@ export interface MovedNameProps {
   onTap?: () => void;
 }
 
-export default function MovedName({ text, y: storedY, scale, side, nameSize, geo, textStyle, shadow, photo, crop, heroBox, hold, onTap }: MovedNameProps) {
+export default function MovedName({ text, font, y: storedY, scale, side, nameSize, geo, textStyle, shadow, photo, crop, heroBox, hold, onTap }: MovedNameProps) {
   const y = Number(storedY) || 0;
   const heroHeight = `min(calc(var(--pv-vh, 1dvh) * 50 + ${geo.heroExtra}px), ${geo.heroMax}px)`;
   const limit = `calc(${geo.topClear + geo.aboveHeroEnd}px + env(safe-area-inset-top, 0px) - ${heroHeight})`;
 
   const lines = scale === 'poster' ? posterLines(text) : null;
   // A Poster line never wraps; Large wraps between words, so only its longest word must fit.
-  const ratio = useWidthRatio(lines ? lines.join('\n') : scale === 'large' ? text.trim().split(/\s+/).join('\n') : '');
+  const ratio = useWidthRatio(lines ? lines.join('\n') : scale === 'large' ? text.trim().split(/\s+/).join('\n') : '', font);
   const fit = ratio ? `calc(100cqw / ${(ratio * FIT_MARGIN).toFixed(4)})` : null;
   const size: CSSProperties = lines
     ? {
@@ -210,7 +215,7 @@ export default function MovedName({ text, y: storedY, scale, side, nameSize, geo
         ...(hold ? { clipPath: clip, pointerEvents: 'none' } : {}),
       }}
     >
-      <div aria-hidden="true" className="font-bold" style={{ visibility: 'hidden', fontFamily: NAME_FONT, fontSize: nameSize }}>
+      <div aria-hidden="true" className="font-bold" style={{ visibility: 'hidden', fontFamily: font, fontSize: nameSize }}>
         {text}
       </div>
       <h1
@@ -219,6 +224,7 @@ export default function MovedName({ text, y: storedY, scale, side, nameSize, geo
         className="font-bold mb-0"
         onClick={onTap}
         style={{
+          fontFamily: font,
           ...textStyle,
           ...(spotIsLight && wanted ? { textShadow: shadow } : {}),
           position: 'absolute',

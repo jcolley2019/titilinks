@@ -60,6 +60,32 @@ export interface ThemeTypography {
   // resolveFontFamily, face registered by src/lib/user-fonts.ts).
   font: string;
   text_color: string;
+  // FONTS.MENU.1 — the NAME's font, same keys as `font`. Absent = Playfair
+  // Display. Resolved through src/lib/page-look.ts (nameFont).
+  display_font?: string;
+  // FONTS.MENU.1 — a page font this page may use on a plan without customFonts:
+  // the font of the built-in design last applied to it (builtInDesignTypography).
+  included_font?: string;
+  // FONTS.MENU.1a — true = `font` also renders on the link cards and the block
+  // titles. Absent on every page from before it. Read through pageFontEverywhere
+  // and written through writePageFont (src/lib/fonts.ts).
+  font_everywhere?: boolean;
+}
+
+/**
+ * The typography a BUILT-IN design (a DesignEditor preset or Reset, a gallery
+ * template, a layout) writes. `included_font` is the design's own font, so a
+ * free design keeps looking as designed on every plan (gatePageFont in
+ * src/lib/plan-gate.ts). `existing` is the page's saved typography: pass it to
+ * keep the name's font the creator chose; leave it out to clear that choice.
+ */
+export function builtInDesignTypography<T extends { font?: string }>(design: T, existing?: unknown): T & { included_font?: string; display_font?: string } {
+  const kept = existing && typeof existing === 'object' ? (existing as { display_font?: unknown }).display_font : undefined;
+  return {
+    ...design,
+    ...(design.font ? { included_font: design.font } : {}),
+    ...(typeof kept === 'string' ? { display_font: kept } : {}),
+  };
 }
 
 export interface ThemeMotion {

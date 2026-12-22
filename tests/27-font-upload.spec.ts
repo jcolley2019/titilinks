@@ -9,9 +9,9 @@
 //   4. Invalid file type is rejected with the friendly error (no storage POST).
 //   5. ES smoke: the affordance + group render in Spanish.
 //
-// The picker surface exercised is the Name & Handle hub's Fuente tab (a menu
-// row → tab route, which works on BOTH projects; the DesignEditor Font tab
-// embeds the same shared UserFontsSection component).
+// The picker surface exercised is the Fonts menu (FONTS.MENU.1: Edit Profile →
+// Fonts — the one page-level picker), on its first tab, "Your name"; both tabs
+// embed the same UserFontsSection component. Works on BOTH projects.
 
 import { test, expect, type Page, type Route } from './fixtures';
 
@@ -83,11 +83,11 @@ async function openEditProfile(page: Page, editLabel: string | RegExp = 'Edit Pr
   await page.getByRole('button', { name: editLabel }).filter({ visible: true }).first().click();
 }
 
-/** Menu row "Name & Handle" → Fuente/Font tab (the hub's font picker). */
+/** Menu row "Fonts" → a tab ("Your name" is the one it opens on). */
 async function openFontTab(
   page: Page,
-  rowLabel: string | RegExp = /name & handle/i,
-  tabLabel = 'Font',
+  rowLabel: string | RegExp = /^Fonts\b/,
+  tabLabel = 'Your name',
 ) {
   await page.getByRole('button', { name: rowLabel }).filter({ visible: true }).first().click();
   await page.getByRole('button', { name: tabLabel, exact: true }).click();
@@ -176,7 +176,7 @@ test.describe('BRAND.1 — custom font upload', () => {
       brandJson: { fonts: [{ family: 'Seeded Serif', url: 'https://cdn.example.com/storage/v1/object/public/fonts/u1/seeded.woff2' }] },
     });
     await openEditProfile(page, /editar perfil/i);
-    await openFontTab(page, /nombre y usuario/i, 'Fuente');
+    await openFontTab(page, /^Fuentes\b/, 'Tu nombre');
 
     await expect(page.getByText('Subir archivo de fuente')).toBeVisible();
     await expect(page.getByText('Tus fuentes')).toBeVisible();

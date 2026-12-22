@@ -63,10 +63,11 @@ async function openButtonsTab(page: Page) {
   await expect(page.getByTestId('page-anim-chip-none')).toBeVisible();
 }
 
+/** Edit Profile → Fonts → Rest of page (FONTS.MENU.1) — the page's font. */
 async function openFontTab(page: Page) {
   await page.getByRole('button', { name: 'Edit Profile' }).filter({ visible: true }).first().click();
-  await page.getByRole('button', { name: /name & handle/i }).filter({ visible: true }).first().click();
-  await page.getByRole('button', { name: 'Font', exact: true }).click();
+  await page.getByRole('button', { name: /^Fonts\b/ }).filter({ visible: true }).first().click();
+  await page.getByRole('button', { name: 'Rest of page', exact: true }).click();
 }
 
 test.describe('TL.PLAN.ENFORCE.3 — the editor locks saved Pro items', () => {
@@ -190,7 +191,9 @@ test.describe('TL.PLAN.ENFORCE.3 — the editor locks saved Pro items', () => {
   test('pro (unmocked): the font picker carries no lock', async ({ page }) => {
     await openEditor(page);
     await openFontTab(page);
-    await expect(page.getByRole('button', { name: 'Font', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Rest of page', exact: true })).toBeVisible();
+    await expect(page.getByTestId('font-row-lora')).toBeVisible();
+    await expect(page.getByTestId('font-row-lock')).toHaveCount(0);
     await expect(page.getByTestId('locked-font')).toHaveCount(0);
   });
 

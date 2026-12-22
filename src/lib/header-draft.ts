@@ -1,4 +1,5 @@
-// Shared shape for the Name & Handle hub's in-progress edits (TYPO.1e).
+// Shared shape for the Name & Handle hub's in-progress edits (TYPO.1e), and the
+// Fonts menu's (FONTS.MENU.1 — `font` and `nameFont`).
 //
 // Page-scoped counterpart to the block-scoped draftItem/draftTitle mirrors in
 // Editor.tsx: those pin a draft to the block being edited, but these values
@@ -23,7 +24,13 @@ export interface HeaderDraft {
   handleSize?: number;
   nameColor?: string;
   handleColor?: string;
+  /** The page's font (Fonts menu → Rest of page). */
   font?: string;
+  /** FONTS.MENU.1a — typography.font_everywhere as Save would leave it. Read
+   *  only beside `font`. */
+  fontEverywhere?: boolean;
+  /** FONTS.MENU.1 — the name's font (Fonts menu → Your name). */
+  nameFont?: string;
   textEffect?: {
     type: string;
     intensity?: number;

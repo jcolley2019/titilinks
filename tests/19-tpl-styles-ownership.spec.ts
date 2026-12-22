@@ -38,7 +38,8 @@ const SEED_THEME = {
     shadow_enabled: true,
     density: 'normal',
   },
-  typography: { font: 'inter', text_color: '#ffffff' },
+  // FONTS.MENU.1: the name's own font must survive a template apply.
+  typography: { font: 'inter', text_color: '#ffffff', display_font: 'bebas' },
   // Structural non-button key — BUG.THEME.1 says it must SURVIVE the apply.
   heroConfig: { fit: 'fill', posY: 25 },
 };
@@ -200,6 +201,10 @@ test.describe('TPL.3b — Styles apply owns every button layer', () => {
     expect(JSON.stringify(themeButtons)).not.toContain(STALE.replace('#', ''));
     // BUG.THEME.1: structural non-button keys survive the merge untouched.
     expect(themeBody.theme_json.heroConfig).toEqual(SEED_THEME.heroConfig);
+
+    // FONTS.MENU.1: the template's own font is one this page may use on any
+    // plan, and the name's font stays the creator's.
+    expect(themeBody.theme_json.typography).toMatchObject({ font: 'mono', included_font: 'mono', display_font: 'bebas' });
 
     // ── Block layer: title style fully replaced, no residue of old keys ───────
     const blockStyle = JSON.parse(blockBody.title).style;

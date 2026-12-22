@@ -168,7 +168,7 @@ await (async () => {
     { pageId: 'p1', brand: { colors: { primary: '#C9A55C' } }, autoSnapshotName: 'Antes de aplicar la marca' },
     { client: h.client, capture: h.capture },
   );
-  assert.equal(applied, true);
+  assert.deepEqual(applied, { applied: true, fontLeftOut: false });
   assert.deepEqual(h.events.map((e) => e.kind), ['capture', 'pages.select', 'pages.update']);
   assert.equal(h.events[0].snapKind, 'auto');
   assert.equal(h.events[0].name, 'Antes de aplicar la marca');
@@ -198,9 +198,52 @@ await (async () => {
     { pageId: 'p1', brand: {} },
     { client: h.client, capture: h.capture },
   );
-  assert.equal(applied, false);
+  assert.deepEqual(applied, { applied: false, fontLeftOut: false });
   assert.deepEqual(h.events, []);
   ok('empty kit: no capture, no reads, no writes');
+})();
+
+// ── FONTS.MENU.1 — the brand font on a plan without customFonts ──────────────
+// [plan, kit font, page's included_font] → is the font written? FONTS.MENU.1a:
+// a written font goes everywhere, the default removes that key, and a font left
+// out leaves the key as it was.
+await (async () => {
+  const CASES = [
+    ['free', 'lora', undefined, false],
+    ['free', 'custom:Brand Sans', undefined, false],
+    ['free', 'lora', 'serif', false],
+    ['free', 'lora', 'lora', true],
+    ['free', 'inter', undefined, true],
+    [null, 'lora', undefined, false],
+    ['pro', 'lora', undefined, true],
+    ['pro', 'custom:Brand Sans', undefined, true],
+    ['business', 'lora', undefined, true],
+    [undefined, 'lora', undefined, true], // the plan is still loading: the render gate holds
+  ];
+  for (const [plan, font, included_font, written, key] of CASES.flatMap((c) => [[...c, {}], [...c, { font_everywhere: true }]])) {
+    const rest = { text_color: '#eeeeee', display_font: 'bebas', ...(included_font ? { included_font } : {}) };
+    const saved = { font: 'space', ...rest, ...key };
+    const wrote = { font, ...rest, ...(font === 'inter' ? {} : { font_everywhere: true }) };
+    const where = `${String(plan)} / ${font} / included ${String(included_font)} / ${JSON.stringify(key)}`;
+    const h = makeHarness({ page: { theme_json: { typography: saved } } });
+    const result = await applyBrandToPage(
+      { pageId: 'p1', plan, brand: { colors: { primary: '#C9A55C' }, heading_font: font } },
+      { client: h.client, capture: h.capture },
+    );
+    assert.deepEqual(result, { applied: true, fontLeftOut: !written }, where);
+    assert.equal(h.state.writtenTheme.buttons.fill_color, '#C9A55C', `${where}: colours still apply`);
+    assert.deepEqual(h.state.writtenTheme.typography, written ? wrote : saved, `${where}: typography`);
+    const order = h.events.map((e) => e.kind);
+    assert.ok(order.indexOf('capture') < order.indexOf('pages.update'), `${where}: the snapshot comes before the write`);
+  }
+  // Only a font, and it can't be used: nothing captured, nothing written.
+  const h = makeHarness();
+  assert.deepEqual(
+    await applyBrandToPage({ pageId: 'p1', plan: 'free', brand: { body_font: 'lora' } }, { client: h.client, capture: h.capture }),
+    { applied: false, fontLeftOut: true },
+  );
+  assert.deepEqual(h.events.map((e) => e.kind), ['pages.select'], 'one read, no snapshot, no write');
+  ok('without customFonts the brand font is left out unless the page may use it; colours apply; Pro unchanged');
 })();
 
 console.log(`\nAll ${passed} brand checks passed.`);

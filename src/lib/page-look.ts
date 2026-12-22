@@ -37,7 +37,7 @@
 // No React, no network. Unit-tested by scripts/page-look.test.mjs.
 
 import { can } from '@/lib/entitlements';
-import { FONT_OPTIONS } from '@/lib/fonts';
+import { DEFAULT_NAME_FONT, isKnownFontKey } from '@/lib/fonts';
 import { resolveEffectivePageStyle } from '@/lib/surface';
 import type { PageId, PageStyle, StoredPageStyle } from '@/lib/theme-defaults';
 
@@ -100,7 +100,9 @@ export interface LookValues {
   taglineSize: (typeof TAGLINE_SIZES)[number];
   followButton: (typeof ON_OFF)[number];
   statusPill: (typeof STATUS_PILLS)[number];
-  /** 'same' = the page's font; otherwise a catalog FontKey. */
+  /** FONTS.MENU.1 — the name's own font: a catalog FontKey or an uploaded
+   *  `custom:<family>` key. 'playfair' (what an absent display_font means) is
+   *  what every visitor saw before the choice existed. */
   nameFont: string;
   iconsStyle: (typeof ICON_STYLES)[number];
   iconsAlign: (typeof ICON_ALIGNS)[number];
@@ -149,7 +151,6 @@ export interface LookOptionDef {
   brick: string;
 }
 
-const isCatalogFont = (v: string) => FONT_OPTIONS.some((o) => o.value === v);
 const isItemId = (v: string) => v.trim().length > 0 && v.length <= 64;
 /** nameY's open values: the integers 1-100, written plainly ('0' is its listed choice). */
 const isNameHeight = (v: string) => /^(?:[1-9]\d?|100)$/.test(v);
@@ -157,9 +158,8 @@ const isNameHeight = (v: string) => /^(?:[1-9]\d?|100)$/.test(v);
 /**
  * THE option table — section I of the plan, row for row (Free/Pro marks as
  * approved). Two catalogue rows are not here because they already have a home
- * and a gate: the page font (typography.font; catalog fonts are free, an
- * uploaded `custom:` font is gated by customFonts in plan-gate.ts) and the
- * colour pair (look.palette below; colours are free).
+ * and a gate: the page font (typography.font; gatePageFont in plan-gate.ts,
+ * by customFonts) and the colour pair (look.palette below; colours are free).
  */
 export const LOOK_OPTIONS: { readonly [K in LookOptionKey]: LookOptionDef } = {
   pageStyle: {
@@ -219,8 +219,8 @@ export const LOOK_OPTIONS: { readonly [K in LookOptionKey]: LookOptionDef } = {
     panel: 'Layout', brick: 'F8, M2',
   },
   nameFont: {
-    home: { at: 'typography', field: 'display_font' }, choices: ['same'], accepts: isCatalogFont,
-    today: 'same', pro: [], panel: 'Font tab', brick: 'F3',
+    home: { at: 'typography', field: 'display_font' }, choices: [DEFAULT_NAME_FONT], accepts: isKnownFontKey,
+    today: DEFAULT_NAME_FONT, pro: [], panel: 'Fonts → Your name', brick: 'F3, FONTS.MENU.1',
   },
   iconsStyle: {
     home: { at: 'look' }, choices: ICON_STYLES, today: 'plain', pro: ['outlined', 'tiles'],
@@ -421,16 +421,22 @@ export function writeLookOptions(themeJson: unknown, patch: LookOptionsPatch | n
  * resolveLook with an unsaved editor draft over what is saved: the draft's
  * look options (a HeaderDraft carries them as `look`) are written over
  * `themeJson` with writeLookOptions first, so a draft and a saved value take
- * one path. No draft = resolveLook(themeJson, …).
+ * one path. The name's font (`nameFont`, FONTS.MENU.1) lives on typography, so
+ * its draft goes over typography.display_font. No draft = resolveLook(themeJson, …).
  */
 export function resolveLookWithDraft(
   themeJson: unknown,
-  draft: { look?: LookOptionsPatch | null } | null | undefined,
+  draft: { look?: LookOptionsPatch | null; nameFont?: string } | null | undefined,
   activePageId: PageId,
   plan?: string | null,
 ): ResolvedLook {
   const pending = draft?.look;
-  return resolveLook(pending ? writeLookOptions(themeJson, pending) : themeJson, activePageId, plan);
+  let merged = pending ? writeLookOptions(themeJson, pending) : themeJson;
+  if (draft?.nameFont !== undefined) {
+    const raw = isObj(merged) ? merged : {};
+    merged = { ...raw, typography: { ...(isObj(raw.typography) ? raw.typography : {}), display_font: draft.nameFont } };
+  }
+  return resolveLook(merged, activePageId, plan);
 }
 
 // ── Owner side ──────────────────────────────────────────────────────────────

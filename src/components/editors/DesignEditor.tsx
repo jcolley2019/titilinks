@@ -8,7 +8,6 @@ import { Slider } from '@/components/ui/slider';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { BUTTON_SHAPES, shapeSwatchStyle } from '@/lib/button-shapes';
-import { FONT_OPTIONS } from '@/lib/fonts';
 import { Palette, Pipette, Type, MousePointer, Save, Loader2, X, Plus, Trash2, Bookmark, Sparkles, LayoutTemplate } from 'lucide-react';
 import { HexColorPicker } from 'react-colorful';
 import {
@@ -23,7 +22,7 @@ import {
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
-import { getThemeWithDefaults, THEME_PRESETS, type ThemeJson, type ThemeTypography, type PageId } from '@/lib/theme-defaults';
+import { builtInDesignTypography, getThemeWithDefaults, THEME_PRESETS, type ThemeJson, type PageId } from '@/lib/theme-defaults';
 import { captureSnapshot } from '@/lib/snapshots';
 import { withEffectivePageStyle } from '@/lib/surface';
 import { cn } from '@/lib/utils';
@@ -35,7 +34,6 @@ import { normalizeHexColor } from '@/lib/hex-color';
 
 import { TemplateGallery } from './TemplateGallery';
 import { ButtonSurfaceControls } from './ButtonSurfaceControls';
-import { UserFontsSection } from './UserFontsSection';
 
 // The custom-preset panel below is parked behind `{false && …}`. Its query was
 // still firing on every editor mount, so each open of the design panel cost a
@@ -90,9 +88,6 @@ export function DesignEditor({ pageId, themeJson, onUpdate, displayName, bio, av
   const [savePresetOpen, setSavePresetOpen] = useState(false);
   const [newPresetName, setNewPresetName] = useState('');
   const [savingPreset, setSavingPreset] = useState(false);
-
-  // BRAND.1: the catalog now comes from the SHARED source (src/lib/fonts.ts)
-  // — this tab previously carried a local duplicate of the same list.
 
   // Fetch custom presets
   const fetchCustomPresets = async () => {
@@ -225,7 +220,9 @@ export function DesignEditor({ pageId, themeJson, onUpdate, displayName, bio, av
         ...prev,
         background: { ...d.background },
         buttons: { ...d.buttons },
-        typography: { ...d.typography },
+        // FONTS.MENU.1: the reset's font is one this page may use on any plan;
+        // the name goes back to its default font.
+        typography: builtInDesignTypography(d.typography),
       };
       saveTheme(newTheme);
       return newTheme;
@@ -342,7 +339,11 @@ export function DesignEditor({ pageId, themeJson, onUpdate, displayName, bio, av
                 <button
                   key={preset.id}
                   type="button"
-                  onClick={() => { setTheme(preset.theme); saveTheme(preset.theme); }}
+                  onClick={() => {
+                    const next = { ...preset.theme, typography: builtInDesignTypography(preset.theme.typography) };
+                    setTheme(next);
+                    saveTheme(next);
+                  }}
                   className="relative p-3 rounded-lg border border-border hover:border-primary/50 transition-all text-left group"
                 >
                   {/* Mini preview */}
@@ -560,10 +561,9 @@ export function DesignEditor({ pageId, themeJson, onUpdate, displayName, bio, av
           </>)}
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-4 mb-6">
+          <TabsList className="grid w-full grid-cols-3 mb-6">
             <TabsTrigger value="background">{t('design.tabBackground')}</TabsTrigger>
             <TabsTrigger value="title">{t('design.tabTitle')}</TabsTrigger>
-            <TabsTrigger value="font">{t('design.tabFont')}</TabsTrigger>
             <TabsTrigger value="buttons">{t('design.tabButtons') || 'Buttons'}</TabsTrigger>
           </TabsList>
 
@@ -653,38 +653,6 @@ export function DesignEditor({ pageId, themeJson, onUpdate, displayName, bio, av
             <p className="text-xs text-muted-foreground">
               {t('design.textColorDesc')}
             </p>
-          </TabsContent>
-
-          {/* Font Tab — global font family */}
-          <TabsContent value="font" className="space-y-4">
-            <Label className="text-sm font-medium">{t('design.chooseFont')}</Label>
-            {/* BRAND.1 — upload affordance + "Your fonts" above the catalog. */}
-            <UserFontsSection
-              selectedKey={theme.typography.font}
-              onSelect={(k) => updateTypography({ font: k })}
-            />
-            <div className="space-y-1">
-              {FONT_OPTIONS.map((font) => (
-                <button
-                  key={font.value}
-                  type="button"
-                  onClick={() => updateTypography({ font: font.value as ThemeTypography['font'] })}
-                  className={cn(
-                    'w-full text-left px-3 py-2.5 rounded-md transition-colors hover:bg-muted/50',
-                    theme.typography.font === font.value
-                      ? 'bg-[#C9A55C]/10 border border-[#C9A55C]/40'
-                      : 'border border-transparent'
-                  )}
-                >
-                  <p className="text-sm font-medium" style={{ fontFamily: font.fontFamily }}>
-                    {font.label}
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-0.5" style={{ fontFamily: font.fontFamily }}>
-                    The quick brown fox jumps over the lazy dog
-                  </p>
-                </button>
-              ))}
-            </div>
           </TabsContent>
 
           {/* Buttons Tab — GLOBAL button shape (applies to every button). */}

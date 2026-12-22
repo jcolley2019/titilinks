@@ -528,6 +528,27 @@
   .lb-velvet.lb-size-small .lb-arrow { display: none; }
   .lb-velvet.lb-size-small::before { display: none; }
 
+  /* FONTS.MENU.1b — a creator's line of text: at most two lines, then "…". A word
+     too long for the line breaks. The padding keeps tall letters and tails inside
+     the clip and the margins give the space back, so the box is still its lines.
+     The hidden third line is painted right below: a bigger --tail would show it. */
+  .two-lines,
+  .lb-velvet.lb-size-button .lb-title {
+    --open: 0px; --tail: 1px;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    overflow: hidden; overflow-wrap: break-word;
+    padding: 4px 0 var(--tail);
+    margin: calc(-4px - var(--open)) 0 calc(-1 * var(--open) - var(--tail));
+  }
+  /* Pacifico is taller than those lines, so its lines open up by 2 x --open, half
+     above and half below: the first stays where it was. --line is the element's
+     own line height (text-sm's, unless it says otherwise). The page wrapper names
+     its font inline. */
+  [style*="Pacifico"] .two-lines {
+    --open: 2px; --tail: 2px;
+    line-height: calc(var(--line, 1.25rem) + 2 * var(--open));
+  }
+
   /* Velvet: BUTTON */
   .lb-velvet.lb-size-button {
     display: flex; align-items: center; justify-content: center;
@@ -539,18 +560,23 @@
      but a flex child defaults to min-width:auto, so an unbreakable label (a
      raw URL pasted as the label) grew .lb-text past the padding on both sides
      and ran under the absolutely-positioned icon. min-width:0 lets the text
-     box shrink to the padded lane; nowrap + ellipsis truncates inside it.
+     box shrink to the padded lane; .two-lines above breaks and clamps inside it.
      Padding is symmetric, so a short label still centres exactly as before. */
   .lb-velvet.lb-size-button .lb-text {
     text-align: center;
-    min-width: 0; max-width: 100%; overflow: hidden;
+    min-width: 0; max-width: 100%;
   }
   .lb-velvet.lb-size-button .lb-title {
+    --tail: 0px; /* DM Sans's tails end inside its line; a page font's may not. */
     font-family: var(--font-body);
     font-weight: 600; font-size: 14px; letter-spacing: 0.01em;
-    display: block; white-space: nowrap;
-    overflow: hidden; text-overflow: ellipsis;
+    /* 4px under the page's 21px: an even step, so one line stays on its pixel. */
+    line-height: 17px;
   }
+  [data-page-font] .lb-velvet.lb-size-button .lb-title { --tail: 2px; }
+  [data-page-font="pacifico"] .lb-velvet.lb-size-button .lb-title { line-height: 23px; }
+  [data-page-font="anton"] .lb-velvet.lb-size-button .lb-title,
+  [data-page-font="bebas"] .lb-velvet.lb-size-button .lb-title { --tail: 1px; }
   .lb-velvet.lb-size-button .lb-social {
     position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
     width: 20px; height: 20px; background: transparent;
@@ -699,6 +725,42 @@
   .lb-velvet.lb-size-small:hover .lb-arrow {
     color: var(--lb-accent, hsl(var(--gold)));
     transform: translateX(2px);
+  }
+
+  /* FONTS.MENU.1a — the page font everywhere. EditableProfileView puts
+     data-page-font and --page-font on the page wrapper only when
+     pageFontEverywhere() says so. The card's three font tokens are re-pointed ON
+     the card, never on the wrapper: other parts of the canvas read them too. A
+     Text block's own font is inline, and the name is an h1, so both keep theirs. */
+  [data-page-font] .lb-velvet {
+    --font-body: var(--page-font);
+    --font-display: var(--page-font);
+    --font-mono: var(--page-font);
+  }
+  [data-page-font] :is(h2, h3) { font-family: var(--page-font); }
+
+  /* FONTS.MENU.1c — six fonts ship one weight (400), so the browser fakes the 600
+     and 700 that names and titles ask for, and the letters smear. No faked weight
+     in the page font everywhere... */
+  :is([data-page-font="pacifico"], [data-page-font="anton"], [data-page-font="bebas"],
+    [data-page-font="abril"], [data-page-font="archivo"], [data-page-font="patrick"]) {
+    font-synthesis-weight: none;
+  }
+  /* ...except where Bold is the creator's own button (Text and Bio blocks), and in
+     a name that has a font of its own... */
+  :where([data-page-font]) :is(p, h3)[class~="font-bold"],
+  :where([data-page-font]) :is(h1, input, [aria-hidden][class~="font-bold"])[style*="font-family"] {
+    font-synthesis-weight: auto;
+  }
+  /* ...unless that font is one of the six. The name is the only h1, input or hidden
+     copy that names its font inline. The whole stack is matched (Firefox keeps the
+     quotes): an uploaded "Antonio" is not Anton. */
+  :is(h1, input, [aria-hidden][class~="font-bold"]):is(
+    [style*="font-family: Pacifico, cursive"], [style*='font-family: "Pacifico", cursive'],
+    [style*="font-family: Anton, sans-serif"], [style*='font-family: "Anton", sans-serif'],
+    [style*='font-family: "Bebas Neue", cursive'], [style*='font-family: "Abril Fatface", cursive'],
+    [style*='font-family: "Archivo Black", sans-serif'], [style*='font-family: "Patrick Hand", cursive']) {
+    font-synthesis-weight: none;
   }
 
   /* Reduced motion */

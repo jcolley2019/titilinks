@@ -2,19 +2,20 @@
 //
 // TP.F3 adds three catalog fonts (src/lib/fonts.ts + src/lib/fonts.css): DM
 // Sans, Barlow Condensed and Source Serif 4. Every picker maps FONT_OPTIONS,
-// so the hub's Font tab is the surface under test. For each new font:
-//   1. its button is listed in the hub Font tab;
+// so the Fonts menu's Your name tab (FONTS.MENU.1; it was the hub's Font tab) is
+// the surface under test. For each new font:
+//   1. its button is listed in the tab;
 //   2. clicking it puts that family first in the computed font-family of the
-//      name on the canvas — the unsaved hub font draft (L4) previews there;
+//      name on the canvas — the unsaved font draft (L4) previews there;
 //   3. document.fonts holds a FontFace of that family whose status is
 //      'loaded', paired with document.fonts.check (spec 76: check() alone is
 //      also true for a family with no @font-face at all);
 //   4. no request went to fonts.googleapis.com or fonts.gstatic.com.
 // The panel then closes without saving and the canvas name goes back to the
-// font it had before the hub opened.
+// font it had before the menu opened.
 //
 // The battery account, signed in. Nothing is saved and nothing is opted in:
-// the hub only moves a draft until Keep, and Keep is never pressed. Desktop
+// the menu only moves a draft until Save, and Save is never pressed. Desktop
 // and mobile — the canvas name is the visible EditableProfileView's (the
 // desktop device frame or the mobile lg:hidden branch; the other is
 // display:none, so filter({ visible: true }) picks the right one).
@@ -23,9 +24,9 @@ import { test, expect, type Page, type Route } from './fixtures';
 import { TEST_HANDLE } from './helpers/auth';
 
 const NEW_FONTS = [
-  { label: 'DM Sans', family: 'DM Sans' },
-  { label: 'Barlow Condensed', family: 'Barlow Condensed' },
-  { label: 'Source Serif 4', family: 'Source Serif 4' },
+  { key: 'dmsans', label: 'DM Sans', family: 'DM Sans' },
+  { key: 'barlow', label: 'Barlow Condensed', family: 'Barlow Condensed' },
+  { key: 'sourceserif', label: 'Source Serif 4', family: 'Source Serif 4' },
 ] as const;
 
 const isGoogle = (url: string) => /googleapis|gstatic/.test(new URL(url).host);
@@ -55,14 +56,14 @@ const fontState = (page: Page, family: string, spec: string) =>
     { family, spec },
   );
 
-/** The spec 83 route: Edit Profile → Name & Handle → Font. */
+/** Edit Profile → Fonts → Your name (FONTS.MENU.1). */
 async function openFontTab(page: Page) {
   await page.getByRole('button', { name: 'Edit Profile' }).filter({ visible: true }).first().click();
-  await page.getByRole('button', { name: /name & handle/i }).filter({ visible: true }).first().click();
-  await page.getByRole('button', { name: 'Font', exact: true }).click();
+  await page.getByRole('button', { name: /^Fonts\b/ }).filter({ visible: true }).first().click();
+  await page.getByRole('button', { name: 'Your name', exact: true }).click();
 }
 
-test.describe('TP.F3 — the three new catalog fonts in the hub Font tab', () => {
+test.describe('TP.F3 — the three new catalog fonts in the Fonts menu', () => {
   for (const font of NEW_FONTS) {
     test(`${font.label}: listed, previews on the canvas name, loads self-hosted`, async ({ page }) => {
       const urls: string[] = [];
@@ -76,8 +77,9 @@ test.describe('TP.F3 — the three new catalog fonts in the hub Font tab', () =>
       await openFontTab(page);
 
       // 1. Listed.
-      const button = panel(page).getByRole('button', { name: font.label, exact: true });
+      const button = panel(page).getByTestId(`font-row-${font.key}`);
       await expect(button).toBeVisible();
+      await expect(button.getByText(font.label, { exact: true })).toBeVisible();
 
       // 2. The draft previews on the canvas name.
       await button.click();

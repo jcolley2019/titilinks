@@ -16,6 +16,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useUserFonts } from '@/hooks/useUserFonts';
 import { useDirtyBaseline } from '@/hooks/useDirtyBaseline';
+import { usePlanLock } from '@/hooks/usePlanLock';
 import { FONT_OPTIONS, userFontOptions, resolveFontFamily, type FontOption } from '@/lib/fonts';
 import { applyBrandToPage, parseBrandJson, type BrandColors, type BrandKit } from '@/lib/brand';
 
@@ -33,6 +34,7 @@ const COLOR_ROWS: Array<{ key: keyof BrandColors; labelKey: string; testId: stri
 export function BrandKitEditor({ pageId, onRefresh }: BrandKitEditorProps) {
   const { user } = useAuth();
   const { t } = useLanguage();
+  const planLock = usePlanLock();
   const { fonts } = useUserFonts(); // also registers @font-face for previews
   const [colors, setColors] = useState<BrandColors>({});
   const [headingFont, setHeadingFont] = useState('');
@@ -138,13 +140,16 @@ export function BrandKitEditor({ pageId, onRefresh }: BrandKitEditorProps) {
     setApplying(true);
     try {
       await persistKit();
-      const applied = await applyBrandToPage({
+      const { applied, fontLeftOut } = await applyBrandToPage({
         pageId,
         brand: currentKit(),
+        plan: planLock.lookPlan,
         autoSnapshotName: t('brand.autoBeforeApply'),
       });
+      // FONTS.MENU.1: the brand font needs Pro — the colours still went on.
+      if (fontLeftOut) planLock.upsell('moreFonts');
       if (!applied) {
-        toast(t('brand.nothingToApply'));
+        if (!fontLeftOut) toast(t('brand.nothingToApply'));
         return;
       }
       toast.success(t('brand.applied'));

@@ -225,6 +225,24 @@ const baseOpts = (extra = {}) => ({
   ok('theme merge preserves structural keys and strips incoming pageStyle');
 }
 
+// ── 6a. FONTS.MENU.1: the layout's font becomes the page's included_font, and
+//    the name's own font (display_font) stays the creator's. ─────────────────
+{
+  const saved = { font: 'lora', text_color: '#111111', display_font: 'bebas', included_font: 'space', font_everywhere: true };
+  for (const preset of TPL_PRESETS) {
+    for (const pageStyle of ['hero', 'full_bleed']) {
+      const h = makeHarness({ page: { theme_json: { typography: saved } } });
+      await applyTplPreset(baseOpts({ preset, pageStyle, modeId: `mode-${preset.id}-${pageStyle}` }), { client: h.client, capture: h.capture });
+      const own = resolveTplVariant(preset, pageStyle).theme.typography;
+      assert.deepEqual(h.state.writtenTheme.typography, { ...own, included_font: own.font, display_font: 'bebas' }, `${preset.id} / ${pageStyle}`);
+    }
+  }
+  const h = makeHarness();
+  await applyTplPreset(baseOpts({ modeId: 'mode-no-name-font' }), { client: h.client, capture: h.capture });
+  assert.equal('display_font' in h.state.writtenTheme.typography, false, 'no name font saved: none written');
+  ok("a layout writes its own font as included_font, keeps the page's display_font and drops font_everywhere");
+}
+
 // ── 6b. DESK.STAGE.2: `desktopStage` is in the preserved set, so an apply keeps
 //    the owner's desktop stage device — both when the preset is silent about it
 //    (survives via the merge) and when a preset tries to carry one (stripped). ──

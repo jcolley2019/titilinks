@@ -7,10 +7,12 @@ import assert from 'node:assert/strict';
 import {
   gateBlocksForVisitor,
   gateFontForVisitor,
+  gatePageFont,
   gateThemeForVisitor,
   isAnimationLocked,
   isFontLocked,
   isLookOptionLocked,
+  isPageFontLocked,
   lockHidesBlock,
   lockedBlockFeature,
   visiblePageCount,
@@ -18,7 +20,9 @@ import {
 import * as pageLook from '../src/lib/page-look';
 import { ENTITLEMENTS, PLAN_ORDER } from '../src/lib/entitlements';
 import { stripSampleItems } from '../src/lib/placeholder-item';
-import { getThemeWithDefaults } from '../src/lib/theme-defaults';
+import { FONT_OPTIONS, pageFontEverywhere, pageFontKey, resolveFontFamily, resolveNameFontFamily, writePageFont } from '../src/lib/fonts';
+import { builtInDesignTypography, getThemeWithDefaults, THEME_PRESETS } from '../src/lib/theme-defaults';
+import { TEMPLATES } from '../src/lib/template-gallery';
 
 let passed = 0;
 const ok = (m) => { passed++; console.log('ok - ' + m); };
@@ -33,7 +37,115 @@ ok('custom: keys fall back to inter on free, pass through on pro/business');
 for (const key of ['playfair', 'inter', 'modern', '', undefined, null]) {
   assert.equal(gateFontForVisitor('free', key), key, `non-custom ${String(key)} unchanged`);
 }
-ok('catalog / unknown / empty / absent keys pass through on free');
+ok('catalog / unknown / empty / absent keys pass through on free (Text and Bio blocks)');
+
+// ── 1b. gatePageFont (FONTS.MENU.1) — the page's own font ───────────────────
+// Rows written from the brief: [saved font, included_font, what Free renders,
+// what Pro renders]. 'modern' is what sign-up writes: not a catalog key.
+{
+  const TABLE = [
+    ['inter', undefined, 'inter', 'inter'],
+    [undefined, undefined, 'inter', 'inter'],
+    ['lora', undefined, 'inter', 'lora'],
+    ['playfair', undefined, 'inter', 'playfair'],
+    ['montserrat', undefined, 'inter', 'montserrat'],
+    ['custom:Brand Sans', undefined, 'inter', 'custom:Brand Sans'],
+    ['lora', 'lora', 'lora', 'lora'],
+    ['serif', 'serif', 'serif', 'serif'],
+    ['lora', 'serif', 'inter', 'lora'],
+    ['custom:Brand Sans', 'serif', 'inter', 'custom:Brand Sans'],
+    ['modern', undefined, 'inter', 'inter'],
+    ['modern', 'modern', 'inter', 'inter'],
+    ['modern', 'lora', 'inter', 'inter'],
+    ['custom:', undefined, 'inter', 'inter'],
+    ['', undefined, 'inter', 'inter'],
+    [7, undefined, 'inter', 'inter'],
+  ];
+  for (const [font, included_font, free, pro] of TABLE) {
+    const typography = Object.freeze({ font, included_font });
+    const where = `font ${String(font)} / included ${String(included_font)}`;
+    for (const plan of ['free', null, undefined, 'enterprise']) {
+      assert.equal(gatePageFont(plan, typography), free, `${where} on ${String(plan)}`);
+      assert.equal(isPageFontLocked(plan, typography), free !== pro, `${where}: lock on ${String(plan)} == not what Pro gets`);
+    }
+    for (const plan of ['pro', 'business']) {
+      assert.equal(gatePageFont(plan, typography), pro, `${where} on ${plan}`);
+      assert.equal(isPageFontLocked(plan, typography), false, `${where}: never locked on ${plan}`);
+    }
+    assert.equal(pageFontKey(font), pro, `${where}: the row the menu shows selected`);
+  }
+  for (const nothing of [undefined, null, {}]) assert.equal(gatePageFont('free', nothing), 'inter');
+  for (const plan of PLAN_ORDER) {
+    assert.equal(gatePageFont(plan, { font: 'lora' }) === 'lora', ENTITLEMENTS[plan].customFonts, `${plan}: follows customFonts`);
+  }
+}
+ok('gatePageFont: default and included_font render on every plan, any other font needs customFonts, unknown keys are inter');
+
+// The name's family: Playfair keeps index.css's exact h1 stack; anything else
+// is the catalog's (or the upload's) own.
+assert.equal(resolveNameFontFamily('playfair'), "'Playfair Display', Georgia, serif");
+assert.equal(resolveNameFontFamily('bogus'), "'Playfair Display', Georgia, serif");
+assert.equal(resolveNameFontFamily('custom:Brand Sans'), "'Brand Sans', sans-serif");
+for (const o of FONT_OPTIONS.filter((x) => x.value !== 'playfair')) {
+  assert.equal(resolveNameFontFamily(o.value), resolveFontFamily(o.value), `${o.value}: same family as the page's`);
+}
+ok('resolveNameFontFamily: Playfair is the h1 stack, every other key its own family');
+
+// ── 1d. font_everywhere (FONTS.MENU.1a) — does the page font reach the cards and
+// block titles? Rows from the brief: [saved font, key, included_font, on Free, on Pro].
+{
+  const TABLE = [
+    ['lora', true, undefined, false, true],
+    ['lora', undefined, undefined, false, false], // every page from before the key
+    ['lora', false, undefined, false, false],
+    ['lora', 'true', undefined, false, false],
+    ['lora', 1, undefined, false, false],
+    ['lora', true, 'lora', true, true],
+    ['lora', true, 'serif', false, true],
+    ['custom:Brand Sans', true, undefined, false, true],
+    ['system', true, undefined, false, true],
+    ['inter', true, undefined, false, false],
+    ['modern', true, undefined, false, false], // not in the catalog: renders Inter
+    [undefined, true, undefined, false, false],
+  ];
+  for (const [font, font_everywhere, included_font, free, pro] of TABLE) {
+    const typography = { font, included_font, font_everywhere };
+    for (const [plan, want] of [['free', free], [null, free], ['pro', pro], ['business', pro]]) {
+      assert.equal(pageFontEverywhere(gatePageFont(plan, typography), font_everywhere), want, `${JSON.stringify(typography)} on ${String(plan)}`);
+    }
+    // The key never changes which font renders.
+    for (const plan of ['free', 'pro']) assert.equal(gatePageFont(plan, typography), gatePageFont(plan, { font, included_font }));
+  }
+  // Written by a pick: on for any font but the default, which removes it.
+  const base = Object.freeze({ font: 'inter', text_color: '#fff', display_font: 'bebas' });
+  assert.deepEqual(writePageFont(base, 'lora'), { ...base, font: 'lora', font_everywhere: true });
+  assert.deepEqual(writePageFont({ ...base, font: 'lora' }, 'lora'), { ...base, font: 'lora', font_everywhere: true }, 'the same font again turns it on');
+  assert.deepEqual(writePageFont({ ...base, font: 'lora', font_everywhere: true }, 'inter'), base, 'the default removes the key');
+  assert.equal('font_everywhere' in writePageFont({ font_everywhere: true }, 'inter'), false);
+}
+ok('the page font goes everywhere only with the key, and only when a font other than the default renders');
+
+// ── 1c. included_font (FONTS.MENU.1) — a built-in design's own font ─────────
+// builtInDesignTypography is the one helper all three built-in paths call
+// (DesignEditor presets and Reset, TemplateGallery, tpl-apply); tpl-apply's
+// write is checked in scripts/tpl-apply.test.mjs, the other two in the browser
+// (tests/19 and tests/110).
+{
+  const designs = [
+    ...THEME_PRESETS.map((p) => [`preset ${p.id}`, p.theme.typography]),
+    ...TEMPLATES.map((p) => [`template ${p.id}`, p.theme.typography]),
+  ];
+  assert.ok(designs.length > 20, 'the real designs are under test');
+  for (const [name, typography] of designs) {
+    const reset = builtInDesignTypography(typography);
+    assert.deepEqual(reset, { ...typography, included_font: typography.font }, `${name}: its own font is included, no display_font`);
+    assert.equal(gatePageFont('free', reset), typography.font, `${name}: looks as designed on Free`);
+    const applied = builtInDesignTypography(typography, { font: 'lora', display_font: 'bebas', included_font: 'space', font_everywhere: true });
+    assert.deepEqual(applied, { ...typography, included_font: typography.font, display_font: 'bebas' }, `${name}: the page's display_font is kept`);
+  }
+  assert.equal('display_font' in builtInDesignTypography({ font: 'serif' }, { font: 'lora' }), false, 'nothing to keep: no key');
+}
+ok('every built-in design includes its own font and renders as designed on Free');
 
 // ── 2. visiblePageCount (maxPages) ──────────────────────────────────────────
 assert.equal(visiblePageCount('free', 2), 1);
@@ -142,8 +254,13 @@ ok('every tier follows its ENTITLEMENTS flags');
   assert.equal(theme.buttons.animation, 'pulse', 'input not mutated');
   ok('free: theme font → inter, buttons.animation stripped, nothing else touched');
 
-  const plain = getThemeWithDefaults({ typography: { font: 'playfair', text_color: '#fff' }, buttons: { animation: 'none' } });
-  assert.equal(gateThemeForVisitor('free', plain), plain, "catalog font + 'none' animation: same theme back");
+  const plain = getThemeWithDefaults({ typography: { font: 'playfair', included_font: 'playfair', text_color: '#fff' }, buttons: { animation: 'none' } });
+  assert.equal(gateThemeForVisitor('free', plain), plain, "included font + 'none' animation: same theme back");
+  // FONTS.MENU.1: a catalog font the page does not include is gated like an upload.
+  const picked = getThemeWithDefaults({ typography: { font: 'playfair', display_font: 'bebas', text_color: '#fff' } });
+  assert.equal(gateThemeForVisitor('free', picked).typography.font, 'inter');
+  assert.equal(gateThemeForVisitor('free', picked).typography.display_font, 'bebas', 'the saved name font is not touched here');
+  assert.equal(gateThemeForVisitor('pro', picked), picked, 'pro: same theme back');
   ok('free: a theme with nothing gated comes back untouched');
 }
 
@@ -224,7 +341,8 @@ assert.equal(isLookOptionLocked, pageLook.isLookOptionLocked, 'plan-gate re-expo
   }
   // The look gate leaves every other gate alone.
   const theme = getThemeWithDefaults(raw);
-  assert.equal(gateThemeForVisitor('free', theme), theme, 'a premium look does not trip the theme gate');
+  const included = { ...theme, typography: { ...theme.typography, included_font: 'space' } };
+  assert.equal(gateThemeForVisitor('free', included), included, 'a premium look does not trip the theme gate');
   assert.equal(isFontLocked('free', 'archivo'), false, 'a catalog name font is not a customFonts lock');
   assert.equal(pageLook.resolveLook(raw, 'page1').nameScale, 'large', 'owner canvas (no plan) sees what is saved');
 }

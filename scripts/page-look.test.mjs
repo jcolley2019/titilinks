@@ -51,7 +51,9 @@ const EXPECTED = {
   taglineSize:    { today: 'normal',   free: ['small', 'normal', 'large', 'headline'], pro: {} },
   followButton:   { today: 'off',      free: ['off'],                pro: { on: 'off' } },
   statusPill:     { today: 'off',      free: ['off'],                pro: all(['text', 'openNow'], 'off') },
-  nameFont:       { today: 'same',     free: ['same'],               pro: all(FONT_KEYS, 'same'), open: true },
+  // FONTS.MENU.1: absent = Playfair (what visitors have always seen); every
+  // other catalog font and an uploaded one is Pro.
+  nameFont:       { today: 'playfair', free: ['playfair'],           pro: all([...FONT_KEYS.filter((k) => k !== 'playfair'), 'custom:Brand Sans'], 'playfair'), open: true },
   iconsStyle:     { today: 'plain',    free: ['plain'],              pro: all(['outlined', 'tiles'], 'plain') },
   iconsAlign:     { today: 'center',   free: ['left', 'center', 'right'], pro: {} },
   iconsPlacement: { today: 'under',    free: ['under'],              pro: all(['beside', 'band'], 'under') },
@@ -151,7 +153,10 @@ for (const key of lookKeys) {
   assert.equal(resolveLook(storing(key, 7), 'page1')[key], EXPECTED[key].today, `${key}: a number in look.options → today`);
   assert.equal(resolveLook(storing(key, 'bogus'), 'page1')[key], key === 'dockedLink' ? 'bogus' : EXPECTED[key].today, `${key}: unknown string`);
 }
-assert.equal(resolveLookOption('nameFont', 'custom:Brand Sans'), 'same', 'an uploaded font is not a catalog font');
+for (const bad of ['same', 'modern', 'custom:', 'custom:   ', 'Custom:Brand', "'Bebas Neue'"]) {
+  assert.equal(resolveLookOption('nameFont', bad), 'playfair', `nameFont ${JSON.stringify(bad)} → playfair`);
+  assert.equal(isLookProValue('nameFont', bad), false, `nameFont ${JSON.stringify(bad)} is not a value, so not Pro`);
+}
 assert.equal(resolveLookOption('dockedLink', 'x'.repeat(65)), 'off', 'an overlong id is not a link id');
 // NAME.MOVE.1 — nameY is a string holding an integer '0'..'100', nothing else.
 for (const bad of ['101', '-1', '1.5', 7, '07', '+7', ' 7', '7 ', '1e1', '100.0', 'NaN', '', 1000, 0, null, undefined, true]) {
@@ -163,7 +168,7 @@ for (let n = 0; n <= 100; n++) {
   assert.equal(resolveLookOption('nameY', String(n)), String(n), `nameY '${n}' is a value`);
   assert.equal(isLookProValue('nameY', String(n)), n !== 0, `nameY '${n}': every accepted value but today's is Pro`);
 }
-ok('wrongly typed and unknown values resolve to today (an uploaded name font included; nameY takes only the integers 0-100 as strings)');
+ok('wrongly typed and unknown values resolve to today (a malformed upload key included; nameY takes only the integers 0-100 as strings)');
 
 // ── 3. Without a plan: what is saved ────────────────────────────────────────
 for (const key of KEYS) {
@@ -441,6 +446,16 @@ ok('isLookOptionLocked locks exactly what a visitor is served the free value of,
   assert.deepEqual(resolveLookWithDraft(saved, { look: { nameAlign: 'center', showHandle: 'off' } }, 'page1', 'free'),
     resolveLook(writeLookOptions(saved, { nameAlign: 'center', showHandle: 'off' }), 'page1', 'free'), 'a draft resolves over the written record');
   assert.equal(resolveLookWithDraft(saved, { look: { nameAlign: 'center' } }, 'page1').iconsAlign, 'right', 'saved options the draft does not name stay');
+  // FONTS.MENU.1: the name's font lives on typography; its draft goes over the
+  // saved display_font, on the same plan gate, and mutates nothing.
+  const fonted = deepFreeze({ ...saved, typography: { font: 'lora', display_font: 'bebas' } });
+  assert.equal(resolveLookWithDraft(fonted, null, 'page1').nameFont, 'bebas', 'no draft = the saved name font');
+  assert.equal(resolveLookWithDraft(fonted, { nameFont: 'anton' }, 'page1').nameFont, 'anton', 'the draft wins');
+  assert.equal(resolveLookWithDraft(fonted, { nameFont: 'playfair' }, 'page1').nameFont, 'playfair', 'back to the default wins too');
+  assert.equal(resolveLookWithDraft(fonted, { nameFont: 'custom:Brand Sans' }, 'page1', 'pro').nameFont, 'custom:Brand Sans', 'an uploaded font');
+  assert.equal(resolveLookWithDraft(fonted, { nameFont: 'anton' }, 'page1', 'free').nameFont, 'playfair', 'gated on Free');
+  assert.equal(resolveLookWithDraft(null, { nameFont: 'anton' }, 'page1').nameFont, 'anton', 'no theme_json at all');
+  assert.equal(resolveLookWithDraft(fonted, { look: { nameAlign: 'left' }, nameFont: 'anton' }, 'page1').nameAlign, 'left', 'beside a look draft');
   ok('resolveLookWithDraft resolves a draft and a saved value through one path');
 }
 

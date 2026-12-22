@@ -152,7 +152,7 @@ export function CarouselBlock({ block, onOutboundClick, theme, editMode }: Theme
                 </span>
                 {item.label && (
                   <span className="absolute inset-x-0 bottom-0 z-[1] px-3 pb-2.5 pt-8 bg-gradient-to-t from-black/75 to-transparent">
-                    <span className="block truncate text-sm font-semibold text-white">{item.label}</span>
+                    <span className="two-lines text-sm font-semibold text-white">{item.label}</span>
                   </span>
                 )}
               </>
@@ -161,7 +161,7 @@ export function CarouselBlock({ block, onOutboundClick, theme, editMode }: Theme
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-4 text-center">
                 <DerivedIcon url={item.url} size={cardSize === 'small' ? 30 : 42} color={textColor} />
                 {item.label && (
-                  <span className="block w-full truncate text-sm font-semibold" style={{ color: textColor }}>
+                  <span className="two-lines w-full text-sm font-semibold" style={{ color: textColor }}>
                     {item.label}
                   </span>
                 )}

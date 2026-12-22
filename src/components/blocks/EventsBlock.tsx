@@ -306,15 +306,17 @@ export function EventsBlock({ block, onOutboundClick, theme, editMode }: ThemedB
 
             {/* Content */}
             <div className="min-w-0 flex-1 px-3.5 py-3">
-              <div className="flex items-center gap-1.5">
-                {flags.pinned && <Pin className="h-3 w-3 shrink-0" style={{ color: markColor }} />}
-                <p className="truncate text-[15px] font-semibold leading-snug">{tc(item.label)}</p>
+              {/* The label and the place take up to two lines; their icons stay
+                  centred on the first (the margin is half of line height - icon). */}
+              <div className="flex items-start gap-1.5">
+                {flags.pinned && <Pin className="mt-[4.3125px] h-3 w-3 shrink-0" style={{ color: markColor }} />}
+                <p className="two-lines text-[15px] font-semibold leading-snug [--line:1.375em]">{tc(item.label)}</p>
               </div>
 
               {item.subtitle && (
-                <p className="mt-1 flex items-center gap-1 text-[12px] opacity-70">
-                  <MapPin className="h-3 w-3 shrink-0" />
-                  <span className="truncate">{tc(item.subtitle)}</span>
+                <p className="mt-1 flex items-start gap-1 text-[12px] opacity-70">
+                  <MapPin className="mt-[3px] h-3 w-3 shrink-0" />
+                  <span className="two-lines [--line:1.5em]">{tc(item.subtitle)}</span>
                 </p>
               )}
 

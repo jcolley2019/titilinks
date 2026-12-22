@@ -42,6 +42,7 @@
 
 import type { Database } from '@/integrations/supabase/types';
 import { resolveTplVariant, type TplPreset } from '@/lib/tpl-presets';
+import { builtInDesignTypography } from '@/lib/theme-defaults';
 import { PAGE_SINGLETON_TYPES } from '@/lib/default-blocks';
 
 type BlocksInsert = Database['public']['Tables']['blocks']['Insert'];
@@ -188,9 +189,13 @@ export async function applyTplPreset(opts: TplApplyOptions, deps: TplApplyDeps =
     const existing = (pageRow?.theme_json && typeof pageRow.theme_json === 'object')
       ? (pageRow.theme_json as Record<string, unknown>)
       : {};
+    // FONTS.MENU.1: the layout's font is one this page may use on any plan, and
+    // the name's own font stays the creator's.
+    const incoming = stripPreservedThemeKeys(theme);
+    if (incoming.typography) incoming.typography = builtInDesignTypography(incoming.typography, existing.typography);
     const { error: themeErr } = await client
       .from('pages')
-      .update({ theme_json: { ...existing, ...stripPreservedThemeKeys(theme) } })
+      .update({ theme_json: { ...existing, ...incoming } })
       .eq('id', pageId);
     if (themeErr) throw themeErr;
 

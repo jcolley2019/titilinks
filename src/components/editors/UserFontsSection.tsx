@@ -1,14 +1,14 @@
 // BRAND.1 — shared "Upload font file" affordance + "Your fonts" group.
 //
-// Embedded at the TOP of both page-level font pickers (Name & Handle hub
-// Fuente tab, DesignEditor Font tab) so the two surfaces stay one feature:
-// upload (PRO-gated), list uploaded families previewed in their own face,
+// Embedded at the TOP of both tabs of the Fonts menu (FontsEditor.tsx): upload (PRO-gated), list uploaded families previewed in their own face,
 // select one (`custom:<family>` key via onSelect), remove. Panel-width
 // single-column by design — this renders in the narrow slide-in panel.
 //
-// TL.PLAN.ENFORCE.3: when the selected page font is an uploaded one the owner's
-// plan can't use, it leads the section as the current value, locked, with the
-// note that visitors see the default font. The saved key is never swapped.
+// TL.PLAN.ENFORCE.3: when the selected font — uploaded or, since FONTS.MENU.1, a
+// catalog one — is one the owner's plan can't use, it leads the section as the
+// current value, locked, with the note that visitors see the default font. The
+// saved key is never swapped. The caller says which keys are locked: the name
+// and the page have different rules.
 
 import { useRef } from 'react';
 import { Lock, Upload, X } from 'lucide-react';
@@ -16,20 +16,23 @@ import { toast } from 'sonner';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useProUpsell } from '@/hooks/useProUpsell';
 import { useUserFonts } from '@/hooks/useUserFonts';
-import { customFontFamily, customFontKey, resolveFontFamily } from '@/lib/fonts';
+import { customFontFamily, customFontKey, FONT_OPTIONS, isCustomFontKey, resolveFontFamily } from '@/lib/fonts';
 import { usePlanLock } from '@/hooks/usePlanLock';
 import { PlanLockNote, PlanLockTag } from '@/components/PlanLock';
 
 interface UserFontsSectionProps {
-  selectedKey?: string;
-  onSelect?: (key: string) => void;
+  selectedKey: string;
+  isLocked: (key: string) => boolean;
+  onSelect: (key: string) => void;
 }
 
-export function UserFontsSection({ selectedKey, onSelect }: UserFontsSectionProps) {
+export function UserFontsSection({ selectedKey, isLocked, onSelect }: UserFontsSectionProps) {
   const { t } = useLanguage();
   const { fonts, busy, canUpload, addFont, removeFont } = useUserFonts();
   const showUpsell = useProUpsell();
   const planLock = usePlanLock();
+  // A locked upload keeps its own words; a locked catalog font is "more fonts".
+  const lockFeature = isCustomFontKey(selectedKey) ? 'customFonts' : 'moreFonts';
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleFile = async (file: File | null) => {
@@ -50,11 +53,11 @@ export function UserFontsSection({ selectedKey, onSelect }: UserFontsSectionProp
 
   return (
     <div className="space-y-2">
-      {selectedKey && planLock.fontLocked(selectedKey) && (
+      {isLocked(selectedKey) && (
         <button
           type="button"
           data-testid="locked-font"
-          onClick={() => planLock.upsell('customFonts')}
+          onClick={() => planLock.upsell(lockFeature)}
           className="w-full space-y-1.5 rounded-xl border-2 border-[#C9A55C]/40 bg-black/30 px-3 py-2.5 text-left"
         >
           <span className="block text-white/60 text-[11px] font-semibold uppercase tracking-wide">
@@ -65,7 +68,7 @@ export function UserFontsSection({ selectedKey, onSelect }: UserFontsSectionProp
               className="min-w-0 flex-1 truncate text-base text-white"
               style={{ fontFamily: resolveFontFamily(selectedKey) }}
             >
-              {customFontFamily(selectedKey)}
+              {customFontFamily(selectedKey) || FONT_OPTIONS.find((o) => o.value === selectedKey)?.label}
             </span>
             <PlanLockTag hint={planLock.hint('customFonts')} />
           </span>
@@ -130,6 +133,7 @@ export function UserFontsSection({ selectedKey, onSelect }: UserFontsSectionProp
           {fonts.map((f) => {
             const key = customFontKey(f.family);
             const active = selectedKey === key;
+            const locked = isLocked(key);
             return (
               <div
                 key={f.family}
@@ -138,15 +142,16 @@ export function UserFontsSection({ selectedKey, onSelect }: UserFontsSectionProp
                 <button
                   type="button"
                   data-testid="user-font-chip"
-                  onClick={() => onSelect?.(key)}
-                  className="flex-1 min-w-0 text-left px-3 py-2.5"
+                  onClick={() => onSelect(key)}
+                  className="flex flex-1 min-w-0 items-center gap-2 text-left px-3 py-2.5"
                 >
                   <span
-                    className={`block truncate text-base ${active ? 'text-white' : 'text-white/60'}`}
+                    className={`block min-w-0 flex-1 truncate text-base ${active ? 'text-white' : 'text-white/60'} ${locked ? 'opacity-50' : ''}`}
                     style={{ fontFamily: resolveFontFamily(key) }}
                   >
                     {f.family}
                   </span>
+                  {locked && <Lock className="h-3.5 w-3.5 flex-shrink-0 text-[#C9A55C]/70" />}
                 </button>
                 <button
                   type="button"

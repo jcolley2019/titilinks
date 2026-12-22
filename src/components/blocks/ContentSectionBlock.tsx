@@ -281,16 +281,16 @@ export function ContentSectionBlock({ block, onOutboundClick, theme, editMode }:
                     </div>
                   )}
                 </div>
-                <div className="flex-1 min-w-0">
+                <div className="flex flex-1 min-w-0 flex-col">
                   <p
-                    className="font-medium text-sm truncate group-hover:underline"
+                    className="two-lines font-medium text-sm group-hover:underline"
                     style={{ color: theme.typography.text_color }}
                   >
                     {tc(item.label)}
                   </p>
                   {item.subtitle && (
                     <p
-                      className="text-xs opacity-60 truncate"
+                      className="two-lines text-xs opacity-60 [--line:1rem]"
                       style={{ color: theme.typography.text_color }}
                     >
                       {tc(item.subtitle)}

@@ -1,11 +1,12 @@
 // TL.LINK.ICONFIX — a button-style featured link with an unbreakable label
-// truncates with an ellipsis inside the icon-free lane instead of spilling
-// under the leading icon.
+// stays inside the icon-free lane instead of spilling under the leading icon.
+// FONTS.MENU.1b — it breaks onto a second line there, and the rest is cut
+// with an ellipsis.
 //
 // Live defect (mecivietnam's public page, 2026-09-01): raw URLs pasted as
 // labels ran under the absolutely-positioned .lb-social icon on both sides of
 // the button. The 44px side padding reserves the lane; what was missing was
-// min-width:0 on the flex child and nowrap/ellipsis on the title
+// min-width:0 on the flex child and a title that breaks and clamps
 // (src/index.css, "Velvet: BUTTON"). This spec seeds ONE real button link with
 // a 120-char unbroken label on the battery account, measures it on the public
 // page, and deletes exactly that row by its own id.
@@ -62,12 +63,27 @@ const boxes = (page: Page, label: string) =>
       anchor: r(a)!,
       title: r(a.querySelector('.lb-title'))!,
       social: r(a.querySelector('.lb-social')),
-      overflowing: (() => { const t = a.querySelector('.lb-title') as HTMLElement; return t.scrollWidth > t.clientWidth + 1; })(),
+      // The label's lines: how many show, how many are cut, and how far the text reaches.
+      ...(() => {
+        const t = a.querySelector('.lb-title') as HTMLElement;
+        const box = t.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(t);
+        const rects = [...range.getClientRects()].filter((x) => x.width > 1);
+        const middles = [...new Set(rects.map((x) => Math.round((x.top + x.bottom) / 2)))];
+        const shown = middles.filter((m) => m > box.top && m < box.bottom).length;
+        return {
+          shown,
+          cut: middles.length - shown,
+          clamp: getComputedStyle(t).webkitLineClamp,
+          text: { left: Math.min(...rects.map((x) => x.left)), right: Math.max(...rects.map((x) => x.right)) },
+        };
+      })(),
     };
   });
 
-test.describe('TL.LINK.ICONFIX — button label ellipsis', () => {
-  test('a 120-char unbroken label stays right of the icon and inside the button', async ({ page }) => {
+test.describe('TL.LINK.ICONFIX — button label in its lane', () => {
+  test('a 120-char unbroken label takes two lines right of the icon and inside the button', async ({ page }) => {
     await allowWrites(page, ['rest/v1/block_items']);
 
     // The app's client only exists on an app page; the editor is signed in.
@@ -96,10 +112,17 @@ test.describe('TL.LINK.ICONFIX — button label ellipsis', () => {
       expect(long.title.left, 'title.left >= social.right').toBeGreaterThanOrEqual(long.social!.right);
       expect(long.title.right, 'title.right <= anchor.right').toBeLessThanOrEqual(long.anchor.right + 0.5);
       expect(long.title.left, 'title.left >= anchor.left').toBeGreaterThanOrEqual(long.anchor.left - 0.5);
-      // It is actually truncated (ellipsis in effect), not shrunk by a font quirk.
-      expect(long.overflowing, '120-char label overflows its box, i.e. ellipsis is in effect').toBe(true);
+      // So does the text itself, not only its box.
+      expect(long.text.left, 'text.left >= social.right').toBeGreaterThanOrEqual(long.social!.right);
+      expect(long.text.right, 'text.right <= title.right').toBeLessThanOrEqual(long.title.right + 1);
+      // Exactly two lines, and the rest is cut (the clamp draws the ellipsis).
+      expect(long.shown, '120-char label shows two lines').toBe(2);
+      expect(long.cut, 'and more is cut').toBeGreaterThan(0);
+      expect(long.clamp).toBe('2');
 
-      // A short label is still visually centred in the button.
+      // A short label is one line, still visually centred in the button.
+      expect(short.shown, 'short label is one line').toBe(1);
+      expect(short.cut, 'with nothing cut').toBe(0);
       const tc = (short.title.left + short.title.right) / 2;
       const ac = (short.anchor.left + short.anchor.right) / 2;
       expect(Math.abs(tc - ac), 'short label centred within 2px').toBeLessThanOrEqual(2);

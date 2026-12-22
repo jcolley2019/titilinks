@@ -205,7 +205,7 @@ export function ProductCardsBlock({ block, onOutboundClick, theme, editMode }: T
                 className="flex-shrink-0 px-3 pb-2.5 pt-2"
                 style={fitted ? { background: fitted.background, color: fitted.color } : { color: ink }}
               >
-                {item.label && <p className="truncate text-sm font-semibold">{tc(item.label)}</p>}
+                {item.label && <p className="two-lines text-sm font-semibold">{tc(item.label)}</p>}
                 {cfg.showPrice && item.price != null && (
                   <p className="flex items-center gap-1.5 mt-0.5">
                     <span className="text-sm font-bold">{formatPrice(item.price, item.currency || 'USD')}</span>
@@ -281,7 +281,7 @@ export function ProductCardsBlock({ block, onOutboundClick, theme, editMode }: T
 
         {(item.label || (cfg.showPrice && item.price) || (cfg.showBuy && item.cta_label)) && (
           <div className="absolute inset-x-0 bottom-0 z-[1] px-3 pb-2.5 pt-8 bg-gradient-to-t from-black/80 to-transparent">
-            {item.label && <p className="truncate text-sm font-semibold text-white">{tc(item.label)}</p>}
+            {item.label && <p className="two-lines text-sm font-semibold text-white">{tc(item.label)}</p>}
             {cfg.showPrice && item.price != null && (
               <p className="flex items-center gap-1.5 mt-0.5">
                 <span className="text-sm font-bold text-white">{formatPrice(item.price, item.currency || 'USD')}</span>

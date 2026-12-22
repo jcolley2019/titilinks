@@ -195,7 +195,11 @@ test.describe('Profile Snapshots (SNAP.1)', () => {
   });
 
   test('restoring a snapshot writes its captured theme back to the page', async ({ page }) => {
-    const SENTINEL = { background: { type: 'solid', solid_color: '#0d1b2a' }, __snapTest: 'SNAP1D' };
+    const SENTINEL = {
+      background: { type: 'solid', solid_color: '#0d1b2a' },
+      typography: { font: 'lora', font_everywhere: true }, // FONTS.MENU.1a: carried like any other key
+      __snapTest: 'SNAP1D',
+    };
     const seed = makeRow({
       name: 'Original Look',
       kind: 'manual',

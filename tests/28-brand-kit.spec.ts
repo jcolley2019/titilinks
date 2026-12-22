@@ -176,6 +176,35 @@ test.describe('BRAND.2 — Brand Kit', () => {
     expect(theme.buttons.animation).toBe('pulse');
   });
 
+  // FONTS.MENU.1a: a brand font reaches the cards and block titles, like a pick
+  // in the Fonts menu.
+  test('PRO: Apply writes the brand font with font_everywhere', async ({ page }) => {
+    const captured = await installBrandMocks(page, { plan: 'pro', brandJson: { colors: { primary: '#ff2266' }, heading_font: 'bebas' } });
+    await openEditProfile(page);
+    await openBrandKit(page);
+    await page.getByTestId('brand-apply').click();
+    await expect.poll(() => captured.pagePatches.length).toBe(1);
+    const theme = (captured.pagePatches[0] as { theme_json: typeof THEME_FIXTURE }).theme_json;
+    expect(theme.typography).toEqual({ ...THEME_FIXTURE.typography, font: 'bebas', font_everywhere: true });
+  });
+
+  // FONTS.MENU.1: the brand font needs Pro. Colours still go on, the font is
+  // left out, and the "More fonts" upsell says why.
+  test('FREE: Apply puts the colours on, leaves the brand font out and raises the fonts upsell', async ({ page }) => {
+    const captured = await installBrandMocks(page, {
+      plan: 'free',
+      brandJson: { colors: { primary: '#ff2266' }, heading_font: 'bebas' },
+    });
+    await openEditProfile(page);
+    await openBrandKit(page);
+    await page.getByTestId('brand-apply').click();
+    await expect(page.getByText('More fonts with Pro', { exact: true })).toBeVisible();
+    await expect.poll(() => captured.pagePatches.length).toBe(1);
+    const theme = (captured.pagePatches[0] as { theme_json: typeof THEME_FIXTURE }).theme_json;
+    expect(theme.buttons.fill_color).toBe('#ff2266');
+    expect(theme.typography, 'the saved font is not touched').toEqual(THEME_FIXTURE.typography);
+  });
+
   test('ES: the row and panel render in Spanish', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('titilinks-language', 'es'));
     await installBrandMocks(page, { plan: 'pro' });

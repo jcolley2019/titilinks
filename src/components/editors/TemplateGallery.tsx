@@ -13,7 +13,7 @@ import {
 import { TPL_PRESETS, TPL_CATEGORIES, type TplCategory, type TplPreset } from '@/lib/tpl-presets';
 import { resetItemAppearanceStyleJson, stripPreservedThemeKeys } from '@/lib/tpl-apply';
 import { resolveEffectivePageStyle } from '@/lib/surface';
-import type { PageId, PageStyle, BlockStyleConfig } from '@/lib/theme-defaults';
+import { builtInDesignTypography, type PageId, type PageStyle, type BlockStyleConfig } from '@/lib/theme-defaults';
 import type { Tables } from '@/integrations/supabase/types';
 import { cn } from '@/lib/utils';
 import { captureSnapshot } from '@/lib/snapshots';
@@ -252,6 +252,9 @@ export function TemplateGallery({ pageId, onApply, modeId, activePageId, themeJs
         ...stripPreservedThemeKeys(template.theme),
       };
       nextTheme.buttons = { ...(nextTheme.buttons ?? {}), ...ownedButtons };
+      // FONTS.MENU.1: the template's font is one this page may use on any plan,
+      // and the name's own font stays the creator's.
+      nextTheme.typography = builtInDesignTypography(template.theme.typography, existing.typography);
 
       const { error: pageError } = await supabase
         .from('pages')

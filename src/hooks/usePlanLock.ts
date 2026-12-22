@@ -25,20 +25,24 @@ import {
   isAnimationLocked,
   isFontLocked,
   isLookOptionLocked,
+  isPageFontLocked,
   lockedBlockFeature,
   lockHidesBlock,
   visiblePageCount,
   type LockedBlockFeature,
+  type PageFontTypography,
 } from '@/lib/plan-gate';
 import type { LookOptionKey } from '@/lib/page-look';
 
-export type LockFeature = LockedBlockFeature | 'page2' | 'customFonts' | 'linkAnimations' | 'moveName';
+export type LockFeature = LockedBlockFeature | 'page2' | 'customFonts' | 'moreFonts' | 'linkAnimations' | 'moveName';
 
 const COPY: Record<LockFeature, { title: string; hint: string }> = {
   carousel: { title: 'dashboard.carouselProTitle', hint: 'editor.planLock.carousel' },
   emailSubscribe: { title: 'dashboard.emailSubscribeProTitle', hint: 'editor.planLock.emailSubscribe' },
   page2: { title: 'dashboard.pages.twoPagesProTitle', hint: 'editor.planLock.page2' },
   customFonts: { title: 'fonts.proTitle', hint: 'editor.planLock.font' },
+  // FONTS.MENU.1 — any font but the default for the name or the page.
+  moreFonts: { title: 'fonts.moreProTitle', hint: 'fonts.moreProDesc' },
   linkAnimations: { title: 'linksEditor.animations', hint: 'editor.planLock.animation' },
   // NAME.MOVE.1 — placing, right-aligning and enlarging the name (premiumThemes).
   moveName: { title: 'typoHub.moveNameProTitle', hint: 'editor.planLock.moveName' },
@@ -62,16 +66,22 @@ export function usePlanLock() {
     /** The owner has more pages than their plan shows visitors. */
     pagesLocked: (pageCount: number): boolean =>
       ready && visiblePageCount(plan, pageCount) < pageCount,
+    /** A font saved inside a Text or Bio block. */
     fontLocked: (fontKey: string | null | undefined): boolean =>
       ready && isFontLocked(plan, fontKey),
+    /** FONTS.MENU.1: the page's font (with the page's included_font). The
+     *  name's font is lookLocked('nameFont', key). */
+    pageFontLocked: (typography: PageFontTypography): boolean =>
+      ready && isPageFontLocked(plan, typography),
     animationLocked: (value: unknown): boolean =>
       ready && isAnimationLocked(plan, value),
     /** TP.F0: a saved premium-look value (src/lib/page-look.ts) visitors don't
-     *  get — a Pro choice without premiumThemes. First caller: the Name &
-     *  Handle hub's Layout tab (NAME.MOVE.1). */
+     *  get — a Pro choice without premiumThemes. Callers: the Name & Handle
+     *  hub's Layout tab and the Fonts menu's Your name tab. */
     lookLocked: (key: LookOptionKey, value: unknown): boolean =>
       ready && isLookOptionLocked(plan, key, value),
-    /** NAME.MOVE.1: the plan the owner's edit canvas resolves the look with, so
+    /** NAME.MOVE.1: the plan the owner's edit canvas resolves the look (and,
+     *  FONTS.MENU.1, the page font) with, so
      *  it shows what visitors get. Undefined while the plan loads — resolveLook
      *  then returns what is saved, and nothing flashes for a Pro owner. */
     lookPlan: ready ? plan : undefined,

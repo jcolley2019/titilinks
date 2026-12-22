@@ -30,6 +30,7 @@ import {
   Camera,
   MonitorSmartphone,
   Brush,
+  CaseSensitive,
   Check,
   Loader2,
 } from 'lucide-react';
@@ -71,7 +72,7 @@ import { TextBlocksPanel } from '@/components/editors/TextBlocksPanel';
 import { TrackingPixelsEditor } from '@/components/editors/TrackingPixelsEditor';
 import { SnapshotsEditor } from '@/components/editors/SnapshotsEditor';
 import { DesktopViewEditor } from '@/components/editors/DesktopViewEditor';
-import { UserFontsSection } from '@/components/editors/UserFontsSection';
+import { FontsEditor } from '@/components/editors/FontsEditor';
 import { BrandKitEditor } from '@/components/editors/BrandKitEditor';
 import { DesignEditor } from '@/components/editors/DesignEditor';
 import { TemplateGallery } from '@/components/editors/TemplateGallery';
@@ -81,7 +82,7 @@ import type { BlockWithItems } from '@/components/blocks/types';
 import { BLOCK_PRESETS, DEFAULT_PRESET_KEY } from '@/lib/block-presets';
 import { captureSnapshot } from '@/lib/snapshots';
 import { PAGE_SINGLETON_TYPES } from '@/lib/default-blocks';
-import { FONT_OPTIONS, resolveFontFamily } from '@/lib/fonts';
+import { resolveNameFontFamily } from '@/lib/fonts';
 import { validateHandle } from '@/lib/handle-rules';
 import { suggestHandles } from '@/lib/handle-suggest';
 // TL.SECT.2 — the Sections rail borrows TextBlocksPanel's row furniture (the
@@ -175,10 +176,10 @@ interface ProfileDashboardProps {
 }
 
 // Name & Handle hub tabs. They write the same theme_json keys the rest of
-// the app already reads (typography.font / typography.text_effect,
+// the app already reads (typography.text_effect,
 // headerConfig.name*/handle*) plus the pages.display_name column; TP.F4's
 // Layout tab and handle rows write theme_json.look through writeLookOptions.
-type TypoTab = 'name' | 'layout' | 'font' | 'color' | 'effects';
+type TypoTab = 'name' | 'layout' | 'color' | 'effects';
 
 // TP.F4 — the look options the hub edits. Seeded from the saved look
 // (resolveLook, no plan = what is saved). NAME.MOVE.1 adds the moved name: its
@@ -204,7 +205,6 @@ type HubSeed = {
   handleSize: number;
   nameColor: string;
   handleColor: string;
-  font: string;
   textEffect: NonNullable<HeaderDraft['textEffect']>;
   // HDR.SPACE.2 — the three header gaps, px (headerConfig.spacing).
   spacingNameHandle: number;
@@ -216,7 +216,6 @@ type HubSeed = {
 const TYPO_TABS: { key: TypoTab; labelKey: string }[] = [
   { key: 'name', labelKey: 'typoHub.tabName' },
   { key: 'layout', labelKey: 'typoHub.tabLayout' },
-  { key: 'font', labelKey: 'typoHub.tabFont' },
   { key: 'color', labelKey: 'typoHub.tabColor' },
   { key: 'effects', labelKey: 'typoHub.tabEffects' },
 ];
@@ -410,6 +409,13 @@ const sections: DashboardSection[] = [
         blockType: null,
       },
       {
+        // FONTS.MENU.1: the name's font and the page's font, in one place.
+        icon: <CaseSensitive className="h-6 w-6 text-white" />,
+        titleKey: 'dashboard.fonts',
+        subtitleKey: 'dashboard.fontsDesc',
+        blockType: null,
+      },
+      {
         // BRAND.2: brand colors + fonts, saved once, applied to the current
         // page in one snapshot-guarded tap. Not pro-gated at the row — the
         // PRO gate lives on font UPLOADING (BRAND.1), not on the kit.
@@ -571,7 +577,6 @@ export function ProfileDashboard({
   const [handleSizeDraft, setHandleSizeDraft] = useState(14);
   const [nameColorDraft, setNameColorDraft] = useState('#ffffff');
   const [handleColorDraft, setHandleColorDraft] = useState('#ffffff99');
-  const [fontDraft, setFontDraft] = useState('inter');
   const [fxDraft, setFxDraft] = useState<HubSeed['textEffect']>({ type: 'none' });
   // HDR.SPACE.2 — Spacing sliders. Defaults mirror the EPV HEADER_GAP_* constants.
   const [spacingNameHandleDraft, setSpacingNameHandleDraft] = useState(-2);
@@ -591,6 +596,8 @@ export function ProfileDashboard({
   const [snapshotsOpen, setSnapshotsOpen] = useState(false);
   // DESK.STAGE.2: the Desktop view sub-panel (Style group).
   const [desktopViewOpen, setDesktopViewOpen] = useState(false);
+  // FONTS.MENU.1: the Fonts sub-panel (Style group).
+  const [fontsOpen, setFontsOpen] = useState(false);
   // BRAND.2: the Brand Kit sub-panel (Style group).
   const [brandKitOpen, setBrandKitOpen] = useState(false);
   // TL.SECT.2c: the Sections rail is NOT a sub-panel — it is the first group
@@ -694,6 +701,7 @@ export function ProfileDashboard({
     setPageSetupOpen(false);
     setVideoProfileOpen(false);
     setNameFxOpen(false);
+    setFontsOpen(false);
     setPagesOpen(false);
     setPixelsOpen(false);
     setSnapshotsOpen(false);
@@ -776,6 +784,7 @@ export function ProfileDashboard({
   useEffect(() => {
     if (!open || openNameHubRequest === nameHubHandled.current) return;
     nameHubHandled.current = openNameHubRequest;
+    setFontsOpen(false);
     setNameFxOpen(true);
   }, [open, openNameHubRequest]);
 
@@ -802,7 +811,6 @@ export function ProfileDashboard({
     setHandleSizeDraft(s.handleSize);
     setNameColorDraft(s.nameColor);
     setHandleColorDraft(s.handleColor);
-    setFontDraft(s.font);
     setFxDraft(s.textEffect);
     setSpacingNameHandleDraft(s.spacingNameHandle);
     setSpacingHandleIconsDraft(s.spacingHandleIcons);
@@ -824,7 +832,6 @@ export function ProfileDashboard({
       handleSize: typeof hc.handleSize === 'number' ? hc.handleSize : 14,
       nameColor: hc.nameColor || '#ffffff',
       handleColor: hc.handleColor || '#ffffff99',
-      font: typo.font || 'inter',
       textEffect: { type: 'none', ...(typo.text_effect || {}) },
       spacingNameHandle: typeof hc.spacing?.nameHandle === 'number' ? hc.spacing.nameHandle : -2,
       spacingHandleIcons: typeof hc.spacing?.handleIcons === 'number' ? hc.spacing.handleIcons : 6,
@@ -845,7 +852,6 @@ export function ProfileDashboard({
     handleSizeDraft !== hubSeed.handleSize ||
     nameColorDraft !== hubSeed.nameColor ||
     handleColorDraft !== hubSeed.handleColor ||
-    fontDraft !== hubSeed.font ||
     JSON.stringify(fxDraft) !== JSON.stringify(hubSeed.textEffect) ||
     spacingNameHandleDraft !== hubSeed.spacingNameHandle ||
     spacingHandleIconsDraft !== hubSeed.spacingHandleIcons ||
@@ -907,7 +913,6 @@ export function ProfileDashboard({
       handleSize: handleSizeDraft,
       nameColor: nameColorDraft,
       handleColor: handleColorDraft,
-      font: fontDraft,
       textEffect: fxDraft,
       spacing: {
         nameHandle: spacingNameHandleDraft,
@@ -917,16 +922,16 @@ export function ProfileDashboard({
       look: arrangementDraft,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nameFxOpen, open, nameDraft, nameSizeDraft, handleSizeDraft, nameColorDraft, handleColorDraft, fontDraft, fxDraft, spacingNameHandleDraft, spacingHandleIconsDraft, spacingIconsContentDraft, arrangementDraft]);
+  }, [nameFxOpen, open, nameDraft, nameSizeDraft, handleSizeDraft, nameColorDraft, handleColorDraft, fxDraft, spacingNameHandleDraft, spacingHandleIconsDraft, spacingIconsContentDraft, arrangementDraft]);
 
-  // Live-mirror (L4): the header draft lives only as long as the hub is open.
-  // Clear it when the hub closes, when the whole dashboard closes (handleClose
+  // Live-mirror (L4): the header draft lives only as long as the hub (or the
+  // Fonts menu, which publishes its own two keys) is open. Clear it when it closes, when the whole dashboard closes (handleClose
   // leaves nameFxOpen set), and on unmount — otherwise a stale draft would keep
   // overriding the preview after the panel is gone. Closing with unsaved edits
   // therefore behaves like Cancel: the draft dies, and the next open re-seeds.
   useEffect(() => {
-    if (!nameFxOpen || !open) onHeaderDraftChange?.(null);
-  }, [nameFxOpen, open, onHeaderDraftChange]);
+    if (!(nameFxOpen || fontsOpen) || !open) onHeaderDraftChange?.(null);
+  }, [nameFxOpen, fontsOpen, open, onHeaderDraftChange]);
   useEffect(() => () => { onHeaderDraftChange?.(null); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // LIVE.THEME.1 (L5): same discipline for the theme draft — belt and
   // suspenders alongside DesignEditor's own unmount clear.
@@ -995,7 +1000,7 @@ export function ProfileDashboard({
             iconsContent: spacingIconsContentDraft,
           },
         },
-        typography: { ...existingTypo, font: fontDraft, text_effect: fxDraft },
+        typography: { ...existingTypo, text_effect: fxDraft },
       }, arrangementToSave),
     };
     if (nextName !== hubSeed.displayName) update.display_name = nextName;
@@ -1020,7 +1025,6 @@ export function ProfileDashboard({
       handleSize: handleSizeDraft,
       nameColor: nameColorDraft,
       handleColor: handleColorDraft,
-      font: fontDraft,
       textEffect: fxDraft,
       spacingNameHandle: spacingNameHandleDraft,
       spacingHandleIcons: spacingHandleIconsDraft,
@@ -1418,6 +1422,10 @@ export function ProfileDashboard({
       }
       if (row.titleKey === 'dashboard.nameEffects') {
         setNameFxOpen(true);
+        return;
+      }
+      if (row.titleKey === 'dashboard.fonts') {
+        setFontsOpen(true);
         return;
       }
       if (row.titleKey === 'dashboard.pages') {
@@ -1820,6 +1828,16 @@ export function ProfileDashboard({
                   </button>
                   <h2 className="text-lg font-bold text-white">{t('dashboard.brandKit')}</h2>
                 </>
+              ) : fontsOpen ? (
+                <>
+                  <button
+                    onClick={() => setFontsOpen(false)}
+                    className="text-white/60 hover:text-white transition-colors"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                  <h2 className="text-lg font-bold text-white">{t('dashboard.fonts')}</h2>
+                </>
               ) : nameFxOpen ? (
                 <>
                   <button
@@ -2099,6 +2117,8 @@ export function ProfileDashboard({
                 <DesktopViewEditor pageId={pageId} themeJson={themeJson} onRefresh={onRefresh} />
               ) : brandKitOpen ? (
                 <BrandKitEditor pageId={pageId} onRefresh={onRefresh} />
+              ) : fontsOpen ? (
+                <FontsEditor pageId={pageId} themeJson={themeJson} onRefresh={onRefresh} onDraftChange={onHeaderDraftChange} />
               ) : nameFxOpen ? (
                 // Fills the scrollport so the footer's mt-auto has room to push
                 // against. gap-6 replaces space-y-6 deliberately: space-y sets
@@ -2125,7 +2145,7 @@ export function ProfileDashboard({
                           value={nameDraft}
                           maxLength={50}
                           onChange={(e) => setNameDraft(e.target.value)}
-                          style={{ fontFamily: resolveFontFamily(fontDraft) }}
+                          style={{ fontFamily: resolveNameFontFamily(resolveLook(themeJson, selectedMode ?? 'page1', planLock.lookPlan).nameFont) }}
                           className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#C9A55C]/50 truncate"
                         />
                       </div>
@@ -2370,30 +2390,6 @@ export function ProfileDashboard({
                       </div>
                     );
                   })()}
-
-                  {typoTab === 'font' && (
-                    <div className="space-y-2">
-                      {/* BRAND.1 — upload affordance + "Your fonts" above the catalog. */}
-                      <UserFontsSection selectedKey={fontDraft} onSelect={setFontDraft} />
-                      {FONT_OPTIONS.map((f) => {
-                        const active = fontDraft === f.value;
-                        return (
-                          <button
-                            key={f.value}
-                            onClick={() => setFontDraft(f.value)}
-                            className={`w-full text-left rounded-xl border-2 px-3 py-2.5 transition-all ${active ? 'border-[#C9A55C] bg-black/30' : 'border-white/10 hover:border-white/25'}`}
-                          >
-                            <span
-                              className={`block truncate text-base ${active ? 'text-white' : 'text-white/60'}`}
-                              style={{ fontFamily: f.fontFamily }}
-                            >
-                              {f.label}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
 
                   {/* COLOR.PICK.1 — two chips choose the draft, ONE shared picker
                       colours it, three quick colours under it. Draft-only like

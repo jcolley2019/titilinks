@@ -18,20 +18,36 @@
 // Pure: no React, no network. Unit-tested by scripts/plan-gate.test.mjs.
 
 import { can, getEntitlements } from '@/lib/entitlements';
-import { isCustomFontKey } from '@/lib/fonts';
+import { DEFAULT_PAGE_FONT, isCustomFontKey, pageFontKey } from '@/lib/fonts';
 import { isAnimationId } from '@/lib/animations';
-import { DEFAULT_THEME, type ThemeJson } from '@/lib/theme-defaults';
+import type { ThemeJson } from '@/lib/theme-defaults';
 
 type PlanLike = string | null | undefined;
 
-/** The Free-tier font a gated `custom:` key renders as — the default theme's. */
-const FREE_FONT = DEFAULT_THEME.typography.font;
-
-/** customFonts: an uploaded `custom:<family>` key renders as the default font
- *  when the owner's plan can't use custom fonts. Catalog keys, '' and absent
- *  pass through unchanged. */
+/** customFonts, for a font chosen INSIDE a Text or Bio block: an uploaded
+ *  `custom:<family>` key renders as the default font when the owner's plan can't
+ *  use custom fonts. Catalog keys, '' and absent pass through unchanged. The
+ *  page's font has its own rule: gatePageFont below. */
 export function gateFontForVisitor<K extends string | null | undefined>(plan: PlanLike, fontKey: K): K | string {
-  return isCustomFontKey(fontKey) && !can(plan, 'customFonts') ? FREE_FONT : fontKey;
+  return isCustomFontKey(fontKey) && !can(plan, 'customFonts') ? DEFAULT_PAGE_FONT : fontKey;
+}
+
+/** The font keys the page-font gate reads from theme_json.typography. */
+export interface PageFontTypography {
+  font?: string | null;
+  /** A page font this page may use without customFonts: the font of the
+   *  built-in design last applied (builtInDesignTypography in theme-defaults). */
+  included_font?: string | null;
+}
+
+/**
+ * FONTS.MENU.1 — the font the page renders in (always a key this app knows; a
+ * key it doesn't is 'inter', on every plan). With customFonts: the saved font.
+ * Without it: the default, or the saved font when it is the page's
+ * `included_font`; anything else renders as the default.
+ */
+export function gatePageFont(plan: PlanLike, typography: PageFontTypography | null | undefined): string {
+  return isPageFontLocked(plan, typography) ? DEFAULT_PAGE_FONT : pageFontKey(typography?.font);
 }
 
 /** maxPages: how many of the owner's pages a visitor may see. */
@@ -119,7 +135,7 @@ export function gateBlocksForVisitor<B extends GateableBlock>(plan: PlanLike, bl
  *  page-level button animation (linkAnimations). The same object when nothing
  *  is gated. */
 export function gateThemeForVisitor(plan: PlanLike, theme: ThemeJson): ThemeJson {
-  const font = gateFontForVisitor(plan, theme.typography.font);
+  const font = gatePageFont(plan, theme.typography);
   const dropAnimation = !can(plan, 'linkAnimations') && isAnimationId(theme.buttons.animation);
   if (font === theme.typography.font && !dropAnimation) return theme;
   return {
@@ -157,7 +173,15 @@ export function lockHidesBlock(feature: LockedBlockFeature | null | undefined): 
   return feature === 'emailSubscribe';
 }
 
-/** A saved font key visitors don't get: a `custom:` key without customFonts. */
+/** A saved page font visitors don't get (the other half of gatePageFont): not
+ *  the default, not the page's included_font, on a plan without customFonts. */
+export function isPageFontLocked(plan: PlanLike, typography: PageFontTypography | null | undefined): boolean {
+  const font = pageFontKey(typography?.font);
+  return font !== DEFAULT_PAGE_FONT && font !== typography?.included_font && !can(plan, 'customFonts');
+}
+
+/** A Text or Bio block's saved font key visitors don't get: a `custom:` key
+ *  without customFonts. */
 export function isFontLocked(plan: PlanLike, fontKey: string | null | undefined): boolean {
   return isCustomFontKey(fontKey) && !can(plan, 'customFonts');
 }
