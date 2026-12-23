@@ -342,4 +342,27 @@ for (const preset of TPL_PRESETS) {
 }
 ok('a Layout apply starts the links at Cards & buttons');
 
+// ── POSTER.PIECES.1: a Layout keeps the events block (a page singleton), so a
+// Dates list stays a Dates list; it replaces the links and text blocks as it
+// always has, so a Moving strip and a featured link go with them. ───────────
+for (const preset of TPL_PRESETS) {
+  const dates = JSON.stringify({ archiveCleanupDays: 30, display: 'ledger', heading: 'Tour' });
+  const h = makeHarness({
+    existingBlocks: [
+      { id: 'ev-old', type: 'events', title: dates },
+      { id: 'tx-old', type: 'text', title: JSON.stringify({ heading: '', body: 'Out now', display: 'ticker' }) },
+      { id: 'lk-old', type: 'links', title: JSON.stringify({ display: 'index' }) },
+    ],
+  });
+  await applyTplPreset(baseOpts({ preset }), { client: h.client, capture: h.capture });
+  assert.deepEqual(h.state.deletedBlockIds, ['tx-old', 'lk-old'], `${preset.id}: text and links go, the events block stays`);
+  assert.ok(!h.state.styleWrites.some((w) => w.id === 'ev-old'), `${preset.id}: the events block's title is not written`);
+  assert.ok(!h.state.insertedBlocks.some((b) => b.type === 'events'), `${preset.id}: no second events block`);
+  for (const b of h.state.insertedBlocks) {
+    assert.ok(!/"display":"(ticker|ledger)"/.test(String(b.title ?? '')), `${preset.id}: the new ${b.type} block starts plain`);
+  }
+  assert.ok(!JSON.stringify(h.state.insertedItems ?? []).includes('"card"'), `${preset.id}: no new link is featured`);
+}
+ok('a Layout apply keeps the events block and its Dates list; the strip and the featured link go with their blocks');
+
 console.log(`\nAll ${passed} tpl-apply checks passed.`);

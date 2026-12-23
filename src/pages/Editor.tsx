@@ -23,7 +23,7 @@ import { planLinkLayout, type ItemSize } from '@/lib/link-layout';
 import { toast } from 'sonner';
 import { safeHref } from '@/lib/safe-url';
 import { stripSampleItems } from '@/lib/placeholder-item';
-import { gateBlocksForVisitor, gateLinkStyles } from '@/lib/plan-gate';
+import { gateBlocksForVisitor, gateBlockStyles } from '@/lib/plan-gate';
 import { resolveLinkStyle } from '@/lib/link-styles';
 import { usePlanLock } from '@/hooks/usePlanLock';
 import { LoadErrorState } from '@/components/LoadErrorState';
@@ -571,6 +571,8 @@ export default function Editor() {
         const byId = new Map((b.items ?? []).map(it => [it.id, it]));
         nb = {
           ...nb,
+          // POSTER.PIECES.1: the unsaved Style and Heading ride the block's title.
+          ...(eventsDraft.title !== undefined ? { title: eventsDraft.title } : {}),
           items: eventsDraft.items.map(row => ({
             ...(byId.get(row.id) ?? { id: row.id, block_id: b.id }),
             ...row,
@@ -636,8 +638,9 @@ export default function Editor() {
         eventsDraft?.blockId,
       ].filter(Boolean) as string[],
     );
-    // LINK.STYLE.1: a link style the plan lacks is drawn as visitors get it.
-    return gateLinkStyles(lookPlan, previewBlocks.filter((b) => b.is_enabled || exempt.has(b.id)));
+    // LINK.STYLE.1, POSTER.PIECES.1: a link style, a Moving strip or a Dates list
+    // the plan lacks is drawn as visitors get it.
+    return gateBlockStyles(lookPlan, previewBlocks.filter((b) => b.is_enabled || exempt.has(b.id)));
   }, [previewBlocks, panelEditingId, draftItem, draftTitle, galleryDraft, eventsDraft, lookPlan]);
 
   /**

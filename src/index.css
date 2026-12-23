@@ -762,12 +762,120 @@
     .wallet-body, .wallet-body[data-open="true"] { transition: none; }
   }
 
+  /* POSTER.PIECES.1 — the Moving strip (blocks/MovingStrip), the Dates list
+     (blocks/DatesList) and the featured link card (link-styles/FeaturedLink).
+     Their type sizes live here, in classes, so a page-level attribute can scale
+     them later. Like the link cards they have their own font and take the page
+     font through the FONTS.MENU.1a rule below. No weight is named with a
+     Tailwind class: a one-weight page font is never faked bold here. */
+  .poster-piece { font-family: var(--font-body); }
+  .poster-piece :is(a, button):focus-visible, .text-strip:focus-visible {
+    outline: 2px solid currentColor; outline-offset: 2px;
+  }
+
+  /* The strip. On the page a block sits in a <section> inside the column's 1rem
+     side padding, and the strip runs past it to the column's edges; on the edit
+     canvas its parent is the block card, and it stays inside. --strip-inset
+     starts the first message on the column's text edge. */
+  /* (Raised one layer: as the first block its top rule sits on the photo's
+     fade, which is painted over the first pixels of the content.) */
+  .text-strip { position: relative; z-index: 1; overflow: hidden; }
+  section > .text-strip { margin-inline: -1rem; --strip-inset: 1rem; }
+  .text-strip:focus-visible { outline-offset: -2px; }
+  .text-strip-track {
+    display: flex; width: max-content;
+    padding-block: 9px;
+    animation: text-strip-move var(--strip-time, 20s) linear infinite;
+  }
+  .text-strip-set { display: flex; flex: none; margin: 0; padding: 0; list-style: none; }
+  .text-strip-item { display: flex; flex: none; align-items: center; white-space: nowrap; }
+  .text-strip-text {
+    font-size: 14px; line-height: 20px; font-weight: 700;
+    letter-spacing: 0.12em; text-transform: uppercase;
+  }
+  /* The diamond after every message. Its side margins are wider than
+     --strip-inset, so the loop's first frame and its last look the same. */
+  .text-strip-mark { flex: none; width: 7px; height: 7px; margin-inline: 20px; transform: rotate(45deg); }
+  .text-strip[data-running="false"] .text-strip-track,
+  .text-strip:is(:focus, :focus-within) .text-strip-track { animation-play-state: paused; }
+  @media (hover: hover) {
+    .text-strip:hover .text-strip-track { animation-play-state: paused; }
+  }
+  @keyframes text-strip-move {
+    from { transform: translateX(var(--strip-inset, 0px)); }
+    to { transform: translateX(calc(-50% + var(--strip-inset, 0px))); }
+  }
+  /* Motion turned off: it stands still, and wraps so every message can be read. */
+  @media (prefers-reduced-motion: reduce) {
+    .text-strip-track { width: auto; animation: none; padding-inline: var(--strip-inset, 0px); }
+    .text-strip-copy { display: none; }
+    .text-strip-set { flex: 1 1 auto; flex-wrap: wrap; row-gap: 4px; min-width: 0; }
+    .text-strip-item { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+    .text-strip-item:last-child .text-strip-mark { display: none; }
+  }
+
+  /* The Dates list. One row: [day + month] [title, place] [button]. */
+  .dates-head { display: flex; align-items: flex-end; gap: 12px; padding-bottom: 10px; }
+  .dates-heading {
+    flex: 1 1 auto; min-width: 0;
+    font-family: inherit; /* not the base serif heading: the root's own font */
+    font-size: 30px; line-height: 34px; --line: 34px; font-weight: 800; letter-spacing: -0.01em;
+  }
+  /* The small capitals: the count, the month, the button, "Sold out". */
+  .dates-small {
+    font-size: 11px; line-height: 16px; font-weight: 600;
+    letter-spacing: 0.12em; text-transform: uppercase;
+  }
+  .dates-count { flex: none; padding-bottom: 5px; }
+  .dates-rows { margin: 0; padding: 0; list-style: none; }
+  .dates-row { display: flex; align-items: center; gap: 12px; min-height: 70px; padding-block: 13px; }
+  .dates-date { display: flex; flex: none; align-items: baseline; gap: 5px; width: 84px; }
+  .dates-day {
+    font-size: 34px; line-height: 36px; font-weight: 800;
+    letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+  }
+  .dates-when { display: flex; flex-direction: column; min-width: 0; }
+  .dates-year { font-size: 10px; line-height: 13px; font-variant-numeric: tabular-nums; opacity: 0.6; }
+  .dates-text { display: flex; flex: 1 1 auto; flex-direction: column; gap: 3px; min-width: 0; }
+  .dates-title { font-size: 17px; line-height: 22px; --line: 22px; font-weight: 700; }
+  .dates-place { font-size: 13px; line-height: 18px; --line: 18px; }
+  .dates-button {
+    display: flex; flex: none; align-items: center; justify-content: center;
+    box-sizing: border-box; max-width: 36%; min-height: 40px; padding: 8px 12px;
+    color: inherit;
+  }
+  .dates-button-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .dates-words { flex: none; max-width: 36%; white-space: nowrap; }
+
+  /* The featured link (Song rows). [picture] [label, title, subtitle] [button]. */
+  .featured-link {
+    display: flex; align-items: center; gap: 14px;
+    min-height: 102px; padding: 15px 14px 15px 12px;
+  }
+  .featured-text { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+  .featured-label {
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    font-size: 11px; line-height: 16px; font-weight: 600;
+    letter-spacing: 0.12em; text-transform: uppercase;
+  }
+  .featured-title { font-size: 27px; line-height: 31px; --line: 31px; font-weight: 700; letter-spacing: -0.01em; }
+  .featured-subtitle {
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    margin-top: 2px; font-size: 14px; line-height: 20px;
+  }
+  .featured-button {
+    display: flex; flex: none; align-items: center; justify-content: center;
+    width: 44px; height: 44px; border-radius: 9999px;
+  }
+  /* The rows under the card. */
+  .featured-rows { margin-top: 22px; }
+
   /* FONTS.MENU.1a — the page font everywhere. EditableProfileView puts
      data-page-font and --page-font on the page wrapper only when
      pageFontEverywhere() says so. The card's three font tokens are re-pointed ON
      the card, never on the wrapper: other parts of the canvas read them too. A
      Text block's own font is inline, and the name is an h1, so both keep theirs. */
-  [data-page-font] :is(.lb-velvet, .link-style) {
+  [data-page-font] :is(.lb-velvet, .link-style, .poster-piece) {
     --font-body: var(--page-font);
     --font-display: var(--page-font);
     --font-mono: var(--page-font);

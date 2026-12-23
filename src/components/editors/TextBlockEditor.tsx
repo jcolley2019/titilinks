@@ -16,9 +16,13 @@ import { cn } from '@/lib/utils';
 import { FONT_OPTIONS, customFontFamily, isCustomFontKey, resolveFontFamily } from '@/lib/fonts';
 import { usePlanLock } from '@/hooks/usePlanLock';
 import { PlanLockNote } from '@/components/PlanLock';
+import { StyleChoice } from './StyleChoice';
 import {
   parseTextConfig,
   defaultTextConfig,
+  resolveTextDisplay,
+  withTextDisplay,
+  type TextDisplay,
   type TextConfig,
   type ElementStyle,
   type TextAlign,
@@ -46,6 +50,19 @@ export function TextBlockEditor({ blockId, open, onOpenChange, onSave, panelMode
   const [saving, setSaving] = useState(false);
   const [config, setConfig] = useState<TextConfig>(defaultTextConfig());
   const [target, setTarget] = useState<Target>('heading');
+  // POSTER.PIECES.1 — the look that is saved: a Moving strip saved on a plan
+  // that has lapsed stays selected (and locked); it is still what is stored.
+  const [savedDisplay, setSavedDisplay] = useState<TextDisplay>('text');
+  const display = resolveTextDisplay(config.display);
+  const isStrip = display === 'ticker';
+  const stripLocked = planLock.lookLocked('textDisplay', 'ticker');
+  const chooseDisplay = (next: TextDisplay) => {
+    if (next === display) return;
+    // Locked: the upsell, and nothing changes. A saved strip can be picked again.
+    if (next === 'ticker' && stripLocked && savedDisplay !== 'ticker') { planLock.upsell('posterPieces'); return; }
+    setConfig((prev) => withTextDisplay(prev, next));
+    if (next === 'ticker') setTarget('body');
+  };
   // TL.EDIT.DIRTY.1 — Save is live only when the config (as saved: trimmed)
   // differs from what was loaded / last saved.
   const { isDirty, markClean } = useDirtyBaseline(config, (c) =>
@@ -74,6 +91,7 @@ export function TextBlockEditor({ blockId, open, onOpenChange, onSave, panelMode
         .single();
       if (error) throw error;
       const loaded = parseTextConfig(data?.title);
+      setSavedDisplay(resolveTextDisplay(loaded.display));
       setConfig(loaded);
       markClean(loaded);
     } catch (error) {
@@ -85,6 +103,12 @@ export function TextBlockEditor({ blockId, open, onOpenChange, onSave, panelMode
   };
 
   const handleSave = async () => {
+    // Checked again here: a pick made before the plan was known may be locked.
+    if (isStrip && stripLocked && savedDisplay !== 'ticker') {
+      planLock.upsell('posterPieces');
+      setConfig((prev) => withTextDisplay(prev, 'text'));
+      return;
+    }
     setSaving(true);
     try {
       const clean: TextConfig = {
@@ -99,6 +123,7 @@ export function TextBlockEditor({ blockId, open, onOpenChange, onSave, panelMode
       if (error) throw error;
 
       markClean(clean);
+      setSavedDisplay(resolveTextDisplay(clean.display));
       toast.success(t('blockEditor.textSaved'));
       onSave?.();
       onOpenChange(false);
@@ -141,6 +166,22 @@ export function TextBlockEditor({ blockId, open, onOpenChange, onSave, panelMode
         </div>
       ) : (
         <div className="flex flex-1 flex-col gap-4">
+          <StyleChoice
+            testId="text-style"
+            label={t('linkStyle.style')}
+            value={display}
+            onChoose={chooseDisplay}
+            lockHint={planLock.hint('posterPieces')}
+            options={[
+              { value: 'text', label: t('blockEditor.text') },
+              { value: 'ticker', label: t('poster.strip'), locked: stripLocked },
+            ]}
+          />
+
+          {/* A Moving strip is one box, and its lines are all the strip shows. The
+              heading and the styling are not shown, not drawn and not changed:
+              Text brings them back as they were. */}
+          {!isStrip && (
           <div className="space-y-1">
             <label className="text-xs text-white/60">{t('blockEditor.heading')}</label>
             <input
@@ -155,10 +196,12 @@ export function TextBlockEditor({ blockId, open, onOpenChange, onSave, panelMode
               )}
             />
           </div>
+          )}
 
           <div className="space-y-1">
-            <label className="text-xs text-white/60">{t('blockEditor.text')}</label>
+            <label htmlFor="text-block-body" className="text-xs text-white/60">{isStrip ? t('poster.stripBox') : t('blockEditor.text')}</label>
             <textarea
+              id="text-block-body"
               value={config.body}
               onChange={(e) => setConfig({ ...config, body: e.target.value })}
               onFocus={() => setTarget('body')}
@@ -171,8 +214,10 @@ export function TextBlockEditor({ blockId, open, onOpenChange, onSave, panelMode
               )}
             />
             <p className="text-xs text-white/30 text-right">{config.body.length}/{BODY_MAX}</p>
+            {isStrip && <p data-testid="text-strip-note" className="text-xs leading-relaxed text-white/45">{t('poster.stripMotion')}</p>}
           </div>
 
+          {!isStrip && (
           <div className="rounded-lg border border-white/10 p-3 space-y-3">
             <div className="flex items-center gap-2">
               <span className="text-xs text-white/40">{t('blockEditor.styling')}</span>
@@ -282,6 +327,7 @@ export function TextBlockEditor({ blockId, open, onOpenChange, onSave, panelMode
               </div>
             </div>
           </div>
+          )}
 
           <div className="sticky bottom-0 z-10 mt-auto flex gap-3 -mx-4 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-white/10 bg-[#0e0c09]">
             <Button onClick={() => onOpenChange(false)} className="flex-1 h-12 rounded-xl bg-white/10 text-white border border-white/20 hover:bg-white/20">

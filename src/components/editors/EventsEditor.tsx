@@ -47,10 +47,17 @@ import { prepareImage, validateImageInput } from '@/lib/prepare-image';
 import { removePublicObject } from '@/lib/storage-cleanup';
 import { resolveGalleryCrop, resolveGalleryMediaStyle, type GalleryCrop } from '@/lib/gallery-framing';
 import { PhotoCropSheet } from './PhotoCropSheet';
+import { StyleChoice } from './StyleChoice';
+import { usePlanLock } from '@/hooks/usePlanLock';
 import {
   ARCHIVE_CLEANUP_CHOICES,
   EVENT_ARCHIVE_CAP,
   EVENT_POSTER_ASPECT,
+  EVENTS_HEADING_MAX,
+  eventsDisplayOf,
+  eventsHeadingOf,
+  withEventsLook,
+  type EventsDisplay,
   archiveCleanupDaysOf,
   archiveCleanupDue,
   composeArchivedAt,
@@ -148,6 +155,9 @@ export interface EventRow {
 export interface EventsDraft {
   blockId: string;
   items: EventRow[];
+  /** POSTER.PIECES.1 — the block title Save would write, while the Style or the
+   *  Heading differs from what is saved. Absent = the saved title stands. */
+  title?: string;
 }
 
 /**
@@ -196,14 +206,17 @@ function composeEventRow(ev: EventDraft, orderIndex: number): EventRow {
 
 /**
  * TL.EDIT.DIRTY.1 — what isDirty compares: exactly the rows Save would write
- * (same prune, same composeEventRow, same order) plus the cleanup window. A
+ * (same prune, same composeEventRow, same order) plus the cleanup window and,
+ * POSTER.PIECES.1, the block's Style and Heading. A
  * staged poster counts as "a file is waiting" — its data-URL preview is left
  * out, both because it is derived and because it is huge.
  */
-function eventsDirtyKey(d: { events: EventDraft[]; cleanupDays: ArchiveCleanupDays | null }): string {
+function eventsDirtyKey(d: { events: EventDraft[]; cleanupDays: ArchiveCleanupDays | null; display: EventsDisplay; heading: string }): string {
   const kept = d.events.filter((ev) => eventHasContent(ev, !!(ev.posterUrl || ev.posterFile)));
   return JSON.stringify({
     cleanupDays: d.cleanupDays,
+    display: d.display,
+    heading: eventsHeadingOf({ heading: d.heading }),
     rows: kept.map((ev, i) => {
       const { image_url: _preview, ends_at: _endsAt, ...row } = composeEventRow(ev, i);
       return { ...row, poster: ev.posterUrl || null, hasFile: !!ev.posterFile };
@@ -274,9 +287,30 @@ export function EventsEditor({ blockId, open, onOpenChange, onSave, panelMode, o
   const [savedCleanup, setSavedCleanup] = useState<ArchiveCleanupDays | null>(null);
   const [cleanupDays, setCleanupDays] = useState<ArchiveCleanupDays | null>(null);
   const [archiveOpen, setArchiveOpen] = useState(false);
+  // POSTER.PIECES.1 — the block's look, staged like the cleanup window: `display`
+  // (Cards | Dates list) and the Dates list's `heading` ride the same title
+  // JSON. `savedLook` is DB truth for the changed-check on Save. A Dates list
+  // saved on a plan that has lapsed stays selected (and locked).
+  const planLock = usePlanLock();
+  const [savedLook, setSavedLook] = useState<{ display: EventsDisplay; heading: string }>({ display: 'cards', heading: '' });
+  const [display, setDisplay] = useState<EventsDisplay>('cards');
+  const [heading, setHeading] = useState('');
+  const listLocked = planLock.lookLocked('eventsDisplay', 'ledger');
+  /** The parts of the look that differ from what is saved: all Save writes. */
+  const lookChange = {
+    ...(display !== savedLook.display ? { display } : {}),
+    ...(eventsHeadingOf({ heading }) !== savedLook.heading ? { heading } : {}),
+  };
+  const lookChanged = Object.keys(lookChange).length > 0;
+  const chooseDisplay = (next: EventsDisplay) => {
+    if (next === display) return;
+    // Locked: the upsell, and nothing changes. A saved Dates list can be picked again.
+    if (next === 'ledger' && listLocked && savedLook.display !== 'ledger') { planLock.upsell('posterPieces'); return; }
+    setDisplay(next);
+  };
   // TL.EDIT.DIRTY.1 — Save is live only when the draft differs from what was
   // loaded / last saved (the post-save re-sync below re-baselines it).
-  const { isDirty, markClean } = useDirtyBaseline({ events, cleanupDays }, eventsDirtyKey);
+  const { isDirty, markClean } = useDirtyBaseline({ events, cleanupDays, display, heading }, eventsDirtyKey);
 
   useEffect(() => {
     // Panel OPEN is the one moment lazy auto-cleanup may run (the 3c ruling —
@@ -313,9 +347,13 @@ export function EventsEditor({ blockId, open, onOpenChange, onSave, panelMode, o
 
       const cfg = parseEventsBlockConfig(blockRes.data?.title);
       const cleanup = archiveCleanupDaysOf(cfg);
+      const loadedLook = { display: eventsDisplayOf(cfg), heading: eventsHeadingOf(cfg) };
       setBlockCfg(cfg);
       setSavedCleanup(cleanup);
       setCleanupDays(cleanup);
+      setSavedLook(loadedLook);
+      setDisplay(loadedLook.display);
+      setHeading(loadedLook.heading);
 
       let items = itemsRes.data || [];
       const nowKey = nowWallClockKey();
@@ -390,7 +428,7 @@ export function EventsEditor({ blockId, open, onOpenChange, onSave, panelMode, o
         })
       );
       setEvents(loadedEvents);
-      markClean({ events: loadedEvents, cleanupDays: cleanup });
+      markClean({ events: loadedEvents, cleanupDays: cleanup, display: loadedLook.display, heading: loadedLook.heading });
     } catch (error) {
       console.error('Error fetching events:', error);
       toast.error(t('eventsEditor.loadFailed'));
@@ -448,6 +486,10 @@ export function EventsEditor({ blockId, open, onOpenChange, onSave, panelMode, o
     updateEvent(id, { archivedAt: null });
   };
 
+  // POSTER.PIECES.1 — the title Save would write for the look, or null while the
+  // look is as saved. A string, so the effect below reruns only when it changes.
+  const draftTitle = lookChanged ? JSON.stringify(withEventsLook(blockCfg, lookChange)) : null;
+
   // TL.EVNT.3b — publish the draft, following the GalleryEditor precedent (L6).
   // Nothing here writes to the DB: Save still owns that.
   //
@@ -465,8 +507,10 @@ export function EventsEditor({ blockId, open, onOpenChange, onSave, panelMode, o
       items: events
         .filter((ev) => eventHasContent(ev, !!(ev.posterUrl || ev.posterFile)))
         .map((ev, i) => composeEventRow(ev, i)),
+      // POSTER.PIECES.1: an unsaved Style or Heading shows in the preview too.
+      ...(draftTitle !== null ? { title: draftTitle } : {}),
     });
-  }, [open, loading, blockId, events, onDraftChange]);
+  }, [open, loading, blockId, events, draftTitle, onDraftChange]);
 
   // Cancel / X unmounts this panel, and clearing the mirror here is what makes
   // the preview revert to DB truth.
@@ -528,6 +572,14 @@ export function EventsEditor({ blockId, open, onOpenChange, onSave, panelMode, o
   };
 
   const handleSave = async () => {
+    // POSTER.PIECES.1 — checked again here: a pick made before the plan was
+    // known may be locked.
+    if (display === 'ledger' && listLocked && savedLook.display !== 'ledger') {
+      planLock.upsell('posterPieces');
+      setDisplay('cards');
+      return;
+    }
+
     // Prune only rows that are COMPLETELY empty (an abandoned "Add event") —
     // anything the creator typed persists verbatim, even title-less. The
     // predicate lives in event-fields.ts (unit-tested); a poster alone is
@@ -601,10 +653,14 @@ export function EventsEditor({ blockId, open, onOpenChange, onSave, panelMode, o
       // Additive: the whole parsed config rides along, only our key changes.
       // Written ONLY when the creator actually changed it, so an events block
       // whose setting was never touched keeps its born display title.
-      if (cleanupDays !== savedCleanup) {
-        const cfg: Record<string, unknown> = { ...blockCfg };
-        if (cleanupDays === null) delete cfg.archiveCleanupDays;
-        else cfg.archiveCleanupDays = cleanupDays;
+      // POSTER.PIECES.1 — the Style and the Heading ride the same config, by the
+      // same rule: merged in, and written only when one of them changed.
+      if (cleanupDays !== savedCleanup || lookChanged) {
+        const cfg: Record<string, unknown> = withEventsLook(blockCfg, lookChange);
+        if (cleanupDays !== savedCleanup) {
+          if (cleanupDays === null) delete cfg.archiveCleanupDays;
+          else cfg.archiveCleanupDays = cleanupDays;
+        }
         const { error } = await supabase
           .from('blocks')
           .update({ title: JSON.stringify(cfg) })
@@ -669,8 +725,41 @@ export function EventsEditor({ blockId, open, onOpenChange, onSave, panelMode, o
         </div>
       ) : (
         <div className="flex flex-col flex-1 min-h-0">
-          <ScrollArea className={panelMode ? 'flex-1 min-h-0 px-4 -mx-4' : 'flex-1 min-h-0 -mx-6 px-6'}>
+          {/* POSTER.PIECES.1: the scroll area lays its content out as a table, so one
+              long title or venue made the whole column wider than the panel and
+              pushed the Style row and each row's buttons off its right edge. As a
+              block the column keeps the panel's width and long words truncate. */}
+          <ScrollArea className={`[&>[data-radix-scroll-area-viewport]>div]:!block ${panelMode ? 'flex-1 min-h-0 px-4 -mx-4' : 'flex-1 min-h-0 -mx-6 px-6'}`}>
             <div className="space-y-3 pb-3">
+              {/* POSTER.PIECES.1 — how the whole block is drawn. */}
+              <StyleChoice
+                testId="events-style"
+                label={t('linkStyle.style')}
+                value={display}
+                onChoose={chooseDisplay}
+                lockHint={planLock.hint('posterPieces')}
+                options={[
+                  { value: 'cards', label: t('poster.cards') },
+                  { value: 'ledger', label: t('poster.datesList'), locked: listLocked },
+                ]}
+              />
+              {display === 'ledger' && activeDrafts.some((ev) => ev.posterUrl || ev.posterFile) && (
+                <p data-testid="events-style-posters" className="text-[11px] leading-snug text-white/45">{t('poster.noPosters')}</p>
+              )}
+              {display === 'ledger' && (
+                <div className="space-y-1">
+                  <label htmlFor="events-heading" className="text-xs text-white/60">{t('blockEditor.heading')}</label>
+                  <input
+                    id="events-heading"
+                    value={heading}
+                    onChange={(e) => setHeading(e.target.value)}
+                    maxLength={EVENTS_HEADING_MAX}
+                    placeholder={t('poster.dates')}
+                    className={inputCls}
+                  />
+                </div>
+              )}
+
               {activeDrafts.length < MAX_ITEMS && (
                 <button
                   type="button"

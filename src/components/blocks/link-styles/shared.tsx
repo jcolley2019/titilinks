@@ -18,8 +18,9 @@ export interface LinkStyleProps {
   theme: ThemeJson;
   onLinkClick: LinkClick;
   editMode?: boolean;
-  /** The edit canvas's grip and X around one link; absent on the page. */
-  wrap?: (item: BlockItem, node: ReactNode) => ReactNode;
+  /** The edit canvas's grip and X around one link; absent on the page.
+   *  `fixed`: a link that is not dragged (Song rows' featured card): no grip. */
+  wrap?: (item: BlockItem, node: ReactNode, fixed?: boolean) => ReactNode;
 }
 
 const DARK = ACTION_ACCENT_TEXT;
@@ -129,18 +130,55 @@ function readableOn(fills: string[]): string {
   return worst(DARK) >= worst(LIGHT) ? DARK : LIGHT;
 }
 
-export function cardColors(item: BlockItem, theme: ThemeJson): CardColors {
+/** The card's fill: a gradient's two stops, else one colour. Same gradient,
+ *  same defaults, as a button's (LinksBlock). */
+function cardFill(item: BlockItem, theme: ThemeJson): { stops: [string, string] | null; solid: string } {
   const sj = item.style_json && typeof item.style_json === 'object' && !Array.isArray(item.style_json)
     ? (item.style_json as Record<string, unknown>)
     : null;
   const grad = sj?.bg_gradient as { from?: string; to?: string } | undefined;
-  // Same gradient, same defaults, as a button's (LinksBlock).
-  const stops = grad ? [grad.from || '#C9A55C', grad.to || '#5B3FA0'] : null;
-  const solid = item.bg_color || theme.buttons.fill_color;
+  return {
+    stops: grad ? [grad.from || '#C9A55C', grad.to || '#5B3FA0'] : null,
+    solid: item.bg_color || theme.buttons.fill_color,
+  };
+}
+
+export function cardColors(item: BlockItem, theme: ThemeJson): CardColors {
+  const { stops, solid } = cardFill(item, theme);
   const measurable = (stops ?? [solid]).filter(isHex);
   return {
     background: stops ? `linear-gradient(135deg, ${stops[0]}, ${stops[1]})` : solid,
     ink: item.title_color || (measurable.length ? readableOn(measurable) : theme.buttons.text_color),
     inverse: stops ? stops[0] : isHex(solid) ? solid : LIGHT,
   };
+}
+
+/** The page's own colour, when its background is one plain colour: not a
+ *  gradient, not a picture, not a full-screen photo page. */
+function plainPageColor(theme: ThemeJson): string | null {
+  const bg = theme.background;
+  if (isFullBleedTheme(theme) || bg?.type === 'image' || bg?.type === 'gradient') return null;
+  return isHex(bg?.solid_color) ? bg.solid_color : null;
+}
+
+/** Body text has to have this much contrast (WCAG AA) for the page's colour to
+ *  be the featured card's text colour. */
+const PAGE_INK_CONTRAST = 4.5;
+
+/**
+ * POSTER.PIECES.1a — the featured card's colours. The text is the link's own
+ * title colour when it has one; else the page's colour, on a plain-colour page
+ * where it has 4.5:1 on every colour of the card's fill, so the card reads as
+ * cut out of the page; else what cardColors gives. The round button follows the
+ * text: `ink` fills it, `inverse` (the card's colour) draws its icon.
+ */
+export function featuredColors(item: BlockItem, theme: ThemeJson): CardColors {
+  const colors = cardColors(item, theme);
+  if (item.title_color) return colors;
+  const page = plainPageColor(theme);
+  if (!page) return colors;
+  const { stops, solid } = cardFill(item, theme);
+  const fills = stops ?? [solid];
+  const reads = fills.every((fill) => isHex(fill) && contrastRatio(page, fill) >= PAGE_INK_CONTRAST);
+  return reads ? { ...colors, ink: page } : colors;
 }

@@ -21,6 +21,7 @@ import { can, getEntitlements } from '@/lib/entitlements';
 import { DEFAULT_PAGE_FONT, isCustomFontKey, pageFontKey } from '@/lib/fonts';
 import { isAnimationId } from '@/lib/animations';
 import { writeLinkStyle } from '@/lib/link-styles';
+import { isLookProValue } from '@/lib/page-look';
 import type { ThemeJson } from '@/lib/theme-defaults';
 
 type PlanLike = string | null | undefined;
@@ -98,26 +99,49 @@ export interface GateableBlock {
   items: Array<{ style_json?: unknown }>;
 }
 
+/** POSTER.PIECES.1 — a title's JSON without a Pro `display` of this option
+ *  (a Moving strip, a Dates list). Every other key stays, `heading` included;
+ *  plain text, and a title with no Pro look, come back untouched (same string). */
+function stripProDisplay<T extends string | null | undefined>(
+  title: T,
+  option: 'textDisplay' | 'eventsDisplay',
+): T | string {
+  if (!title) return title;
+  let parsed: unknown;
+  try { parsed = JSON.parse(title); } catch { return title; }
+  if (!isObj(parsed) || !isLookProValue(option, parsed.display)) return title;
+  const rest = { ...parsed };
+  delete rest.display;
+  return JSON.stringify(rest);
+}
+
 /** LINK.STYLE.1 — a links block with its Pro link style off: Cards & buttons.
+ *  POSTER.PIECES.1 — and a text block that is a Moving strip is plain text, an
+ *  events block that is a Dates list is cards. (A link's featured card needs no
+ *  rule of its own: it is drawn only by Song rows, which is off already.)
  *  Any other block, and one that has no style, comes back as it is. */
-function withoutLinkStyle<B extends { type: string; title?: string | null }>(block: B): B {
-  if (block.type !== 'links') return block;
-  const title = writeLinkStyle(block.title, 'buttons');
+function withoutBlockStyle<B extends { type: string; title?: string | null }>(block: B): B {
+  const title =
+    block.type === 'links' ? writeLinkStyle(block.title, 'buttons')
+    : block.type === 'text' ? stripProDisplay(block.title, 'textDisplay')
+    : block.type === 'events' ? stripProDisplay(block.title, 'eventsDisplay')
+    : block.title;
   return title === block.title ? block : { ...block, title };
 }
 
 /**
  * LINK.STYLE.1 — the owner's edit canvas: the same rule visitors get, on its own
- * (the canvas keeps every other locked thing in view). An unknown plan gates
- * nothing, so a Pro owner sees no flash. Returns the input when nothing changes;
- * what is saved is never touched.
+ * (the canvas keeps every other locked thing in view). POSTER.PIECES.1 added the
+ * Moving strip and the Dates list. An unknown plan gates nothing, so a Pro owner
+ * sees no flash. Returns the input when nothing changes; what is saved is never
+ * touched.
  */
-export function gateLinkStyles<B extends { type: string; title?: string | null }>(
+export function gateBlockStyles<B extends { type: string; title?: string | null }>(
   plan: string | null | undefined,
   blocks: B[],
 ): B[] {
   if (plan === undefined || can(plan, 'premiumThemes')) return blocks;
-  const out = blocks.map(withoutLinkStyle);
+  const out = blocks.map(withoutBlockStyle);
   return out.some((b, k) => b !== blocks[k]) ? out : blocks;
 }
 
@@ -130,7 +154,9 @@ export function gateLinkStyles<B extends { type: string; title?: string | null }
  *   • linkAnimations off → paintable animations are stripped from item
  *     style_json and from the JSON-in-title `.style`;
  *   • premiumThemes off  → a links block loses its link style (LINK.STYLE.1:
- *     the title JSON's `display`), so it renders as Cards & buttons.
+ *     the title JSON's `display`), so it renders as Cards & buttons; a text
+ *     block that is a Moving strip renders as text and an events block that is
+ *     a Dates list as cards (POSTER.PIECES.1, the same key).
  * Returns the input array untouched when the plan allows all four.
  */
 export function gateBlocksForVisitor<B extends GateableBlock>(plan: PlanLike, blocks: B[]): B[] {
@@ -153,7 +179,7 @@ export function gateBlocksForVisitor<B extends GateableBlock>(plan: PlanLike, bl
         items: next.items.map(stripItemAnimation),
       } as B;
     }
-    if (!linkStylesOk) next = withoutLinkStyle(next);
+    if (!linkStylesOk) next = withoutBlockStyle(next);
     out.push(next);
   }
   return out;

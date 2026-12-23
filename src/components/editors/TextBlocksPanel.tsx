@@ -14,7 +14,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { Switch } from '@/components/ui/switch';
 import { useLanguage } from '@/hooks/useLanguage';
-import { parseTextConfig, defaultTextConfig } from '@/lib/text-block-config';
+import { parseTextConfig, defaultTextConfig, resolveTextDisplay, stripMessages } from '@/lib/text-block-config';
 
 interface TextBlockRow {
   id: string;
@@ -66,9 +66,12 @@ export function TextBlocksPanel({ modeId, onRefresh, onEdit, onToggle }: TextBlo
   useEffect(() => { fetchBlocks(); }, [fetchBlocks]);
 
   // Preview label for a row: heading, else body, else the untitled placeholder.
+  // POSTER.PIECES.1: a Moving strip goes by its first message.
   const rowLabel = (row: TextBlockRow) => {
     const cfg = parseTextConfig(row.title);
-    const label = (cfg.heading || cfg.body).trim();
+    const label = resolveTextDisplay(cfg.display) === 'ticker'
+      ? stripMessages(cfg)[0] ?? ''
+      : (cfg.heading || cfg.body).trim();
     return label || t('textBlocks.untitled');
   };
 

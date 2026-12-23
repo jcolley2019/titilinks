@@ -5,10 +5,11 @@
 
 import { cn } from '@/lib/utils';
 import { resolveFontFamily } from '@/lib/fonts';
-import { parseTextConfig, type ElementStyle } from '@/lib/text-block-config';
+import { parseTextConfig, resolveTextDisplay, stripMessages, type ElementStyle } from '@/lib/text-block-config';
 import { gateFontForVisitor } from '@/lib/plan-gate';
 import type { Plan } from '@/lib/entitlements';
 import type { ThemedBlockProps } from './types';
+import { MovingStrip } from './MovingStrip';
 
 const SIZE_CLASS: Record<ElementStyle['size'], string> = {
   sm: 'text-sm',
@@ -34,6 +35,13 @@ function elementClasses(s: ElementStyle, isHeading: boolean, visitorPlan?: Plan)
 
 export function TextBlock({ block, theme, visitorPlan }: ThemedBlockProps & { visitorPlan?: Plan }) {
   const cfg = parseTextConfig(block.title);
+  // POSTER.PIECES.1 — a Moving strip draws the text's lines its own way, and
+  // only those: a saved heading is not drawn (stripMessages). The look
+  // is what the title says: a plan without it has already had it removed
+  // (gateBlocksForVisitor, and the editor's own canvas blocks).
+  if (resolveTextDisplay(cfg.display) === 'ticker') {
+    return <MovingStrip messages={stripMessages(cfg)} theme={theme} />;
+  }
   if (!cfg.heading && !cfg.body) return null;
 
   const h = elementClasses(cfg.headingStyle, true, visitorPlan);

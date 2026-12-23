@@ -45,33 +45,20 @@ import {
   EVENT_POSTER_ASPECT,
   eventCtaState,
   eventStyleOf,
+  eventsDisplayOf,
+  eventsHeadingOf,
+  // POSTER.PIECES.1: the two formatters moved to the lib, where the Dates list
+  // reads them too. Same functions, same output.
+  formatEventDate as formatDate,
+  formatEventTime as formatTime,
   hasEnded,
   isArchived,
   nowWallClockKey,
+  parseEventsBlockConfig,
   parseWallClock,
   sortEvents,
-  type WallClock,
 } from '@/lib/event-fields';
-
-/**
- * A Date carrying the wall-clock fields as UTC, for FORMATTING only. Every
- * formatter below passes `timeZone: 'UTC'` to read them straight back, so the
- * rendered string is a pure function of what was typed.
- */
-function formatDate(wc: WallClock, lang: string, opts: Intl.DateTimeFormatOptions): string {
-  return new Date(Date.UTC(wc.y, wc.mo - 1, wc.d, wc.h, wc.mi)).toLocaleDateString(lang, {
-    ...opts,
-    timeZone: 'UTC',
-  });
-}
-
-function formatTime(wc: WallClock, lang: string): string {
-  return new Date(Date.UTC(wc.y, wc.mo - 1, wc.d, wc.h, wc.mi)).toLocaleTimeString(lang, {
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone: 'UTC',
-  });
-}
+import { DatesList } from './DatesList';
 
 export function EventsBlock({ block, onOutboundClick, theme, editMode }: ThemedBlockProps) {
   const { t, language } = useLanguage();
@@ -137,6 +124,25 @@ export function EventsBlock({ block, onOutboundClick, theme, editMode }: ThemedB
   if (visible.length === 0) return null;
 
   const currentYear = new Date().getFullYear();
+
+  // POSTER.PIECES.1 — the Dates list draws the same events, in the same order,
+  // its own way (no posters, so no lightbox). The look is what the title says:
+  // a plan without it has already had it removed (gateBlocksForVisitor, and the
+  // editor's own canvas blocks).
+  const config = parseEventsBlockConfig(block.title);
+  if (eventsDisplayOf(config) === 'ledger') {
+    return (
+      <DatesList
+        block={block}
+        items={visible}
+        heading={eventsHeadingOf(config)}
+        theme={theme}
+        nowKey={nowKey}
+        currentYear={currentYear}
+        onOutboundClick={onOutboundClick}
+      />
+    );
+  }
 
   // Tap anywhere closes — backdrop, poster, or the ×. Rendered into body so the
   // editor's device-frame transform (a containing block) can't trap it.

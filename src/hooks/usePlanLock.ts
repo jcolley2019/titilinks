@@ -34,7 +34,7 @@ import {
 } from '@/lib/plan-gate';
 import type { LookOptionKey } from '@/lib/page-look';
 
-export type LockFeature = LockedBlockFeature | 'page2' | 'customFonts' | 'moreFonts' | 'linkAnimations' | 'moveName' | 'linkStyles';
+export type LockFeature = LockedBlockFeature | 'page2' | 'customFonts' | 'moreFonts' | 'linkAnimations' | 'moveName' | 'linkStyles' | 'posterPieces';
 
 const COPY: Record<LockFeature, { title: string; hint: string }> = {
   carousel: { title: 'dashboard.carouselProTitle', hint: 'editor.planLock.carousel' },
@@ -48,6 +48,8 @@ const COPY: Record<LockFeature, { title: string; hint: string }> = {
   moveName: { title: 'typoHub.moveNameProTitle', hint: 'editor.planLock.moveName' },
   // LINK.STYLE.1 — any style of the Featured Links block but Cards & buttons (premiumThemes).
   linkStyles: { title: 'linkStyle.proTitle', hint: 'linkStyle.proDesc' },
+  // POSTER.PIECES.1 — a text block as a Moving strip, events as a Dates list (premiumThemes).
+  posterPieces: { title: 'poster.proTitle', hint: 'poster.proDesc' },
 };
 
 export function usePlanLock() {
@@ -79,8 +81,8 @@ export function usePlanLock() {
       ready && isAnimationLocked(plan, value),
     /** TP.F0: a saved premium-look value (src/lib/page-look.ts) visitors don't
      *  get — a Pro choice without premiumThemes. Callers: the Name & Handle
-     *  hub's Layout tab, the Fonts menu's Your name tab and the Featured Links
-     *  style panel. */
+     *  hub's Layout tab, the Fonts menu's Your name tab, the Featured Links
+     *  style panel, and the Text and Events editors' Style choice. */
     lookLocked: (key: LookOptionKey, value: unknown): boolean =>
       ready && isLookOptionLocked(plan, key, value),
     /** NAME.MOVE.1: the plan the owner's edit canvas resolves the look (and,

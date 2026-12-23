@@ -74,8 +74,11 @@ import {
   LINK_FIELD_LABEL_MAX,
   LINK_FIELD_VALUE_MAX,
   LINK_LABEL_MAX,
+  isFeaturedCard,
   readLinkFields,
   resolveLinkStyle,
+  rowNumberOf,
+  writeFeaturedCard,
   writeLinkFields,
   type LinkField,
   type LinkStyle,
@@ -540,6 +543,11 @@ function LinkDetailPanel({
   const activeIsB = activeSlot === 'b' && cardB != null;
   const activeKey: 'a' | 'b' = activeIsB ? 'b' : 'a';
   const active = activeIsB ? (cardB as LinkItem) : cardA;
+  // POSTER.PIECES.1 — Song rows only: this link is the one drawn first, as the
+  // big card. Its subtitle and picture show on that card, so their fields do
+  // too; switched off they are hidden again and stay saved.
+  const isIndex = linkStyle === 'index';
+  const isFeatured = isIndex && isFeaturedCard(active.style_json);
 
   // Per-slot unfurl bookkeeping so each card auto-fills independently. lastUrl
   // marks the existing URL as already-seen; titleEdited/imageEdited freeze a
@@ -1106,6 +1114,22 @@ function LinkDetailPanel({
     }
   };
 
+  // The Subtitle field: one field, placed where the style shows it.
+  const subtitleField = (
+    <div className="space-y-1">
+      <Label className="text-sm">{t('primaryCtaEditor.subtitle')}</Label>
+      <ClearableInput
+        data-testid="link-subtitle"
+        value={active.subtitle || ''}
+        onChange={(e) => update('subtitle', e.target.value)}
+        onClear={() => update('subtitle', '')}
+        placeholder={tc(sample[activeKey]?.hints.subtitle) || t('linksEditor.subtitlePlaceholder')}
+        maxLength={100}
+        className="h-10"
+      />
+    </div>
+  );
+
   return (
     // FOOTER.1: h-full was inert here — it resolved against an auto-height
     // ancestor, so the ScrollArea below never got a bound and the dashboard's
@@ -1470,25 +1494,14 @@ function LinkDetailPanel({
               a Large button, or a Large card with a picture whose title is
               shown. Small cards (pair mode) and Small buttons never paint one. */}
           {(styled ? isWallet : !isPair && (active.size === 'medium'
-            || (active.size === 'big' && !!active.image_url && active.style_json?.hide_title !== true))) && (
-            <div className="space-y-1">
-              <Label className="text-sm">{t('primaryCtaEditor.subtitle')}</Label>
-              <ClearableInput
-                data-testid="link-subtitle"
-                value={active.subtitle || ''}
-                onChange={(e) => update('subtitle', e.target.value)}
-                onClear={() => update('subtitle', '')}
-                placeholder={tc(sample[activeKey]?.hints.subtitle) || t('linksEditor.subtitlePlaceholder')}
-                maxLength={100}
-                className="h-10"
-              />
-            </div>
-          )}
+            || (active.size === 'big' && !!active.image_url && active.style_json?.hide_title !== true))) && subtitleField}
 
-          {/* LINK.STYLE.1 — the short label at the end of the link's line. */}
+          {/* LINK.STYLE.1 — the short label at the end of the link's line.
+              POSTER.PIECES.1 — on the featured card it is the small label above
+              the title, so it loses "on the right". */}
           {styled && (
             <div className="space-y-1">
-              <Label className="text-sm">{t('linkStyle.rightLabel')}</Label>
+              <Label className="text-sm">{isFeatured ? t('poster.label') : t('linkStyle.rightLabel')}</Label>
               <ClearableInput
                 data-testid="link-right-label"
                 value={active.badge || ''}
@@ -1497,6 +1510,52 @@ function LinkDetailPanel({
                 placeholder={tc(sample[activeKey]?.hints.badge) || undefined}
                 maxLength={LINK_LABEL_MAX}
                 className="h-10"
+              />
+            </div>
+          )}
+
+          {/* POSTER.PIECES.1 — Song rows only: draw this link first, as the big
+              card. On: its subtitle and picture show there, so they are edited
+              here. Off: today's Song rows fields; both stay saved. */}
+          {isIndex && (
+            <div className="flex items-center justify-between gap-3 py-1">
+              <span id="link-feature-label" className="min-w-0 text-sm font-medium">{t('poster.feature')}</span>
+              <Switch
+                data-testid="link-feature"
+                aria-labelledby="link-feature-label"
+                checked={isFeatured}
+                onCheckedChange={(on) => setActive((prev) => ({ ...prev, style_json: writeFeaturedCard(prev.style_json, on) }))}
+              />
+            </div>
+          )}
+          {isFeatured && subtitleField}
+          {isFeatured && (
+            <div className="space-y-1">
+              <Label className="text-sm">{t('poster.picture')}</Label>
+              {/* The existing uploader. No framing tool here: a new picture fills
+                  the square, and one framed on a card keeps that framing. */}
+              <ThumbnailUpload
+                value={active.image_url}
+                onChange={(url) => {
+                  unfurlState.current[activeKey].imageEdited = true;
+                  setActive((prev) => withPicture(prev, url));
+                }}
+                renderTrigger={({ open, uploading, hasValue, remove }) => (
+                  <div data-testid="link-picture" className="flex items-center gap-2">
+                    {hasValue && (
+                      <img src={active.image_url || undefined} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
+                    )}
+                    <Button type="button" variant="outline" size="sm" onClick={open} disabled={uploading} className="h-9 min-w-0 px-3 text-foreground">
+                      {uploading && <Loader2 className="mr-1.5 h-3.5 w-3.5 shrink-0 animate-spin" />}
+                      <span className="truncate">{hasValue ? t('design.replace') : t('linksEditor.addPhoto')}</span>
+                    </Button>
+                    {hasValue && (
+                      <Button type="button" variant="outline" size="sm" onClick={remove} disabled={uploading} className="h-9 min-w-0 px-3 text-foreground">
+                        <span className="truncate">{t('linksEditor.remove')}</span>
+                      </Button>
+                    )}
+                  </div>
+                )}
               />
             </div>
           )}
@@ -1538,13 +1597,14 @@ function LinkDetailPanel({
             // Cards fill from their image, so only buttons get a Background tab;
             // Border applies to both.
             // LINK.STYLE.1: a wallet card has a background and no border; a row
-            // has neither.
+            // has neither. POSTER.PIECES.1: the featured card is a card too.
+            const filled = isWallet || isFeatured;
             const tabs = styled
-              ? (isWallet ? (['title', 'background'] as const) : (['title'] as const))
+              ? (filled ? (['title', 'background'] as const) : (['title'] as const))
               : isButtons
               ? (['title', 'background', 'border'] as const)
               : (['title', 'border'] as const);
-            const canGradient = styled ? isWallet : isButtons;
+            const canGradient = styled ? filled : isButtons;
             const tab: 'title' | 'background' | 'border' =
               (tabs as readonly string[]).includes(colorTab) ? colorTab : 'title';
             const editingBg = tab === 'background';
@@ -1587,7 +1647,7 @@ function LinkDetailPanel({
                     </div>
 
                     {/* Gradient toggle (left, buttons) + border width slider (right). */}
-                    {(!styled || isWallet) && (
+                    {(!styled || filled) && (
                     <div className="flex items-center gap-4">
                       {canGradient && (
                         <div className="flex shrink-0 items-center gap-2">
@@ -2183,6 +2243,8 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
       return null;
     }
 
+    // POSTER.PIECES.1: featured, in a block that is drawn as Song rows.
+    const featuredHere = linkStyle === 'index' && isFeaturedCard(item.style_json);
     setSaving(true);
     try {
       // TL.LINKS.ADD.1 — both writes return the row, so the open panel adopts
@@ -2205,7 +2267,8 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
         const payload: Partial<ReturnType<typeof buildItemPayload>> = buildItemPayload(item, orderIndex);
         // LINK.STYLE.1: a size and a picture this panel does not show are not
         // written, not even as the default an unset size loads as.
-        if (styled) { delete payload.size; delete payload.image_url; }
+        // POSTER.PIECES.1: the featured card does show the picture, so there it is.
+        if (styled) { delete payload.size; if (!featuredHere) delete payload.image_url; }
         const { data, error } = await supabase
           .from('block_items')
           .update(payload)
@@ -2214,6 +2277,18 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
           .single();
         if (error) throw error;
         saved = data;
+      }
+      // POSTER.PIECES.1 — one featured link per block: saving this one featured
+      // takes the value off any other link here. Their other keys are kept.
+      if (featuredHere) {
+        for (const other of existingItems) {
+          if (other.id === saved.id || !isFeaturedCard(other.style_json)) continue;
+          const { error } = await supabase
+            .from('block_items')
+            .update({ style_json: writeFeaturedCard(other.style_json, false) as Tables<'block_items'>['style_json'] })
+            .eq('id', other.id);
+          if (error) throw error;
+        }
       }
       await afterSave();
       toast.success(t('linksEditor.linkSaved'));
@@ -2342,10 +2417,9 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
   // LINK.STYLE.1: in a new link style a Small card opens on its own — the half
   // that was tapped, without its partner.
   const detailItem = styled && editingInitialSlot === 'b' && editingPartner ? editingPartner : editingItem;
-  const numberOf = (id: string) => {
-    const at = items.findIndex((i) => i.id === id);
-    return (at < 0 ? items.length : at) + 1;
-  };
+  // POSTER.PIECES.1: Song rows (the one style that shows the number) counts its
+  // rows without the featured card.
+  const numberOf = (id: string) => rowNumberOf(items, id);
 
   const innerContent = (
     <>
@@ -2370,10 +2444,14 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
           onSave={directMode
             ? (primary, partner) => (partner ? saveSmallPair(primary, partner) : saveSingleItem(primary))
             : (primary) => {
+                // POSTER.PIECES.1: one featured link per block, here too.
+                const single = (list: LinkItem[]) => (linkStyle === 'index' && isFeaturedCard(primary.style_json)
+                  ? list.map((i) => (i.id !== primary.id && isFeaturedCard(i.style_json) ? { ...i, style_json: writeFeaturedCard(i.style_json, false) } : i))
+                  : list);
                 if (isNewItem) {
-                  setItems(prev => [...prev, primary]);
+                  setItems(prev => single([...prev, primary]));
                 } else {
-                  setItems(prev => prev.map(i => i.id === primary.id ? primary : i));
+                  setItems(prev => single(prev.map(i => i.id === primary.id ? primary : i)));
                 }
                 setView('list');
                 setEditingItem(null);

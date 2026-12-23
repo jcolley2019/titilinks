@@ -8,6 +8,7 @@
 // scripts/link-styles.test.mjs.
 
 import { resolveLookOption } from '@/lib/page-look';
+import { platformFromUrl } from '@/lib/platform-from-url';
 
 /** The styles that are built, in the order the style panel shows them. */
 export const LINK_STYLES = ['buttons', 'index', 'wallet', 'grouped'] as const;
@@ -86,4 +87,74 @@ export function writeLinkFields(styleJson: unknown, fields: readonly LinkField[]
   if (clean.length) next.fields = clean;
   else delete next.fields;
   return Object.keys(next).length ? next : null;
+}
+
+// ── The featured link (POSTER.PIECES.1) ─────────────────────────────────────
+// In Song rows one link can be drawn first, as a big card: the link whose
+// style_json.card is 'featured' (LOOK_OPTIONS.itemCard). The other styles never
+// read the value and never remove it. These are its only reader and writers.
+
+/** Whether a link carries the featured value. */
+export function isFeaturedCard(styleJson: unknown): boolean {
+  return isObj(styleJson) && resolveLookOption('itemCard', styleJson.card) === 'featured';
+}
+
+/** The link Song rows draws as the big card: the first, in the order given,
+ *  that carries the value. Any other link carrying it is an ordinary row. */
+export function featuredLinkOf<T extends { style_json?: unknown }>(items: readonly T[]): T | null {
+  return items.find((item) => isFeaturedCard(item.style_json)) ?? null;
+}
+
+/** A link's style_json with the featured value set or removed and every other
+ *  key kept (null when nothing is left, the link editor's save rule). */
+export function writeFeaturedCard(styleJson: unknown, featured: boolean): Obj | null {
+  const next: Obj = isObj(styleJson) ? { ...styleJson } : {};
+  if (featured) next.card = 'featured';
+  else delete next.card;
+  return Object.keys(next).length ? next : null;
+}
+
+/**
+ * The number Song rows gives a link, from 1: its place among the rows, the
+ * featured card left out. The featured link itself, and a link not in the list
+ * (a new one), get the number they would have as a row.
+ */
+export function rowNumberOf<T extends { id: string; style_json?: unknown }>(items: readonly T[], id: string): number {
+  const featured = featuredLinkOf(items);
+  if (featured?.id === id) return items.indexOf(featured) + 1;
+  const rows = items.filter((item) => item !== featured);
+  const at = rows.findIndex((item) => item.id === id);
+  return (at < 0 ? rows.length : at) + 1;
+}
+
+/**
+ * The block's saved order after its rows were dragged into `rowIds`: the
+ * featured link keeps the place it had, and stays the featured one (it is put
+ * ahead of a row that also carries the value and was dragged above it).
+ * Without a featured link, `rowIds` itself.
+ */
+export function orderAroundFeatured<T extends { id: string; style_json?: unknown }>(
+  items: readonly T[],
+  rowIds: readonly string[],
+): string[] {
+  const featured = featuredLinkOf(items);
+  if (!featured) return [...rowIds];
+  const ids = rowIds.filter((id) => id !== featured.id);
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const rival = ids.findIndex((id) => isFeaturedCard(byId.get(id)?.style_json));
+  const place = Math.min(items.indexOf(featured), ids.length);
+  ids.splice(rival >= 0 ? Math.min(place, rival) : place, 0, featured.id);
+  return ids;
+}
+
+/** Links that open a player: the featured card shows Play for these, and an
+ *  up-right arrow for anything else. Names as platformFromUrl gives them. */
+const PLAYS = new Set([
+  'Spotify', 'Apple Music', 'Apple Podcasts', 'Amazon Music', 'SoundCloud',
+  'YouTube', 'YouTube Music', 'Twitch', 'Kick',
+]);
+
+export function linkPlays(url: string | null | undefined): boolean {
+  const platform = platformFromUrl(url);
+  return platform !== null && PLAYS.has(platform);
 }

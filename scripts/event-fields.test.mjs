@@ -10,6 +10,7 @@
 // compose → (DB echo) → parse → decompose chain must be the identity.
 
 import assert from 'node:assert/strict';
+import { gateBlocksForVisitor, gateBlockStyles } from '../src/lib/plan-gate';
 import {
   ARCHIVE_CLEANUP_CHOICES,
   EVENT_ARCHIVE_CAP,
@@ -23,6 +24,12 @@ import {
   decomposeStartsAt,
   eventCapViolation,
   eventCtaState,
+  eventsDisplayOf,
+  eventsHeadingOf,
+  formatEventDate,
+  formatEventTime,
+  upcomingEventCount,
+  withEventsLook,
   eventHasContent,
   eventStyleOf,
   hasEnded,
@@ -293,6 +300,98 @@ const ok = (m) => { passed++; console.log(`ok ${m}`); };
   assert.equal(isSingletonBlockType('events'), true,
     'events must stay singleton per mode too, or the page-level collapse has no floor at all');
   ok('events is declared a per-page singleton (one block, both page styles)');
+}
+
+// ── 17. The block's look: Cards or Dates list (POSTER.PIECES.1) ──────────────
+{
+  const of = (title, plan) => eventsDisplayOf(parseEventsBlockConfig(title), ...(plan === undefined ? [] : [plan]));
+  // Absent, plain, unknown and not-yet-built values are the cards.
+  for (const title of [null, '', 'Events', '{}', '{"display":"cards"}', '{"display":"stub"}', '{"display":"nonsense"}', '{"display":7}', '[1]']) {
+    assert.equal(of(title), 'cards', `"${title}" should read as cards`);
+  }
+  assert.equal(of('{"display":"ledger"}'), 'ledger');
+  // The plan rule: what is saved for the owner's canvas (no plan passed), the cards on a plan without it.
+  assert.equal(of('{"display":"ledger"}', 'pro'), 'ledger');
+  assert.equal(of('{"display":"ledger"}', 'business'), 'ledger');
+  assert.equal(of('{"display":"ledger"}', 'free'), 'cards');
+  assert.equal(of('{"display":"ledger"}', null), 'cards', 'an unknown plan is Free');
+  ok('eventsDisplayOf: only "ledger" is the Dates list, and only on a plan with it');
+
+  assert.equal(eventsHeadingOf(parseEventsBlockConfig('{"heading":"  On the road "}')), 'On the road');
+  assert.equal(eventsHeadingOf(parseEventsBlockConfig('{"heading":7}')), '');
+  assert.equal(eventsHeadingOf(parseEventsBlockConfig('Events')), '', 'a plain title is not a heading');
+  assert.equal(eventsHeadingOf({ heading: 'x'.repeat(40) }).length, 30, 'thirty characters at most');
+  assert.equal(eventsHeadingOf({ heading: `${'x'.repeat(29)} tail` }), 'x'.repeat(29), 'cut, then trimmed again');
+  ok('eventsHeadingOf: trimmed, 30 characters at most, empty when none');
+}
+
+// ── 18. withEventsLook: merged into the saved title, nothing else touched ────
+{
+  const saved = { archiveCleanupDays: 60, other: { keep: true } };
+  const frozen = JSON.stringify(saved);
+  assert.deepEqual(withEventsLook(saved, { display: 'ledger', heading: ' Tour ' }), { ...saved, display: 'ledger', heading: 'Tour' });
+  assert.equal(JSON.stringify(saved), frozen, 'the saved config is not mutated');
+  // Cards removes `display`; an empty heading removes `heading`.
+  assert.deepEqual(withEventsLook({ ...saved, display: 'ledger', heading: 'Tour' }, { display: 'cards', heading: '  ' }), saved);
+  // A part left out stays exactly as saved, even a value that is not built yet.
+  assert.deepEqual(withEventsLook({ display: 'stub', heading: 'Tour' }, { heading: 'New' }), { display: 'stub', heading: 'New' });
+  assert.deepEqual(withEventsLook({ display: 'ledger', heading: 'Tour' }, { display: 'cards' }), { heading: 'Tour' },
+    'switching to Cards keeps the heading saved');
+  assert.deepEqual(withEventsLook({ display: 'ledger' }, {}), { display: 'ledger' });
+  // A plain or broken title starts from an empty config.
+  assert.deepEqual(withEventsLook(parseEventsBlockConfig('Events'), { display: 'ledger' }), { display: 'ledger' });
+  // Round trip through the title string.
+  const title = JSON.stringify(withEventsLook(saved, { display: 'ledger', heading: 'Tour' }));
+  const back = parseEventsBlockConfig(title);
+  assert.equal(eventsDisplayOf(back), 'ledger');
+  assert.equal(eventsHeadingOf(back), 'Tour');
+  assert.equal(archiveCleanupDaysOf(back), 60, 'the cleanup window survives the look');
+  ok('withEventsLook: writes only what it is handed, keeps every other key');
+}
+
+// ── 19. The count beside the heading, and the two formatters ─────────────────
+{
+  const now = wallClockKey(parseWallClock('2026-03-01T12:00:00+00:00'));
+  const items = [
+    { starts_at: '2026-03-14T21:00:00+00:00', ends_at: null },
+    { starts_at: '2026-02-10T21:00:00+00:00', ends_at: null },                      // ended
+    { starts_at: '2026-02-27T21:00:00+00:00', ends_at: '2026-03-02T01:00:00+00:00' }, // still on
+    { starts_at: '2026-04-01T21:00:00+00:00', ends_at: null, archived_at: '2026-02-01T00:00:00+00:00' }, // archived
+    { starts_at: null, ends_at: null },                                              // no date: never ended
+  ];
+  assert.equal(upcomingEventCount(items, now), 3);
+  assert.equal(upcomingEventCount([], now), 0);
+  ok('upcomingEventCount: events that have not ended, archived ones never');
+
+  // What was typed is what prints, in any zone of the machine running this.
+  const wc = parseWallClock('2026-03-05T21:00:00-08:00');
+  assert.equal(formatEventTime(wc, 'en').replace(/\s/g, ' '), '9:00 PM');
+  assert.equal(formatEventTime(wc, 'es'), '21:00');
+  assert.equal(formatEventDate(wc, 'en', { month: 'short' }), 'Mar');
+  assert.equal(formatEventDate(wc, 'es', { month: 'short' }).replace('.', ''), 'mar');
+  assert.equal(String(wc.d).padStart(2, '0'), '05');
+  ok('formatEventDate / formatEventTime: the wall clock, never converted');
+}
+
+// ── 20. The plan gate on the events look (POSTER.PIECES.1) ───────────────────
+{
+  const title = JSON.stringify({ archiveCleanupDays: 30, display: 'ledger', heading: 'Tour' });
+  const block = { id: 'e', type: 'events', title, items: [{ id: 'i', label: 'Show' }] };
+  const other = { id: 'x', type: 'events', title: 'Events', items: [] };
+  for (const gate of [gateBlocksForVisitor, gateBlockStyles]) {
+    for (const plan of ['free', null]) {
+      const [out] = gate(plan, [block, other]);
+      assert.deepEqual(JSON.parse(out.title), { archiveCleanupDays: 30, heading: 'Tour' }, 'only `display` goes; the rest of the config stays');
+      assert.equal(eventsDisplayOf(parseEventsBlockConfig(out.title)), 'cards');
+      assert.deepEqual(out.items, block.items, 'the events are untouched');
+    }
+    for (const plan of ['pro', 'business']) assert.deepEqual(gate(plan, [block, other]), [block, other]);
+  }
+  assert.equal(block.title, title, 'what is saved is never rewritten');
+  assert.equal(gateBlockStyles(undefined, [block]).at(0), block, 'a plan still loading gates nothing');
+  const none = [other, { id: 's', type: 'events', title: '{"display":"cards","heading":"Tour"}', items: [] }];
+  assert.equal(gateBlockStyles('free', none), none, 'nothing to gate: the same array');
+  ok('plan gate: a Free visitor and a Free owner get the cards, the saved title is not changed');
 }
 
 console.log(`\nevent-fields: ${passed} checks passed`);

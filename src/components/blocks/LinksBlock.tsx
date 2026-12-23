@@ -33,7 +33,7 @@ import { linkVisuals, useProfileAvatar } from './link-leading-icon';
 import { displayLabel } from '@/lib/link-label';
 import type { BlockStyleConfig } from '@/lib/theme-defaults';
 import { planLinkLayout, VALID_SIZES, type ItemSize } from '@/lib/link-layout';
-import { resolveLinkStyle } from '@/lib/link-styles';
+import { featuredLinkOf, orderAroundFeatured, resolveLinkStyle } from '@/lib/link-styles';
 import { StyledLinks } from './link-styles/StyledLinks';
 import type { BlockItem, ThemedBlockProps } from './types';
 
@@ -57,17 +57,21 @@ function SortableLinkItem({
   item,
   onItemEdit,
   onItemDelete,
+  fixed,
   children,
 }: {
   item: BlockItem;
   onItemEdit?: (id: string) => void;
   onItemDelete?: (id: string) => void;
+  /** POSTER.PIECES.1 — Song rows' featured card: tap to edit and the X, but no
+   *  grip, and the rows being dragged never land on it. */
+  fixed?: boolean;
   children: React.ReactNode;
 }) {
   const { t } = useLanguage();
   const [confirming, setConfirming] = useState(false);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
-    useSortable({ id: item.id });
+    useSortable({ id: item.id, disabled: !!fixed });
 
   return (
     <div
@@ -81,6 +85,7 @@ function SortableLinkItem({
     >
       {/* Drag handle — top-left, mirrors the X badge in the opposite corner.
           Handle-only activation (listeners live here), so a card tap still edits. */}
+      {!fixed && (
       <button
         type="button"
         aria-label={t('linksBlock.reorderLink')}
@@ -90,6 +95,7 @@ function SortableLinkItem({
       >
         <GripVertical className="h-3.5 w-3.5" />
       </button>
+      )}
 
       <div onClick={() => onItemEdit?.(item.id)} className="cursor-pointer">
         {children}
@@ -230,15 +236,27 @@ export function LinksBlock({
   if (linkStyle !== 'buttons') {
     const shared = { linkStyle, items: block.items, theme, onLinkClick: handleClick };
     if (!editMode) return <StyledLinks {...shared} />;
+    // POSTER.PIECES.1 — Song rows' featured card is not one of the rows that
+    // are dragged: it stays where it is in the saved order.
+    const featured = linkStyle === 'index' ? featuredLinkOf(block.items) : null;
+    const dragged = block.items.filter((i) => i !== featured).map((i) => i.id);
+    const handleRowDragEnd = (event: DragEndEvent) => {
+      const { active, over } = event;
+      if (!over || active.id === over.id) return;
+      const oldIndex = dragged.indexOf(active.id as string);
+      const newIndex = dragged.indexOf(over.id as string);
+      if (oldIndex === -1 || newIndex === -1) return;
+      onItemsReorder?.(orderAroundFeatured(block.items, arrayMove(dragged, oldIndex, newIndex)));
+    };
     return (
       <div className="space-y-3">
-        <DndContext sensors={itemSensors} collisionDetection={closestCenter} onDragEnd={handleItemDragEnd}>
-          <SortableContext items={block.items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
+        <DndContext sensors={itemSensors} collisionDetection={closestCenter} onDragEnd={featured ? handleRowDragEnd : handleItemDragEnd}>
+          <SortableContext items={dragged} strategy={verticalListSortingStrategy}>
             <StyledLinks
               {...shared}
               editMode
-              wrap={(item, node) => (
-                <SortableLinkItem item={item} onItemEdit={onItemEdit} onItemDelete={onItemDelete}>
+              wrap={(item, node, fixed) => (
+                <SortableLinkItem item={item} onItemEdit={onItemEdit} onItemDelete={onItemDelete} fixed={fixed}>
                   {node}
                 </SortableLinkItem>
               )}

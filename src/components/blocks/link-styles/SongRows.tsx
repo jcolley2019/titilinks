@@ -1,10 +1,16 @@
 // LINK.STYLE.1 — Song rows: numbered lines, no surface. The lines, number,
 // label and arrow take the button fill colour, the title the page's text colour.
+//
+// POSTER.PIECES.1 — one link can be featured (style_json.card): it is drawn
+// first, as a big card, whatever its place in the order, and the others follow
+// as rows numbered from 01.
 
 import { Fragment } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { useLanguage } from '@/hooks/useLanguage';
+import { featuredLinkOf } from '@/lib/link-styles';
 import { cn } from '@/lib/utils';
+import { FeaturedLink } from './FeaturedLink';
 import { LinkAnchor, linkTexts, pageAccent, pageInk, type LinkStyleProps } from './shared';
 
 export function SongRows({
@@ -19,10 +25,10 @@ export function SongRows({
   const accent = pageAccent(theme);
   const ink = pageInk(theme);
   const line = `2px solid ${accent}`;
+  const featured = featuredLinkOf(items);
+  const rows = featured ? items.filter((item) => item !== featured) : items;
 
-  return (
-    <div className="link-style" data-link-style="index" style={{ borderTop: line }}>
-      {items.map((item, i) => {
+  const list = rows.map((item, i) => {
         const { title, label } = linkTexts(item, t);
         const row = (
           <LinkAnchor
@@ -52,7 +58,22 @@ export function SongRows({
           </LinkAnchor>
         );
         return <Fragment key={item.id}>{wrap ? wrap(item, row) : row}</Fragment>;
-      })}
+  });
+
+  // No featured link: the block exactly as it was.
+  if (!featured) {
+    return (
+      <div className="link-style" data-link-style="index" style={{ borderTop: line }}>
+        {list}
+      </div>
+    );
+  }
+
+  const card = <FeaturedLink item={featured} theme={theme} onLinkClick={onLinkClick} editMode={editMode} />;
+  return (
+    <div className="link-style" data-link-style="index">
+      <div data-link-featured>{wrap ? wrap(featured, card, true) : card}</div>
+      {rows.length > 0 && <div className="featured-rows" style={{ borderTop: line }}>{list}</div>}
     </div>
   );
 }

@@ -22,6 +22,8 @@
 // that is enforced, and the 20260818120100 migration for why moving to real
 // per-event timezones is a data migration rather than a toggle.
 
+import { resolveLookOption } from '@/lib/page-look';
+
 /**
  * TL.EVNT Stage 3a.3 — the framed poster window's aspect (width / height),
  * ruled 4:5 by Joey. ONE constant feeds BOTH the PhotoCropSheet's crop window
@@ -347,4 +349,86 @@ export function eventCapViolation(
   if (activeCount > activeCap) return 'active';
   if (archivedCount > archiveCap) return 'archive';
   return null;
+}
+
+// ── The block's look (POSTER.PIECES.1) ───────────────────────────────────────
+// How the events block is drawn rides the same JSON-in-title config as the
+// cleanup window: `display` (absent = Cards, 'ledger' = Dates list —
+// LOOK_OPTIONS.eventsDisplay in src/lib/page-look.ts) and `heading`, the Dates
+// list's own title. These are the only reader and writer of both keys.
+
+/** The looks that are built, in the order the editor shows them. */
+export const EVENTS_DISPLAYS = ['cards', 'ledger'] as const;
+export type EventsDisplay = (typeof EVENTS_DISPLAYS)[number];
+
+export const EVENTS_HEADING_MAX = 30;
+
+const configOf = (config: unknown): Record<string, unknown> =>
+  config && typeof config === 'object' && !Array.isArray(config) ? (config as Record<string, unknown>) : {};
+
+/**
+ * How the events block is drawn, from its parsed config. Absent, unknown and
+ * not-yet-built values (`stub`) are 'cards'. With a plan (null included) the
+ * Dates list is 'cards' on a plan without it; without one it is what is saved.
+ */
+export function eventsDisplayOf(config: unknown, plan?: string | null): EventsDisplay {
+  return resolveLookOption('eventsDisplay', configOf(config).display, plan) === 'ledger' ? 'ledger' : 'cards';
+}
+
+/** The creator's own heading for the Dates list: trimmed, 30 characters at
+ *  most. '' = none typed, and the list says "Dates" in the reader's language. */
+export function eventsHeadingOf(config: unknown): string {
+  const v = configOf(config).heading;
+  return typeof v === 'string' ? v.trim().slice(0, EVENTS_HEADING_MAX).trim() : '';
+}
+
+/**
+ * The config with a look written and every other key kept (the cleanup window,
+ * anything another feature put there). Only the parts handed in are written:
+ * Cards removes `display`, an empty heading removes `heading`, and a part left
+ * out stays exactly as saved. Never mutates `config`.
+ */
+export function withEventsLook(
+  config: unknown,
+  look: { display?: EventsDisplay; heading?: string },
+): Record<string, unknown> {
+  const next = { ...configOf(config) };
+  if (look.display === 'cards') delete next.display;
+  else if (look.display) next.display = look.display;
+  if (look.heading !== undefined) {
+    const heading = eventsHeadingOf({ heading: look.heading });
+    if (heading) next.heading = heading;
+    else delete next.heading;
+  }
+  return next;
+}
+
+/** How many of these events have not ended: the number beside the Dates
+ *  list's heading. Archived events never count. */
+export function upcomingEventCount(
+  items: ReadonlyArray<EventTimes & { archived_at?: string | null }>,
+  nowKey: number = nowWallClockKey(),
+): number {
+  return items.filter((item) => !isArchived(item.archived_at) && !hasEnded(item, nowKey)).length;
+}
+
+// ── Formatting (wall-clock) ──────────────────────────────────────────────────
+// A Date carrying the wall-clock fields as UTC, for FORMATTING only. Both
+// formatters pass `timeZone: 'UTC'` to read them straight back, so the rendered
+// string is a pure function of what was typed. The cards and the Dates list
+// print through the same two.
+
+export function formatEventDate(wc: WallClock, lang: string, opts: Intl.DateTimeFormatOptions): string {
+  return new Date(Date.UTC(wc.y, wc.mo - 1, wc.d, wc.h, wc.mi)).toLocaleDateString(lang, {
+    ...opts,
+    timeZone: 'UTC',
+  });
+}
+
+export function formatEventTime(wc: WallClock, lang: string): string {
+  return new Date(Date.UTC(wc.y, wc.mo - 1, wc.d, wc.h, wc.mi)).toLocaleTimeString(lang, {
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'UTC',
+  });
 }
