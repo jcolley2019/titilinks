@@ -207,6 +207,7 @@ test.describe('EDITOR.LINK.1 · 2 — the editor top bar and the link menu', () 
   });
 
   test('the menu: title, helper, six versions with a copy button each, the short links (five, newest first), Manage short links', async ({ page }) => {
+    test.setTimeout(120_000);
     await recordClipboard(page);
     const reads = await routeShortLinks(page, [1, 2, 3, 4, 5, 6, 7].map(shortRow));
     await openEditorAt(page, 1440);

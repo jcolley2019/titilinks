@@ -727,12 +727,47 @@
     transform: translateX(2px);
   }
 
+  /* LINK.STYLE.1 — Song rows, Wallet cards and Grouped list
+     (components/blocks/link-styles). The link cards' font; the Fonts menu reaches
+     it through the rule below. */
+  .link-style { font-family: var(--font-body); }
+  .link-style :is(a, button):focus-visible {
+    outline: 2px solid currentColor; outline-offset: 2px;
+  }
+  /* A light top edge and a shadow on the card above keep two cards of one colour
+     apart; the outer hairline does it for a white card on a white page. */
+  .wallet-card {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.07);
+  }
+  .wallet-card.wallet-over {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.07),
+                0 -10px 16px -6px rgba(0, 0, 0, 0.3);
+  }
+  /* The open card's body. It starts --lift above the header's foot, so the
+     headline sits closer to the title than the next card does. Hidden while
+     closed, which also takes it out of the tab order. */
+  .wallet-body {
+    --lift: 7px;
+    display: grid; grid-template-rows: 0fr;
+    visibility: hidden;
+    transition: grid-template-rows 250ms ease, margin-top 250ms ease, visibility 0s 250ms;
+  }
+  .wallet-body.wallet-compact { --lift: 14px; }
+  .wallet-body[data-open="true"] {
+    grid-template-rows: 1fr; margin-top: calc(-1 * var(--lift));
+    visibility: visible;
+    transition: grid-template-rows 250ms ease, margin-top 250ms ease, visibility 0s;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .wallet-body, .wallet-body[data-open="true"] { transition: none; }
+  }
+
   /* FONTS.MENU.1a — the page font everywhere. EditableProfileView puts
      data-page-font and --page-font on the page wrapper only when
      pageFontEverywhere() says so. The card's three font tokens are re-pointed ON
      the card, never on the wrapper: other parts of the canvas read them too. A
      Text block's own font is inline, and the name is an h1, so both keep theirs. */
-  [data-page-font] .lb-velvet {
+  [data-page-font] :is(.lb-velvet, .link-style) {
     --font-body: var(--page-font);
     --font-display: var(--page-font);
     --font-mono: var(--page-font);

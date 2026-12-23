@@ -20,6 +20,7 @@
 import { can, getEntitlements } from '@/lib/entitlements';
 import { DEFAULT_PAGE_FONT, isCustomFontKey, pageFontKey } from '@/lib/fonts';
 import { isAnimationId } from '@/lib/animations';
+import { writeLinkStyle } from '@/lib/link-styles';
 import type { ThemeJson } from '@/lib/theme-defaults';
 
 type PlanLike = string | null | undefined;
@@ -97,6 +98,29 @@ export interface GateableBlock {
   items: Array<{ style_json?: unknown }>;
 }
 
+/** LINK.STYLE.1 — a links block with its Pro link style off: Cards & buttons.
+ *  Any other block, and one that has no style, comes back as it is. */
+function withoutLinkStyle<B extends { type: string; title?: string | null }>(block: B): B {
+  if (block.type !== 'links') return block;
+  const title = writeLinkStyle(block.title, 'buttons');
+  return title === block.title ? block : { ...block, title };
+}
+
+/**
+ * LINK.STYLE.1 — the owner's edit canvas: the same rule visitors get, on its own
+ * (the canvas keeps every other locked thing in view). An unknown plan gates
+ * nothing, so a Pro owner sees no flash. Returns the input when nothing changes;
+ * what is saved is never touched.
+ */
+export function gateLinkStyles<B extends { type: string; title?: string | null }>(
+  plan: string | null | undefined,
+  blocks: B[],
+): B[] {
+  if (plan === undefined || can(plan, 'premiumThemes')) return blocks;
+  const out = blocks.map(withoutLinkStyle);
+  return out.some((b, k) => b !== blocks[k]) ? out : blocks;
+}
+
 /**
  * The visitor's view of a page's blocks under the owner's plan:
  *   • emailSubscribe off → email_subscribe blocks are dropped;
@@ -104,14 +128,17 @@ export interface GateableBlock {
  *     `type`, what the renderer switches on, changes — id, order, title and
  *     items are kept; the items are {url,label,image_url}, a subset of links);
  *   • linkAnimations off → paintable animations are stripped from item
- *     style_json and from the JSON-in-title `.style`.
- * Returns the input array untouched when the plan allows all three.
+ *     style_json and from the JSON-in-title `.style`;
+ *   • premiumThemes off  → a links block loses its link style (LINK.STYLE.1:
+ *     the title JSON's `display`), so it renders as Cards & buttons.
+ * Returns the input array untouched when the plan allows all four.
  */
 export function gateBlocksForVisitor<B extends GateableBlock>(plan: PlanLike, blocks: B[]): B[] {
   const emailOk = can(plan, 'emailSubscribe');
   const carouselOk = can(plan, 'carousel');
   const animationsOk = can(plan, 'linkAnimations');
-  if (emailOk && carouselOk && animationsOk) return blocks;
+  const linkStylesOk = can(plan, 'premiumThemes');
+  if (emailOk && carouselOk && animationsOk && linkStylesOk) return blocks;
 
   const out: B[] = [];
   for (const block of blocks) {
@@ -126,6 +153,7 @@ export function gateBlocksForVisitor<B extends GateableBlock>(plan: PlanLike, bl
         items: next.items.map(stripItemAnimation),
       } as B;
     }
+    if (!linkStylesOk) next = withoutLinkStyle(next);
     out.push(next);
   }
   return out;

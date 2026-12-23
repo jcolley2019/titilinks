@@ -11,6 +11,7 @@
 // capture and asserts against a recorded event log — no network, no DB.
 
 import assert from 'node:assert/strict';
+import { resolveLinkStyle } from '../src/lib/link-styles';
 import { applyTplPreset, PRESERVED_THEME_KEYS } from '../src/lib/tpl-apply';
 import { TPL_PRESETS, resolveTplVariant } from '../src/lib/tpl-presets';
 import { cardSurface } from '../src/lib/surface';
@@ -327,5 +328,18 @@ const baseOpts = (extra = {}) => ({
   assert.ok(fb.borderColor.includes('167,139,250'), 'full_bleed: colored border still frames the card with the layout fill');
   ok('cardSurface carries the layout color to non-links block surfaces');
 }
+
+// ── LINK.STYLE.1: a Layout replaces the links block, so its links start as
+// Cards & buttons whatever style the old block had. ─────────────────────────
+for (const preset of TPL_PRESETS) {
+  const h = makeHarness({ existingBlocks: [{ id: 'lk-old', type: 'links', title: JSON.stringify({ display: 'wallet' }) }] });
+  await applyTplPreset(baseOpts({ preset }), { client: h.client, capture: h.capture });
+  assert.deepEqual(h.state.deletedBlockIds, ['lk-old'], `${preset.id}: the old links block goes`);
+  for (const b of h.state.insertedBlocks.filter((x) => x.type === 'links')) {
+    assert.equal(resolveLinkStyle(b.title), 'buttons', `${preset.id}: new links are Cards & buttons`);
+    assert.ok(!String(b.title ?? '').includes('display'), `${preset.id}: no style key`);
+  }
+}
+ok('a Layout apply starts the links at Cards & buttons');
 
 console.log(`\nAll ${passed} tpl-apply checks passed.`);

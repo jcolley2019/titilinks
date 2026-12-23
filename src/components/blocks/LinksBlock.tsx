@@ -21,6 +21,7 @@ import {
   SortableContext,
   sortableKeyboardCoordinates,
   rectSortingStrategy,
+  verticalListSortingStrategy,
   useSortable,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -32,6 +33,8 @@ import { linkVisuals, useProfileAvatar } from './link-leading-icon';
 import { displayLabel } from '@/lib/link-label';
 import type { BlockStyleConfig } from '@/lib/theme-defaults';
 import { planLinkLayout, VALID_SIZES, type ItemSize } from '@/lib/link-layout';
+import { resolveLinkStyle } from '@/lib/link-styles';
+import { StyledLinks } from './link-styles/StyledLinks';
 import type { BlockItem, ThemedBlockProps } from './types';
 
 // Optional edit-mode props. When absent, the block renders byte-identical to
@@ -190,6 +193,63 @@ export function LinksBlock({
     onItemsReorder?.(arrayMove(ids, oldIndex, newIndex));
   };
 
+  // Edit canvas only: the two buttons under the links, in every style.
+  const addButtons = (
+    <>
+      {/* Trailing "+" card — add another link (edit preview only) */}
+      <button
+        type="button"
+        onClick={() => onItemAdd?.()}
+        className={`w-full rounded-2xl ${GLASS_AFFORDANCE}`}
+      >
+        + {t('linksBlock.addLink')}
+      </button>
+
+      {/* TL.AI.LINKS.1 — "Suggest with AI" door, same glass shape as the "+"
+          card above. Edit preview only; the public page never renders it. */}
+      {onSuggestAi && (
+        <button
+          type="button"
+          onClick={onSuggestAi}
+          data-testid="links-suggest-ai"
+          className={`mt-2 w-full rounded-2xl ${GLASS_AFFORDANCE}`}
+        >
+          <Sparkles className="inline h-4 w-4 mr-1.5 -mt-0.5" aria-hidden="true" />
+          {t('linksBlock.suggestAi')}
+        </button>
+      )}
+    </>
+  );
+
+  // LINK.STYLE.1 — Song rows, Wallet cards and Grouped list draw the whole block
+  // their own way. They ignore each link's size, pair, picture and animation;
+  // none of it is changed, so Cards & buttons (everything below) comes back as
+  // it was. The style is what the title says: a plan without it has already had
+  // it removed (gateBlocksForVisitor, and the editor's own preview blocks).
+  const linkStyle = resolveLinkStyle(block.title);
+  if (linkStyle !== 'buttons') {
+    const shared = { linkStyle, items: block.items, theme, onLinkClick: handleClick };
+    if (!editMode) return <StyledLinks {...shared} />;
+    return (
+      <div className="space-y-3">
+        <DndContext sensors={itemSensors} collisionDetection={closestCenter} onDragEnd={handleItemDragEnd}>
+          <SortableContext items={block.items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
+            <StyledLinks
+              {...shared}
+              editMode
+              wrap={(item, node) => (
+                <SortableLinkItem item={item} onItemEdit={onItemEdit} onItemDelete={onItemDelete}>
+                  {node}
+                </SortableLinkItem>
+              )}
+            />
+          </SortableContext>
+        </DndContext>
+        {addButtons}
+      </div>
+    );
+  }
+
   const resolveSize = (raw: string | null | undefined): ItemSize => {
     if (raw && (VALID_SIZES as readonly string[]).includes(raw)) return raw as ItemSize;
     if (blockStyle.size && (VALID_SIZES as readonly string[]).includes(blockStyle.size)) return blockStyle.size as ItemSize;
@@ -345,28 +405,7 @@ export function LinksBlock({
         </SortableContext>
       </DndContext>
 
-      {/* Trailing "+" card — add another link (edit preview only) */}
-      <button
-        type="button"
-        onClick={() => onItemAdd?.()}
-        className={`w-full rounded-2xl ${GLASS_AFFORDANCE}`}
-      >
-        + {t('linksBlock.addLink')}
-      </button>
-
-      {/* TL.AI.LINKS.1 — "Suggest with AI" door, same glass shape as the "+"
-          card above. Edit preview only; the public page never renders it. */}
-      {onSuggestAi && (
-        <button
-          type="button"
-          onClick={onSuggestAi}
-          data-testid="links-suggest-ai"
-          className={`mt-2 w-full rounded-2xl ${GLASS_AFFORDANCE}`}
-        >
-          <Sparkles className="inline h-4 w-4 mr-1.5 -mt-0.5" aria-hidden="true" />
-          {t('linksBlock.suggestAi')}
-        </button>
-      )}
+      {addButtons}
     </div>
   );
 }

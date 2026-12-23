@@ -23,7 +23,9 @@ import { planLinkLayout, type ItemSize } from '@/lib/link-layout';
 import { toast } from 'sonner';
 import { safeHref } from '@/lib/safe-url';
 import { stripSampleItems } from '@/lib/placeholder-item';
-import { gateBlocksForVisitor } from '@/lib/plan-gate';
+import { gateBlocksForVisitor, gateLinkStyles } from '@/lib/plan-gate';
+import { resolveLinkStyle } from '@/lib/link-styles';
+import { usePlanLock } from '@/hooks/usePlanLock';
 import { LoadErrorState } from '@/components/LoadErrorState';
 import type { Tables } from '@/integrations/supabase/types';
 
@@ -58,6 +60,8 @@ export default function Editor() {
   const { user } = useAuth();
   const { t } = useLanguage();
   const { can, showBadge, plan } = useEntitlements();
+  // LINK.STYLE.1: the plan the owner's canvas draws the links in (undefined while it loads).
+  const { lookPlan } = usePlanLock();
   // PROMO.TOGGLE.1: free is always branded; paid tiers follow the owner's
   // profiles.show_badge toggle. Same rule the public page applies.
   const showBranding = !can('removeBranding') || showBadge;
@@ -445,6 +449,8 @@ export default function Editor() {
     const revertsToLarge =
       !!ownerBlock &&
       ownerBlock.type === 'links' &&
+      // LINK.STYLE.1: only Cards & buttons has large and small cards.
+      resolveLinkStyle(ownerBlock.title, lookPlan) === 'buttons' &&
       loneCount(ownerBlock.items.filter((i) => i.id !== itemId)) > loneCount(ownerBlock.items);
 
     setAllBlocks((bs) =>
@@ -473,9 +479,13 @@ export default function Editor() {
   }, [editingBlock]);
 
   // Live-mirror (L3): receive the editor's draft block.title (JSON) and pin it to the edited block.
+  // LINK.STYLE.1: the block whose editor is open comes first — `editingBlock` is
+  // only what the canvas last asked for, so a draft from the Sections rail had no
+  // block to land on, or landed on the wrong one.
+  const titleDraftBlockId = panelEditingId ?? editingBlock?.id;
   const handleTitleDraftChange = useCallback((title: string | null) => {
-    setDraftTitle(title != null && editingBlock ? { blockId: editingBlock.id, title } : null);
-  }, [editingBlock]);
+    setDraftTitle(title != null && titleDraftBlockId ? { blockId: titleDraftBlockId, title } : null);
+  }, [titleDraftBlockId]);
 
   // Live-mirror (L4): merge the hub's patch into the header draft, so a tab can
   // publish just the field it owns. Null clears the mirror (panel close / cancel).
@@ -626,8 +636,9 @@ export default function Editor() {
         eventsDraft?.blockId,
       ].filter(Boolean) as string[],
     );
-    return previewBlocks.filter((b) => b.is_enabled || exempt.has(b.id));
-  }, [previewBlocks, panelEditingId, draftItem, draftTitle, galleryDraft, eventsDraft]);
+    // LINK.STYLE.1: a link style the plan lacks is drawn as visitors get it.
+    return gateLinkStyles(lookPlan, previewBlocks.filter((b) => b.is_enabled || exempt.has(b.id)));
+  }, [previewBlocks, panelEditingId, draftItem, draftTitle, galleryDraft, eventsDraft, lookPlan]);
 
   /**
    * The ONE enable/disable path for a block, wherever the gesture came from —

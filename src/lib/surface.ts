@@ -242,3 +242,18 @@ export function cardSurface(theme: ThemeJson | undefined): CardSurface {
   // hero: a genuine wash of the layout fill + a same-color hairline.
   return { background: tint(0.16), borderColor: tint(0.42) };
 }
+
+/**
+ * LINK.STYLE.1 — ONE panel that holds several rows (the Grouped list), beside
+ * cardSurface, which frames one piece of content each. A hero page gets a quiet
+ * wash of its own text colour, so it reads on light and dark alike; over a
+ * photo it is cardSurface's white glass.
+ */
+export function panelSurface(theme: ThemeJson): CSSProperties & { hairline: string } {
+  const rgb = hexToRgb(theme.typography?.text_color ?? '') ?? { r: 255, g: 255, b: 255 };
+  if (isFullBleedTheme(theme)) {
+    return { background: cardSurface(theme).background, backdropFilter: 'blur(12px)', hairline: 'rgba(255,255,255,0.18)' };
+  }
+  const wash = (a: number) => `rgba(${rgb.r},${rgb.g},${rgb.b},${a})`;
+  return { background: wash(0.075), hairline: wash(0.12) };
+}

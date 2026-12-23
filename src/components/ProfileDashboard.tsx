@@ -52,6 +52,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { PrimaryCtaEditor } from '@/components/editors/PrimaryCtaEditor';
 import { SocialLinksEditor } from '@/components/editors/SocialLinksEditor';
 import { LinksEditor } from '@/components/editors/LinksEditor';
+import { LinkStyleEditor } from '@/components/editors/LinkStyleEditor';
 import type { LinkItem } from '@/components/editors/LinksEditor';
 import type { HeaderDraft, HeaderLookDraft } from '@/lib/header-draft';
 import { resolveLook, writeLookOptions, type ResolvedLook } from '@/lib/page-look';
@@ -1372,9 +1373,11 @@ export function ProfileDashboard({
       wizardReturnRef.current = true;
       setPageSetupOpen(false);
       // WA.1: a link route carries the wa.me item, opening its detail view
-      // (which renders the WhatsApp builder) rather than the links list.
+      // (which renders the WhatsApp builder) rather than the links list. With no
+      // such item (it was deleted) it opens a new link: a links block opened on
+      // its own is the style panel (LINK.STYLE.1), which is not this row's job.
       setDirectItemId(route.itemId ?? null);
-      setDirectNew(false);
+      setDirectNew(route.blockType === 'links' && !route.itemId);
       setActiveBlockId(blockId);
       setActiveBlockType(route.blockType);
       setActiveBlockTitle(title);
@@ -1532,7 +1535,7 @@ export function ProfileDashboard({
    *
    * Unlike the Featured Links CATALOG row, a links row here does NOT open a
    * blank add-link: the rail manages sections that already exist, so it opens
-   * the block's list.
+   * the block's own panel (LINK.STYLE.1: how its links look).
    */
   const openSectionEditor = (block: BlockWithItems) => {
     setDirectItemId(null);
@@ -1733,7 +1736,20 @@ export function ProfileDashboard({
           />
         );
       case 'links':
-        return <LinksEditor {...editorProps} directItemId={directItemId} directNew={directNew} onDraftChange={onDraftChange} avatarUrl={avatarUrl} pageAnimation={pageAnimation} />;
+        // LINK.STYLE.1: the block itself (no link named, none being added) opens
+        // the panel that picks how all of its links look.
+        if (!directItemId && !directNew) {
+          return (
+            <LinkStyleEditor
+              key={activeBlockId}
+              blockId={activeBlockId}
+              title={blocks.find((b) => b.id === activeBlockId)?.title ?? null}
+              onRefresh={onRefresh}
+              onTitleDraftChange={onTitleDraftChange}
+            />
+          );
+        }
+        return <LinksEditor {...editorProps} directItemId={directItemId} directNew={directNew} onDraftChange={onDraftChange} avatarUrl={avatarUrl} pageAnimation={pageAnimation} themeJson={themeJson} activePageId={selectedMode} />;
       case 'product_cards':
         return <ProductCardsEditor {...editorProps} />;
       case 'email_subscribe':

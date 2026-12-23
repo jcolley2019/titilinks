@@ -38,7 +38,7 @@ import { ITEM_CAPS, validateUrl } from '@/lib/validation';
 import { ThumbnailUpload } from './ThumbnailUpload';
 import { LinkButton } from '@/components/LinkButton';
 import { InlineColorPicker } from '@/components/ui/color-picker';
-import { leadingIconFor, linkVisuals } from '@/components/blocks/link-leading-icon';
+import { leadingIconFor, linkVisuals, ProfileAvatarContext } from '@/components/blocks/link-leading-icon';
 import { DEFAULT_BLOCK_STYLE, DEFAULT_THEME, type BlockStyleConfig } from '@/lib/theme-defaults';
 import { platformFromUrl } from '@/lib/platform-from-url';
 import { useEntitlements } from '@/hooks/useEntitlements';
@@ -65,8 +65,28 @@ import { fittedTextLook, resolvePictureFit, writePictureFit, type PictureFitChoi
 import { analyzePictureEdge } from '@/lib/logo-detect';
 import { linkThumbBox } from '@/lib/link-thumb-box';
 import { usePastedImage } from '@/hooks/usePastedImage';
+import { usePlanLock } from '@/hooks/usePlanLock';
+import { StyledLinks } from '@/components/blocks/link-styles/StyledLinks';
+import { pageBase } from '@/components/blocks/link-styles/shared';
+import type { BlockItem as PageItem } from '@/components/blocks/types';
+import {
+  LINK_FIELDS_MAX,
+  LINK_FIELD_LABEL_MAX,
+  LINK_FIELD_VALUE_MAX,
+  LINK_LABEL_MAX,
+  readLinkFields,
+  resolveLinkStyle,
+  writeLinkFields,
+  type LinkField,
+  type LinkStyle,
+} from '@/lib/link-styles';
+import { withEffectivePageStyle } from '@/lib/surface';
+import { getThemeWithDefaults, type PageId, type ThemeJson } from '@/lib/theme-defaults';
 
 const MAX_ITEMS = ITEM_CAPS.links;
+
+/** The editor panel's own background. */
+const PANEL_COLOR = '#0e0c09';
 
 /** IMG.FIT.1 — the most an upload waits for its picture to be read before the
  *  framing sheet opens anyway (in Fill). */
@@ -325,6 +345,113 @@ function WhatsAppBuilder({
   );
 }
 
+/**
+ * LINK.STYLE.1 — the panel's preview of one link in the block's style: the page's
+ * own component on the page's own background, with the link's real number (a
+ * wallet card always open). A picture of the link, so nothing in it can be
+ * tapped or tabbed to.
+ */
+function StyledPreview({
+  linkStyle,
+  item,
+  number,
+  theme,
+  avatarUrl,
+}: {
+  linkStyle: Exclude<LinkStyle, 'buttons'>;
+  item: LinkItem;
+  number: number;
+  theme: ThemeJson;
+  avatarUrl?: string;
+}) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  // React 18 has no `inert` prop.
+  useEffect(() => { boxRef.current?.setAttribute('inert', ''); }, []);
+  const base = pageBase(theme);
+  const onPanel = base.toLowerCase() === PANEL_COLOR;
+  return (
+    <div
+      ref={boxRef}
+      data-testid="link-style-preview"
+      className={cn('absolute inset-0 flex items-center justify-center overflow-hidden', !onPanel && 'rounded-2xl px-4')}
+      style={onPanel ? undefined : { background: base }}
+    >
+      <div className={cn('w-full', linkStyle === 'wallet' && 'max-w-[300px]')}>
+        <ProfileAvatarContext.Provider value={avatarUrl}>
+          <StyledLinks
+            linkStyle={linkStyle}
+            previewNumber={number}
+            // The renderers read the draft's own fields only (as the live-mirror does).
+            items={[item as unknown as PageItem]}
+            theme={theme}
+            onLinkClick={(e) => e.preventDefault()}
+          />
+        </ProfileAvatarContext.Provider>
+      </div>
+    </div>
+  );
+}
+
+/** LINK.STYLE.1 — a wallet card's details: up to three label / value rows, kept
+ *  as typed (Save trims them and drops the empty ones). */
+function CardDetails({
+  open,
+  onToggle,
+  value,
+  onChange,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  value: unknown;
+  onChange: (fields: LinkField[] | null) => void;
+}) {
+  const { t } = useLanguage();
+  const stored: Partial<LinkField>[] = Array.isArray(value) ? value : [];
+  const rows: LinkField[] = Array.from({ length: LINK_FIELDS_MAX }, (_, i) => ({
+    label: String(stored[i]?.label ?? ''),
+    value: String(stored[i]?.value ?? ''),
+  }));
+  const edit = (index: number, patch: Partial<LinkField>) => {
+    const next = rows.map((row, i) => (i === index ? { ...row, ...patch } : row));
+    while (next.length && !next[next.length - 1].label && !next[next.length - 1].value) next.pop();
+    onChange(next.length ? next : null);
+  };
+  return (
+    <div className="space-y-3">
+      <button
+        type="button"
+        data-testid="link-details-toggle"
+        aria-expanded={open}
+        onClick={onToggle}
+        className="flex w-full items-center justify-between py-1"
+      >
+        <span className="text-base font-semibold">{t('linkStyle.details')}</span>
+        <ChevronDown className={`h-5 w-5 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && rows.map((row, i) => (
+        <div key={i} data-testid="link-details-row" className="flex gap-2">
+          <Input
+            value={row.label}
+            onChange={(e) => edit(i, { label: e.target.value })}
+            aria-label={`${t('linkStyle.detailLabel')} ${i + 1}`}
+            placeholder={t('linkStyle.detailLabel')}
+            maxLength={LINK_FIELD_LABEL_MAX}
+            className="h-10 min-w-0 flex-1 focus-visible:ring-inset"
+          />
+          <Input
+            value={row.value}
+            onChange={(e) => edit(i, { value: e.target.value })}
+            aria-label={`${t('linkStyle.detailValue')} ${i + 1}`}
+            placeholder={t('linkStyle.detailValue')}
+            maxLength={LINK_FIELD_VALUE_MAX}
+            className="h-10 min-w-0 flex-1 focus-visible:ring-inset"
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function LinkDetailPanel({
   item,
   partnerItem,
@@ -338,6 +465,9 @@ function LinkDetailPanel({
   panelMode,
   avatarUrl,
   pageAnimation,
+  linkStyle,
+  pageTheme,
+  numberOf,
 }: {
   item: LinkItem;
   partnerItem?: LinkItem | null;
@@ -354,7 +484,20 @@ function LinkDetailPanel({
   avatarUrl?: string;
   /** ANIM.2: the page-level theme.buttons.animation — labels the Inherit chip. */
   pageAnimation?: string;
+  /** LINK.STYLE.1: how the block draws its links, at the owner's plan. */
+  linkStyle: LinkStyle;
+  /** The page's own theme — what a styled link takes its colours from. */
+  pageTheme: ThemeJson;
+  /** A link's place in the block, from 1 (the next free one for a new link). */
+  numberOf: (id: string) => number;
 }) {
+  // LINK.STYLE.1 — in a new link style this panel edits what that style shows
+  // (link, words, colours, a list's icon). Size, pair, picture, "Show title" and
+  // animation belong to Cards & buttons: hidden here, and saved as they are.
+  const styled = linkStyle !== 'buttons';
+  const isWallet = linkStyle === 'wallet';
+  const isGrouped = linkStyle === 'grouped';
+  const [detailsOpen, setDetailsOpen] = useState(false);
   // Card A is the primary (left) item; Card B is the Small partner (right). The
   // tapped half is the initial active slot so editing starts where you clicked.
   const { t, language } = useLanguage();
@@ -393,7 +536,7 @@ function LinkDetailPanel({
 
   // Pair mode is on whenever the primary card is Small: two half-width slots are
   // edited as a unit and the form below binds to whichever slot is active.
-  const isPair = cardA.size === 'small';
+  const isPair = !styled && cardA.size === 'small';
   const activeIsB = activeSlot === 'b' && cardB != null;
   const activeKey: 'a' | 'b' = activeIsB ? 'b' : 'a';
   const active = activeIsB ? (cardB as LinkItem) : cardA;
@@ -425,6 +568,8 @@ function LinkDetailPanel({
     unfurlRequest.current[slot] = { url: normalized, promise };
     return promise;
   };
+  /** Only a picture CARD takes its link's picture, and only in Cards & buttons. */
+  const takesPicture = (card: LinkItem | null) => !styled && isCardSize(card?.size);
   // Auto-fill only fields the user hasn't touched. Once a field is edited
   // (including cleared), it's frozen — so a deleted title stays deleted.
   const applyMeta = (card: LinkItem, st: { titleEdited: boolean; imageEdited: boolean }, meta: UnfurlMeta | null): LinkItem => {
@@ -437,7 +582,7 @@ function LinkDetailPanel({
     // FIRST.RUN.1 — a pulled picture belongs to a CARD, and starts in Fit. On
     // a button the icon slot is the creator's choice ("Use link icon"), so the
     // picture waits in `pulled` until the draft becomes a card (pickSize).
-    if (!st.imageEdited && meta.image && isCardSize(next.size)) next = withPulledPicture(next, meta.image);
+    if (!st.imageEdited && meta.image && takesPicture(next)) next = withPulledPicture(next, meta.image);
     // Subtitle is user-only — never auto-filled from the link's OG description (it's optional).
     return next;
   };
@@ -571,7 +716,7 @@ function LinkDetailPanel({
       pulled.current[slot] = meta.image ? { url: normalized, image: meta.image } : null;
       setActive(prev => applyMeta(prev, st, meta));
       const now = slot === 'b' ? cardsNow.current.b : cardsNow.current.a;
-      if (meta.image && !st.imageEdited && isCardSize(now?.size) && now?.image_url !== meta.image) framePulled(slot, meta.image);
+      if (meta.image && !st.imageEdited && takesPicture(now) && now?.image_url !== meta.image) framePulled(slot, meta.image);
     } catch {
       /* silent — autofill is best-effort, never blocks the user */
     } finally {
@@ -604,9 +749,11 @@ function LinkDetailPanel({
   // FIRST.RUN.1 — on a button the icon slot is the creator's choice alone
   // (off, Platform, Photo). A card picture the draft still carries would win
   // that slot on the page, so making a choice clears it, through withPicture.
+  // LINK.STYLE.1 — in a list the picture stays (Cards & buttons still shows it);
+  // the icon choice itself is what outranks it there (GroupedList).
   const setButtonIcon = (choice: { icon_source?: string | null; icon_image?: string | null }) => {
     setActive(prev => {
-      const cleared = withPicture(prev, null);
+      const cleared = styled ? prev : withPicture(prev, null);
       const next: Record<string, any> = { ...(cleared.style_json || {}) };
       for (const [key, value] of Object.entries(choice)) {
         if (value == null) delete next[key];
@@ -733,7 +880,7 @@ function LinkDetailPanel({
 
   // Paste a picture onto the active Large/Small card (text paste is untouched).
   usePastedImage(
-    !pictureSheet && (active.size === 'big' || active.size === 'small'),
+    !styled && !pictureSheet && (active.size === 'big' || active.size === 'small'),
     (file) => (activeKey === 'b' ? uploadB : uploadA).current?.(file),
   );
 
@@ -937,7 +1084,9 @@ function LinkDetailPanel({
         }
         if (aHas !== bHas) { setConfirmRevert(true); return; }
       }
-      await commitSave(await unfurlBeforeSave('a', cardA), null);
+      const ready = await unfurlBeforeSave('a', cardA);
+      // Card details are kept as typed until now: trimmed, and empty rows dropped.
+      await commitSave(isWallet ? { ...ready, style_json: writeLinkFields(ready.style_json, readLinkFields(ready.style_json)) } : ready, null);
     } finally {
       setSaving(false);
     }
@@ -980,7 +1129,15 @@ function LinkDetailPanel({
               the same height, buttons + pair center inside. The box never
               resizes, so switching size never shifts the menu below. */}
           <div className="relative w-full overflow-hidden" style={{ aspectRatio: '16 / 9' }}>
-          {isPair ? (
+          {linkStyle !== 'buttons' ? (
+            <StyledPreview
+              linkStyle={linkStyle}
+              theme={pageTheme}
+              number={numberOf(active.id)}
+              avatarUrl={avatarUrl}
+              item={{ ...active, label: previewLabel(active) || t('linksEditor.title') }}
+            />
+          ) : isPair ? (
             <>
               {/* Cards centered in the footprint; the caption floats at the
                   bottom so the cards stay vertically centered (not pushed up). */}
@@ -1219,6 +1376,7 @@ function LinkDetailPanel({
               a Large/Small choice. The underlying sizes stay big/small (cards)
               and medium/button (buttons); only labels + grouping change. Cards vs
               Buttons is still derived from the chosen size. */}
+          {!styled && (
           <div className="space-y-1.5">
             <p className="text-sm font-medium text-foreground">{t('linksEditor.style')}</p>
             <div className="grid grid-cols-2 gap-3">
@@ -1247,10 +1405,11 @@ function LinkDetailPanel({
               ))}
             </div>
           </div>
+          )}
           {/* Button shape is now GLOBAL — set in Design → Buttons. */}
 
           {/* Cards-only: a Big/Small with no image falls back to a button. */}
-          {sizeTab === 'cards' && (
+          {!styled && sizeTab === 'cards' && (
             <p
               aria-hidden={!((active.size === 'big' || active.size === 'small') && !active.image_url)}
               className={`text-sm text-[#C9A55C] ${
@@ -1310,8 +1469,8 @@ function LinkDetailPanel({
           {/* FIRST.RUN.1 — Subtitle, shown exactly when the live card paints one:
               a Large button, or a Large card with a picture whose title is
               shown. Small cards (pair mode) and Small buttons never paint one. */}
-          {!isPair && (active.size === 'medium'
-            || (active.size === 'big' && !!active.image_url && active.style_json?.hide_title !== true)) && (
+          {(styled ? isWallet : !isPair && (active.size === 'medium'
+            || (active.size === 'big' && !!active.image_url && active.style_json?.hide_title !== true))) && (
             <div className="space-y-1">
               <Label className="text-sm">{t('primaryCtaEditor.subtitle')}</Label>
               <ClearableInput
@@ -1326,10 +1485,35 @@ function LinkDetailPanel({
             </div>
           )}
 
+          {/* LINK.STYLE.1 — the short label at the end of the link's line. */}
+          {styled && (
+            <div className="space-y-1">
+              <Label className="text-sm">{t('linkStyle.rightLabel')}</Label>
+              <ClearableInput
+                data-testid="link-right-label"
+                value={active.badge || ''}
+                onChange={(e) => update('badge', e.target.value)}
+                onClear={() => update('badge', '')}
+                placeholder={tc(sample[activeKey]?.hints.badge) || undefined}
+                maxLength={LINK_LABEL_MAX}
+                className="h-10"
+              />
+            </div>
+          )}
+
+          {isWallet && (
+            <CardDetails
+              open={detailsOpen}
+              onToggle={() => setDetailsOpen((o) => !o)}
+              value={active.style_json?.fields}
+              onChange={(fields) => setStyleField('fields', fields as unknown as Record<string, unknown> | null)}
+            />
+          )}
+
           {/* IMG.FIT.3 — "Show title": a Large/Small card with a picture can
               paint no title (style_json.hide_title; absent = shown). The stored
               title is untouched; buttons always show their label, so no switch. */}
-          {(active.size === 'big' || active.size === 'small') && !!active.image_url && (
+          {!styled && (active.size === 'big' || active.size === 'small') && !!active.image_url && (
             <div className="flex items-center justify-between gap-3">
               <Label htmlFor="link-show-title" className="min-w-0 text-sm font-normal text-muted-foreground">
                 {t('linksEditor.showTitle')}
@@ -1353,9 +1537,14 @@ function LinkDetailPanel({
             const gradientOn = !!grad;
             // Cards fill from their image, so only buttons get a Background tab;
             // Border applies to both.
-            const tabs = isButtons
+            // LINK.STYLE.1: a wallet card has a background and no border; a row
+            // has neither.
+            const tabs = styled
+              ? (isWallet ? (['title', 'background'] as const) : (['title'] as const))
+              : isButtons
               ? (['title', 'background', 'border'] as const)
               : (['title', 'border'] as const);
+            const canGradient = styled ? isWallet : isButtons;
             const tab: 'title' | 'background' | 'border' =
               (tabs as readonly string[]).includes(colorTab) ? colorTab : 'title';
             const editingBg = tab === 'background';
@@ -1398,8 +1587,9 @@ function LinkDetailPanel({
                     </div>
 
                     {/* Gradient toggle (left, buttons) + border width slider (right). */}
+                    {(!styled || isWallet) && (
                     <div className="flex items-center gap-4">
-                      {isButtons && (
+                      {canGradient && (
                         <div className="flex shrink-0 items-center gap-2">
                           <span className="text-sm font-medium text-foreground">{t('linksEditor.colorGradient')}</span>
                           <Switch
@@ -1410,6 +1600,7 @@ function LinkDetailPanel({
                           />
                         </div>
                       )}
+                      {!styled && (
                       <div className="flex min-w-0 flex-1 items-center gap-2">
                         <span className="shrink-0 text-sm text-muted-foreground">{t('linksEditor.width').replace('{n}', String(borderWidth))}</span>
                         <Slider
@@ -1421,7 +1612,9 @@ function LinkDetailPanel({
                           className="flex-1 py-2"
                         />
                       </div>
+                      )}
                     </div>
+                    )}
 
                     {/* Inline picker for the active tab's color. */}
                     {editingBg && gradientOn ? (
@@ -1484,14 +1677,18 @@ function LinkDetailPanel({
           {/* Use link icon (buttons only) — Link.me style: a master toggle, then
               Platform glyph / profile Photo / a custom Upload. A custom image
               wins; Platform shows the Brand/White/Black color choice. */}
-          {sizeTab !== 'cards' && (() => {
+          {(styled ? isGrouped : sizeTab !== 'cards') && (() => {
             const iconSource = (active.style_json?.icon_source as string | undefined) || 'platform';
             const iconImage = active.style_json?.icon_image as string | undefined;
             // FIRST.RUN.1 — a button that carries a picture shows it in the icon
             // slot on the page, so here it reads as the chosen Photo.
-            const photo = iconImage || active.image_url || undefined;
+            // LINK.STYLE.1 — in a list, "Platform" is stored by name on a link
+            // that has a picture: the picture stays, and is not the icon.
+            const ownIcon = styled && !!active.style_json?.icon_source;
+            const photo = iconImage || (ownIcon ? undefined : active.image_url) || undefined;
             const on = iconSource !== 'none';
-            const isMedium = active.size === 'medium';
+            const isMedium = styled || active.size === 'medium';
+            const toPlatform = () => setButtonIcon({ icon_image: null, icon_source: styled && active.image_url ? 'platform' : null });
             const selected = photo ? 'photo' : 'platform';
             return (
               <div className="space-y-2.5">
@@ -1514,7 +1711,7 @@ function LinkDetailPanel({
                         renderTrigger={({ open, uploading }) => (
                           <div className="flex rounded-lg overflow-hidden border border-border">
                             {([
-                              { key: 'platform', label: t('linksEditor.platform'), click: () => setButtonIcon({ icon_image: null, icon_source: null }) },
+                              { key: 'platform', label: t('linksEditor.platform'), click: toPlatform },
                               { key: 'photo', label: uploading ? t('linksEditor.uploading') : t('linksEditor.photo'), click: open },
                             ] as const).map(({ key, label, click }) => (
                               <button
@@ -1540,7 +1737,7 @@ function LinkDetailPanel({
                         <span className="flex-1 truncate text-xs text-muted-foreground">{t('linksEditor.photoAdded')}</span>
                         <button
                           type="button"
-                          onClick={() => setButtonIcon({ icon_image: null })}
+                          onClick={() => (styled ? toPlatform() : setButtonIcon({ icon_image: null }))}
                           className="text-xs font-medium text-destructive hover:text-destructive/80"
                         >
                           {t('linksEditor.remove')}
@@ -1613,6 +1810,7 @@ function LinkDetailPanel({
               the section now carries the same `py-3 border-t` rhythm as its
               neighboring 18+ row, and the internal gap steps up 1.5 → 2 to
               match the sibling field groups. */}
+          {!styled && (
           <div data-testid="animations-section" className="py-3 border-t border-border space-y-2">
             <div className="flex items-center gap-2">
               <p className="text-sm font-medium text-foreground">{t('linksEditor.animations')}</p>
@@ -1642,6 +1840,7 @@ function LinkDetailPanel({
               </button>
             )}
           </div>
+          )}
         </div>
       </ScrollArea>
 
@@ -1798,10 +1997,20 @@ interface LinksEditorProps {
   /** ANIM.2: the page-level theme.buttons.animation — the value the per-item
    *  Inherit chip resolves to (labels + previews that chip). */
   pageAnimation?: string;
+  /** LINK.STYLE.1: the page's raw theme_json and which page is being edited —
+   *  the preview of a styled link takes the page's own colours. */
+  themeJson?: unknown;
+  activePageId?: PageId;
 }
 
-export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, directItemId, directNew, onDraftChange, avatarUrl, pageAnimation }: LinksEditorProps) {
+export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, directItemId, directNew, onDraftChange, avatarUrl, pageAnimation, themeJson, activePageId = 'page1' }: LinksEditorProps) {
   const { t } = useLanguage();
+  // LINK.STYLE.1: the block's stored title, and the style it gives at the
+  // owner's plan (what is saved, while the plan is still loading).
+  const { lookPlan } = usePlanLock();
+  const [blockTitle, setBlockTitle] = useState<string | null>(null);
+  const linkStyle = resolveLinkStyle(blockTitle, lookPlan);
+  const styled = linkStyle !== 'buttons';
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [items, setItems] = useState<LinkItem[]>([]);
@@ -1839,6 +2048,7 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
         .single();
 
       if (blockError) throw blockError;
+      setBlockTitle(blockData?.title ?? null);
 
       // Parse style config from title
       try {
@@ -1992,7 +2202,10 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
       } else {
         const existing = existingItems.find((ei) => ei.id === item.id);
         const orderIndex = existing ? existing.order_index : items.length;
-        const payload = buildItemPayload(item, orderIndex);
+        const payload: Partial<ReturnType<typeof buildItemPayload>> = buildItemPayload(item, orderIndex);
+        // LINK.STYLE.1: a size and a picture this panel does not show are not
+        // written, not even as the default an unset size loads as.
+        if (styled) { delete payload.size; delete payload.image_url; }
         const { data, error } = await supabase
           .from('block_items')
           .update(payload)
@@ -2126,14 +2339,25 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
     }
   };
 
+  // LINK.STYLE.1: in a new link style a Small card opens on its own — the half
+  // that was tapped, without its partner.
+  const detailItem = styled && editingInitialSlot === 'b' && editingPartner ? editingPartner : editingItem;
+  const numberOf = (id: string) => {
+    const at = items.findIndex((i) => i.id === id);
+    return (at < 0 ? items.length : at) + 1;
+  };
+
   const innerContent = (
     <>
-      {view === 'detail' && editingItem ? (
+      {view === 'detail' && detailItem ? (
         <LinkDetailPanel
-          key={editingItem.id}
-          item={editingItem}
-          partnerItem={editingPartner}
-          initialActiveSlot={editingInitialSlot}
+          key={styled ? `${linkStyle}:${detailItem.id}` : detailItem.id}
+          item={detailItem}
+          partnerItem={styled ? null : editingPartner}
+          initialActiveSlot={styled ? 'a' : editingInitialSlot}
+          linkStyle={linkStyle}
+          pageTheme={withEffectivePageStyle(getThemeWithDefaults(themeJson), themeJson, activePageId)}
+          numberOf={numberOf}
           isNew={isNewItem}
           blockStyle={styleConfig}
           onDraftChange={onDraftChange}
