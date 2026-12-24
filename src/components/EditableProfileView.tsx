@@ -106,7 +106,7 @@ import { ResponsiveImg } from '@/components/ResponsiveImg';
 import { coverOverflow, scaleBox, transformUrl, type SizesBox } from '@/lib/media-url';
 import { glidePxPerSec } from '@/lib/glide';
 import type { HeaderDraft } from '@/lib/header-draft';
-import { resolveLookWithDraft, twoToneColors } from '@/lib/page-look';
+import { isLookThemeWithheld, resolveLookWithDraft, twoToneColors } from '@/lib/page-look';
 import { createPortal } from 'react-dom';
 import { countSampleItems } from '@/lib/placeholder-item';
 import type { Plan } from '@/lib/entitlements';
@@ -197,6 +197,9 @@ interface EditableProfileViewProps {
 // hero band behind them samples light (see heroIsLight). Explicit theme
 // text_effect (nameFx) is spread after it and still wins.
 const NAME_SCRIM_SHADOW = '0 1px 2px rgba(0,0,0,0.65), 0 0 14px rgba(0,0,0,0.55)';
+// PREMIUM.TAB.1: the @handle's legibility shadow on the fallback page only
+// (see handleFallbackFx).
+const HANDLE_FALLBACK_SHADOW = '0 0 2px rgba(0,0,0,0.8), 0 1px 2px rgba(0,0,0,0.6)';
 function getNameFx(fx: any): React.CSSProperties {
   if (!fx || !fx.type || fx.type === 'none') return { textShadow: 'none' };
   if (fx.type === 'shadow') {
@@ -2761,6 +2764,20 @@ export function EditableProfileView({
   const nameFxType = (page.theme_json as any)?.typography?.text_effect?.type;
   const nameFxExplicit = !!nameFxType && nameFxType !== 'none';
   const nameScrimFx: React.CSSProperties = heroIsLight && !nameFxExplicit && !twoTone ? { textShadow: NAME_SCRIM_SHADOW } : {};
+  // PREMIUM.TAB.1 (the downgraded page): a page with a saved premium theme its
+  // plan does not get is drawn as the standard hero page, where a mid-tone page
+  // colour (orange) gives a white default @handle that does not read (3:1). On
+  // THAT page only the default handle gets a shadow. A page with no saved theme,
+  // a handle colour the creator picked, an explicit text effect and a full-screen
+  // page are all as they were, and nothing here moves or repaints the page.
+  const handleFallbackFx: React.CSSProperties =
+    !editMode && !isFullBleed && !chrome.isLight && !nameFxExplicit &&
+    !(headerConfig.handleColor && headerConfig.handleColor !== '#ffffff99') &&
+    isLookThemeWithheld(page.theme_json, visitorPlan) &&
+    theme.background?.type !== 'image' &&
+    1.05 / (relativeLuminance(theme.background?.solid_color || '#0e0c09') + 0.05) < 4.5
+      ? { textShadow: HANDLE_FALLBACK_SHADOW }
+      : {};
   // Same effect for the edit-mode name card, previewing the hub's in-progress
   // draft (L4) when there is one, else the saved value.
   const editNameFx: React.CSSProperties = getNameFx(
@@ -3067,6 +3084,7 @@ export function EditableProfileView({
                       textShadow: 'none',
                       ...nameFx,
                       ...nameScrimFx,
+                      ...handleFallbackFx,
                       margin: 0,
                       // Beside: on the name's line, so the name→handle gap does not apply.
                       marginTop: handleBeside || roleText || iconsBeside ? 0 : headerSpacing.nameHandle,

@@ -14,7 +14,7 @@
 // TL.ONB.STAGE.2: every editing callback is OPTIONAL and the chrome is
 // switchable, so a read-only caller (onboarding) mounts the same stage with
 // no handlers. Every default reproduces the editor's output exactly.
-import { useState, useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { DEVICE_PRESETS, resolveDevicePreset } from '@/lib/device-presets';
 import { useLanguage } from '@/hooks/useLanguage';
 import { EditableProfileView } from '@/components/EditableProfileView';
@@ -87,6 +87,11 @@ export interface EditorStageProps {
   /** Seeds the preview mode. The editor boots into 'edit'; onboarding shows the visitor view.
    *  EDITOR.LINK.1: nothing in the bar flips it any more — it is whatever the caller seeds. */
   initialMode?: 'edit' | 'visitor';
+  /** PREMIUM.TAB.1 — a try-on (Editor.tsx owns it). While set, the frame shows
+   *  the VISITOR view of this page, with these blocks, at this plan, and `bar`
+   *  pinned to the frame's bottom. The saved props above are not touched, and
+   *  no unsaved draft is mixed in. */
+  tryOn?: { page: Tables<'pages'>; blocks: BlockWithItems[]; plan: Plan; bar: ReactNode } | null;
 }
 
 export function EditorStage({
@@ -119,6 +124,7 @@ export function EditorStage({
   leftClass = 'left-64',
   chrome,
   initialMode = 'edit',
+  tryOn = null,
 }: EditorStageProps) {
   const { t } = useLanguage();
 
@@ -145,7 +151,26 @@ export function EditorStage({
   // control that flips it, so the mode is the one the caller seeded (sign-up on a
   // computer, and Editor.tsx's test-only ?view=visitor).
   const [previewMode] = useState<'edit' | 'visitor'>(initialMode);
-  const isVisitor = previewMode === 'visitor';
+  // PREMIUM.TAB.1: a try-on is the visitor view of the page it carries.
+  const isVisitor = previewMode === 'visitor' || !!tryOn;
+  const shownPage = tryOn?.page ?? page;
+  const shownPlan = tryOn ? tryOn.plan : visitorPlan;
+  const shownHeaderDraft = tryOn ? null : headerDraft;
+  // The try-on bar is pinned to the bottom of the frame, OUTSIDE the scroller
+  // (WebKit misplaces a sticky child of a scroller under the stage's scale), and
+  // a spacer of its height ends the scroller so the page's end scrolls clear.
+  const tryOnBarRef = useRef<HTMLDivElement>(null);
+  const [tryOnBarHeight, setTryOnBarHeight] = useState(0);
+  const tryingOn = !!tryOn;
+  useLayoutEffect(() => {
+    const el = tryOnBarRef.current;
+    if (!el) { setTryOnBarHeight(0); return; }
+    const read = () => setTryOnBarHeight(el.offsetHeight);
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [tryingOn]);
 
   // ── EDITOR.LINK.1: fitting the top bar ──
   // The group is centred and nothing wraps. The pill's link text is the only
@@ -185,10 +210,10 @@ export function EditorStage({
   // the visitor preview shows page 1 too (the editor holds only the selected
   // page's blocks, so it switches pages rather than borrowing another's).
   useEffect(() => {
-    if (isVisitor && visitorPlan && selectedMode === 'page2' && visiblePageCount(visitorPlan, 2) < 2) {
+    if (isVisitor && shownPlan && selectedMode === 'page2' && visiblePageCount(shownPlan, 2) < 2) {
       onModeChange('page1');
     }
-  }, [isVisitor, visitorPlan, selectedMode, onModeChange]);
+  }, [isVisitor, shownPlan, selectedMode, onModeChange]);
 
   useEffect(() => {
     try { localStorage.setItem(devicePrefKey, deviceId); } catch { /* storage disabled */ }
@@ -364,13 +389,13 @@ export function EditorStage({
             (z-[15], under this z-50) stay clickable through it. */}
         <PublicHeader
           position="absolute"
-          name={headerDraft?.displayName ?? (page.display_name || page.handle)}
+          name={shownHeaderDraft?.displayName ?? (page.display_name || page.handle)}
           scrollHost={frameScrollEl}
-          isFullBleed={resolveEffectivePageStyle(page.theme_json, selectedMode) === 'full_bleed'}
+          isFullBleed={resolveEffectivePageStyle(shownPage.theme_json, selectedMode) === 'full_bleed'}
           onSaveContact={isVisitor ? () => {} : undefined}
           // EDITOR.LINK.1 — the hub's "Show Save contact button" previews here
           // before Save: the draft's look over the saved one, like the canvas.
-          showSaveContact={resolveLookWithDraft(page.theme_json, headerDraft, selectedMode).saveContact !== 'off'}
+          showSaveContact={resolveLookWithDraft(shownPage.theme_json, shownHeaderDraft, selectedMode).saveContact !== 'off'}
           // TL.HDR.OVL.1 — no inset: the edit overlays sit below the header, so add-contact keeps its live position in both modes.
         />
         <div
@@ -388,13 +413,13 @@ export function EditorStage({
               (previewBlocks/headerDraft/themeDraft) still flow, so unsaved
               drafts remain visible in visitor mode. */}
           <EditableProfileView
-            page={page}
-            blocks={isVisitor ? visitorBlocks : editBlocks}
-            headerDraft={headerDraft}
-            themeDraft={themeDraft}
+            page={shownPage}
+            blocks={tryOn ? tryOn.blocks : isVisitor ? visitorBlocks : editBlocks}
+            headerDraft={shownHeaderDraft}
+            themeDraft={tryOn ? null : themeDraft}
             editMode={!isVisitor}
             showBranding={showBranding}
-            visitorPlan={isVisitor ? visitorPlan : undefined}
+            visitorPlan={isVisitor ? shownPlan : undefined}
             onOutboundClick={isVisitor ? onVisitorOutbound : undefined}
             onBlockEdit={onBlockEdit}
             onBlockToggle={onBlockToggle}
@@ -413,7 +438,17 @@ export function EditorStage({
             onSuggestAi={onSuggestAi}
             onItemsReorder={onItemsReorder}
           />
+          {/* PREMIUM.TAB.1: room for the try-on bar, so the page's own end
+              scrolls clear of it. */}
+          {tryOn && <div aria-hidden="true" style={{ height: tryOnBarHeight }} />}
         </div>
+        {/* PREMIUM.TAB.1: the try-on bar, on the frame's bottom edge (the frame
+            clips it to its round corners). */}
+        {tryOn && (
+          <div ref={tryOnBarRef} className="absolute inset-x-0 bottom-0 z-[60]">
+            {tryOn.bar}
+          </div>
+        )}
       </div>
     </div>
   </div>

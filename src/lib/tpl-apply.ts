@@ -40,9 +40,10 @@
 //    applyTemplate does to existing primary_cta/links blocks. We source the
 //    block ids from our own insert().select() (race-free) rather than re-fetching.
 
-import type { Database } from '@/integrations/supabase/types';
+import type { Database, Json } from '@/integrations/supabase/types';
 import { resolveTplVariant, type TplPreset } from '@/lib/tpl-presets';
 import { builtInDesignTypography } from '@/lib/theme-defaults';
+import { clearLook } from '@/lib/page-look';
 import { PAGE_SINGLETON_TYPES } from '@/lib/default-blocks';
 
 type BlocksInsert = Database['public']['Tables']['blocks']['Insert'];
@@ -193,9 +194,11 @@ export async function applyTplPreset(opts: TplApplyOptions, deps: TplApplyDeps =
     // the name's own font stays the creator's.
     const incoming = stripPreservedThemeKeys(theme);
     if (incoming.typography) incoming.typography = builtInDesignTypography(incoming.typography, existing.typography);
+    // PREMIUM.TAB.1: a Layout is a whole designed page, so it takes a premium
+    // theme's look record off with it (the block styles go with the blocks below).
     const { error: themeErr } = await client
       .from('pages')
-      .update({ theme_json: { ...existing, ...incoming } })
+      .update({ theme_json: clearLook({ ...existing, ...incoming }) as unknown as Json })
       .eq('id', pageId);
     if (themeErr) throw themeErr;
 

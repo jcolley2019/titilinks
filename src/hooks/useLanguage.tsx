@@ -181,6 +181,20 @@ export const translations: Record<Language, Record<string, string>> = {
     // (the legacy theme templates).
     'templateGallery.tab.layouts': 'Layouts',
     'templateGallery.tab.styles': 'Styles',
+    // PREMIUM.TAB.1 — the Premium tab, a premium theme's screen and its try-on.
+    // A theme's name ("Poster") is a product name: it is not translated.
+    'templateGallery.tab.premium': 'Premium',
+    'premium.proHint': 'Premium themes come with Pro. You can try one on your page before you upgrade.',
+    'premium.cartel.desc': 'Big name, two-color photo',
+    'premium.examples': 'Examples',
+    'premium.example.musician': 'Musician',
+    'premium.example.creator': 'Creator',
+    'premium.example.athlete': 'Athlete',
+    'premium.example.shop': 'Shop',
+    'premium.note': 'Tap an example to try its colors on your page. Your own photo, links and words stay, and you can change the colors anytime in Design.',
+    'premium.appliedToast': '{name} applied — backup saved in Snapshots',
+    'premium.planError': "Couldn't check your plan. Try again.",
+    'premium.tryingLine': 'Trying {name} on your page. Nothing is saved yet.',
     // ES.FIX.1 STEP 1c: category chips + template descriptions are keyed here and
     // resolved via t() at the render site. template-gallery.ts stores these keys
     // in its label/description fields. Template proper NAMES stay English (product
@@ -2215,6 +2229,19 @@ export const translations: Record<Language, Record<string, string>> = {
     // TplPreset) vs Estilos (las plantillas de tema heredadas).
     'templateGallery.tab.layouts': 'Diseños',
     'templateGallery.tab.styles': 'Estilos',
+    // PREMIUM.TAB.1 — la pestaña Premium, la pantalla de un tema y su prueba.
+    'templateGallery.tab.premium': 'Premium',
+    'premium.proHint': 'Los temas Premium vienen con Pro. Puedes probar uno en tu página antes de mejorar tu plan.',
+    'premium.cartel.desc': 'Nombre grande, foto a dos colores',
+    'premium.examples': 'Ejemplos',
+    'premium.example.musician': 'Músico',
+    'premium.example.creator': 'Creadora',
+    'premium.example.athlete': 'Atleta',
+    'premium.example.shop': 'Tienda',
+    'premium.note': 'Toca un ejemplo para probar sus colores en tu página. Tu foto, tus enlaces y tus textos se quedan, y puedes cambiar los colores cuando quieras en Personaliza tu perfil.',
+    'premium.appliedToast': '{name} aplicado — copia de seguridad guardada en Instantáneas',
+    'premium.planError': 'No pudimos comprobar tu plan. Inténtalo de nuevo.',
+    'premium.tryingLine': 'Probando {name} en tu página. Aún no se guarda nada.',
     // ES.FIX.1 STEP 1c: Spanish for the category chips + template descriptions.
     // Template proper NAMES stay English (product names). 'Playlist', 'Marketing'
     // and 'Influencer' are accepted ES loanwords.

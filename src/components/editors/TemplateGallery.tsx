@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
-import { Smartphone, Sparkles, Shirt, Star, Dumbbell, TrendingUp, Music, Store, Square, Flame } from 'lucide-react';
+import { Smartphone, Sparkles, Shirt, Star, Dumbbell, TrendingUp, Music, Store, Square, Flame, ChevronRight } from 'lucide-react';
 import {
   TEMPLATE_CATEGORIES,
   TEMPLATES,
@@ -13,8 +13,9 @@ import {
 import { TPL_PRESETS, TPL_CATEGORIES, type TplCategory, type TplPreset } from '@/lib/tpl-presets';
 import { resetItemAppearanceStyleJson, stripPreservedThemeKeys } from '@/lib/tpl-apply';
 import { resolveEffectivePageStyle } from '@/lib/surface';
+import { clearLookTheme } from '@/lib/page-look';
 import { builtInDesignTypography, type PageId, type PageStyle, type BlockStyleConfig } from '@/lib/theme-defaults';
-import type { Tables } from '@/integrations/supabase/types';
+import type { Json, Tables } from '@/integrations/supabase/types';
 import { cn } from '@/lib/utils';
 import { captureSnapshot } from '@/lib/snapshots';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -22,6 +23,13 @@ import { useLanguage } from '@/hooks/useLanguage';
 // PageSetupWizard reuses them (reuse, not fork). ApplyButton is re-imported here
 // because HoverApplyOverlay / TouchApplyBar below still render it.
 import { LayoutPreview, ApplyButton, useApplyLayout } from './gallery-shared';
+import { PREMIUM_THEMES, premiumRefusalFor } from '@/lib/premium-themes';
+import { useEntitlements } from '@/hooks/useEntitlements';
+import { PlanLockTag } from '@/components/PlanLock';
+import { premiumPicture } from './premium-pictures';
+
+/** The gallery's tabs. 'premium' exists only where `onOpenPremium` is handed in. */
+export type GalleryTab = 'layouts' | 'styles' | 'premium';
 
 interface TemplateGalleryProps {
   pageId: string;
@@ -31,6 +39,12 @@ interface TemplateGalleryProps {
   modeId?: string | null;
   activePageId?: PageId;
   themeJson?: unknown;
+  // PREMIUM.TAB.1: the hub's gallery hands this in and gets the third tab,
+  // Premium; a card's tap calls it with the theme's id and the hub opens that
+  // theme's screen. Without it (the copy inside DesignEditor) there are two tabs.
+  onOpenPremium?: (themeId: string) => void;
+  /** The tab shown on mounting ('premium' when coming back from a theme's screen). */
+  initialTab?: GalleryTab;
 }
 
 // TPL.3b TASK 2: on a full-bleed photo page an opaque button hides the photo, so
@@ -138,12 +152,18 @@ function TouchApplyBar({
   );
 }
 
-export function TemplateGallery({ pageId, onApply, modeId, activePageId, themeJson }: TemplateGalleryProps) {
-  const { t } = useLanguage();
+export function TemplateGallery({ pageId, onApply, modeId, activePageId, themeJson, onOpenPremium, initialTab }: TemplateGalleryProps) {
+  const { t, language } = useLanguage();
   // TPL.3: the gallery splits into two tabs. Layouts (default) = TplPreset
   // compositions applied via applyTplPreset; Styles = the legacy theme templates,
   // behavior byte-identical to before.
-  const [tab, setTab] = useState<'layouts' | 'styles'>('layouts');
+  // PREMIUM.TAB.1: and a third, Premium, where the caller opens premium themes.
+  const tabs: readonly GalleryTab[] = onOpenPremium ? ['layouts', 'styles', 'premium'] : ['layouts', 'styles'];
+  const [tab, setTab] = useState<GalleryTab>(initialTab && tabs.includes(initialTab) ? initialTab : 'layouts');
+  // The PRO pill shows only once the plan is read and has no premium themes:
+  // never while it loads, and never on a failed read.
+  const { plan, status: planStatus } = useEntitlements();
+  const premiumLocked = premiumRefusalFor({ status: planStatus, plan }) === 'free';
 
   // ── Styles tab state (unchanged behavior) ──────────────────────────────────
   const [selectedCategory, setSelectedCategory] = useState<TemplateCategory>('all');
@@ -256,9 +276,11 @@ export function TemplateGallery({ pageId, onApply, modeId, activePageId, themeJs
       // and the name's own font stays the creator's.
       nextTheme.typography = builtInDesignTypography(template.theme.typography, existing.typography);
 
+      // PREMIUM.TAB.1: a Style changes colours and buttons only, so of a premium
+      // theme's look it clears just the name (the theme's own lettering).
       const { error: pageError } = await supabase
         .from('pages')
-        .update({ theme_json: nextTheme })
+        .update({ theme_json: clearLookTheme(nextTheme) as unknown as Json })
         .eq('id', pageId);
 
       if (pageError) throw pageError;
@@ -374,7 +396,7 @@ export function TemplateGallery({ pageId, onApply, modeId, activePageId, themeJs
       {/* TPL.3: Layouts / Styles tab header — full-width segmented control,
           panel-friendly (mirrors the LinksEditor color-tab bar). */}
       <div className="flex rounded-lg overflow-hidden border border-border">
-        {(['layouts', 'styles'] as const).map((key) => (
+        {tabs.map((key) => (
           <button
             key={key}
             type="button"
@@ -382,15 +404,51 @@ export function TemplateGallery({ pageId, onApply, modeId, activePageId, themeJs
             onClick={() => setTab(key)}
             className={cn(
               'flex-1 py-2 text-sm font-medium transition-colors',
+              // The pill rides inside the tab, on the word's own line: the tab
+              // keeps its height, and at 360 it takes the room it needs from
+              // the other two (a flex item never shrinks below its content).
+              key === 'premium' && 'inline-flex items-center justify-center gap-1.5 whitespace-nowrap px-1.5',
               tab === key ? 'bg-secondary text-foreground' : 'text-muted-foreground'
             )}
           >
-            {t(key === 'layouts' ? 'templateGallery.tab.layouts' : 'templateGallery.tab.styles')}
+            {t(`templateGallery.tab.${key}`)}
+            {key === 'premium' && premiumLocked && <PlanLockTag hint={t('premium.proHint')} />}
           </button>
         ))}
       </div>
 
-      {tab === 'layouts' ? (
+      {tab === 'premium' && onOpenPremium ? (
+        // PREMIUM.TAB.1: no category chips, and two cards a row at every width.
+        // A card is one button that opens the theme's screen: no hover overlay
+        // and no Apply bar, the same on touch and with a mouse.
+        <div data-testid="premium-grid" className="grid grid-cols-2 gap-3">
+          {PREMIUM_THEMES.map((theme) => (
+            <button
+              key={theme.id}
+              type="button"
+              data-testid={`premium-card-${theme.id}`}
+              onClick={() => onOpenPremium(theme.id)}
+              className="min-w-0 overflow-hidden rounded-xl border border-border bg-card text-left"
+            >
+              <img
+                src={premiumPicture(theme.id, theme.examples[0].id, language)}
+                alt=""
+                width={480}
+                height={854}
+                className="block aspect-[9/16] h-auto w-full object-cover object-top"
+              />
+              <span className="block p-2.5">
+                <span className="flex items-center gap-1.5">
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{theme.name}</span>
+                  {premiumLocked && <PlanLockTag hint={t('premium.proHint')} />}
+                  <ChevronRight className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
+                </span>
+                <span className="block truncate text-xs text-muted-foreground">{t(theme.descKey)}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : tab === 'layouts' ? (
         <>
           {/* Layout category chips: leading "All" + TPL_CATEGORIES. Reuses the
               Styles chip styling; icons omitted (optional per brick). */}

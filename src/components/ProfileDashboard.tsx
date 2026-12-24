@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   X,
@@ -76,7 +76,9 @@ import { DesktopViewEditor } from '@/components/editors/DesktopViewEditor';
 import { FontsEditor } from '@/components/editors/FontsEditor';
 import { BrandKitEditor } from '@/components/editors/BrandKitEditor';
 import { DesignEditor } from '@/components/editors/DesignEditor';
-import { TemplateGallery } from '@/components/editors/TemplateGallery';
+import { TemplateGallery, type GalleryTab } from '@/components/editors/TemplateGallery';
+import { PremiumThemeScreen } from '@/components/editors/PremiumTheme';
+import { premiumThemeById, type PremiumChoice } from '@/lib/premium-themes';
 import { PageSetupWizard, type WizardResume } from '@/components/editors/PageSetupWizard';
 import type { ChecklistRoute } from '@/lib/ais-checklist';
 import type { BlockWithItems } from '@/components/blocks/types';
@@ -168,6 +170,15 @@ interface ProfileDashboardProps {
   // LIVE.THEME.1 (L5): pass-through for the theme editor's draft stream.
   // Typed unknown to match this component's themeJson convention.
   onThemeDraftChange?: (draft: unknown) => void;
+  /** PREMIUM.TAB.1 — "Preview" on a premium theme's screen: the caller shows
+   *  this theme and example on the creator's own page (a try-on, nothing
+   *  saved). The panel closes itself right after. */
+  onPremiumPreview?: (choice: PremiumChoice) => void;
+  /** PREMIUM.TAB.1 — set by the caller when a try-on's Back reopens the panel:
+   *  it opens on that theme's screen with that example selected, then reports
+   *  it handled so opening the panel any other way lands on its home list. */
+  premiumResume?: PremiumChoice | null;
+  onPremiumResumeHandled?: () => void;
   themeJson: unknown;
   displayName?: string;
   /** TL.HANDLE.2 — the page's current handle, seeds the hub's Username field. */
@@ -517,6 +528,9 @@ export function ProfileDashboard({
   onTitleDraftChange,
   onHeaderDraftChange,
   onThemeDraftChange,
+  onPremiumPreview,
+  premiumResume = null,
+  onPremiumResumeHandled,
   onGalleryDraftChange,
   onEventsDraftChange,
   themeJson,
@@ -548,6 +562,12 @@ export function ProfileDashboard({
   const videoInputRef = useRef<HTMLInputElement>(null);
   const [designOpen, setDesignOpen] = useState(false);
   const [galleryOpen, setGalleryOpen] = useState(false);
+  // PREMIUM.TAB.1: a premium theme's own screen, one step inside the gallery
+  // (theme + selected example), and the tab the gallery shows when Back returns
+  // to it.
+  const [premiumOpen, setPremiumOpen] = useState<PremiumChoice | null>(null);
+  const [galleryTab, setGalleryTab] = useState<GalleryTab>('layouts');
+  const premiumTheme = premiumOpen ? premiumThemeById(premiumOpen.themeId) : undefined;
   // AIS.0: the "Set up my page" guided wizard sub-panel (My Links group).
   const [pageSetupOpen, setPageSetupOpen] = useState(false);
   // AIS.0b: the wizard is a ternary branch, so routing out of it unmounts it and
@@ -700,6 +720,8 @@ export function ProfileDashboard({
     setEntryMode('add');
     setDesignOpen(false);
     setGalleryOpen(false);
+    setPremiumOpen(null);
+    setGalleryTab('layouts');
     setPageSetupOpen(false);
     setVideoProfileOpen(false);
     setNameFxOpen(false);
@@ -713,6 +735,17 @@ export function ProfileDashboard({
     setPendingPreset(null);
     onClose();
   };
+
+  // PREMIUM.TAB.1: a try-on's Back reopens the panel on the theme's screen, the
+  // same example selected. Before paint, so the home list never flashes.
+  useLayoutEffect(() => {
+    if (!open || !premiumResume) return;
+    setGalleryOpen(true);
+    setGalleryTab('premium');
+    setPremiumOpen(premiumResume);
+    onPremiumResumeHandled?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, premiumResume]);
 
   const handleVideoUpload = async (file: File) => {
     if (!user) return;
@@ -1892,10 +1925,22 @@ export function ProfileDashboard({
                   </button>
                   <h2 className="text-lg font-bold text-white">{t('dashboard.pageSetup')}</h2>
                 </>
+              ) : galleryOpen && premiumOpen && premiumTheme ? (
+                // PREMIUM.TAB.1: back returns to the gallery, on its Premium tab.
+                <>
+                  <button
+                    data-testid="premium-screen-back"
+                    onClick={() => setPremiumOpen(null)}
+                    className="text-white/60 hover:text-white transition-colors"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                  <h2 className="text-lg font-bold text-white">{premiumTheme.name}</h2>
+                </>
               ) : galleryOpen ? (
                 <>
                   <button
-                    onClick={() => setGalleryOpen(false)}
+                    onClick={() => { setGalleryOpen(false); setGalleryTab('layouts'); }}
                     className="text-white/60 hover:text-white transition-colors"
                   >
                     <ChevronLeft className="h-5 w-5" />
@@ -2745,9 +2790,34 @@ export function ProfileDashboard({
                     heroVideoUrl={heroVideoUrl}
                   />
                 </div>
+              ) : galleryOpen && premiumOpen && premiumTheme ? (
+                <PremiumThemeScreen
+                  pageId={pageId}
+                  activePageId={activePageId}
+                  theme={premiumTheme}
+                  exampleId={premiumOpen.exampleId}
+                  onExampleChange={(exampleId) => setPremiumOpen({ themeId: premiumTheme.id, exampleId })}
+                  onPreview={() => { onPremiumPreview?.(premiumOpen); handleClose(); }}
+                  // Applied: close the panel, so the creator sees the page.
+                  onApplied={() => { onRefresh(); handleClose(); }}
+                  onRefresh={onRefresh}
+                />
               ) : galleryOpen ? (
                 <div className="dark text-foreground px-4 pb-8">
-                  <TemplateGallery pageId={pageId} onApply={onRefresh} modeId={modeId} activePageId={activePageId} themeJson={themeJson} />
+                  <TemplateGallery
+                    pageId={pageId}
+                    onApply={onRefresh}
+                    modeId={modeId}
+                    activePageId={activePageId}
+                    themeJson={themeJson}
+                    initialTab={galleryTab}
+                    onOpenPremium={(themeId) => {
+                      const theme = premiumThemeById(themeId);
+                      if (!theme) return;
+                      setGalleryTab('premium');
+                      setPremiumOpen({ themeId: theme.id, exampleId: theme.examples[0].id });
+                    }}
+                  />
                 </div>
               ) : designOpen ? (
                 // Height-filling column: the editor inside claims the full

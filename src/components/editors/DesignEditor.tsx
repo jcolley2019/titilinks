@@ -24,6 +24,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { builtInDesignTypography, getThemeWithDefaults, THEME_PRESETS, type ThemeJson, type PageId } from '@/lib/theme-defaults';
 import { captureSnapshot } from '@/lib/snapshots';
+import { clearLookTheme } from '@/lib/page-look';
 import { withEffectivePageStyle } from '@/lib/surface';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
@@ -173,7 +174,11 @@ export function DesignEditor({ pageId, themeJson, onUpdate, displayName, bio, av
     markClean(saved);
   }, [themeJson]);
 
-  const saveTheme = async (newTheme: ThemeJson) => {
+  // PREMIUM.TAB.1: `appliedPreset` = this save applies one of the built-in
+  // presets (a preset card, or Reset, which is the first of them). A preset
+  // changes colours and buttons only, so of a premium theme's look it clears
+  // just the name. An ordinary Save keeps the whole record.
+  const saveTheme = async (newTheme: ThemeJson, appliedPreset = false) => {
     try {
       // TL.PLAN.ENFORCE.4: a save writes back whatever the creator saved,
       // page-level buttons.animation included, on every plan — the plan never
@@ -181,7 +186,8 @@ export function DesignEditor({ pageId, themeJson, onUpdate, displayName, bio, av
       // gateThemeForVisitor); the owner sees it locked (usePlanLock).
       // Merge over the existing raw json so keys the theme editor doesn't
       // manage (headerConfig, headerCardOrder, avatar_url_page2, pages) survive.
-      const extras = (themeJson && typeof themeJson === 'object') ? (themeJson as Record<string, unknown>) : {};
+      const raw = (themeJson && typeof themeJson === 'object') ? (themeJson as Record<string, unknown>) : {};
+      const extras = appliedPreset ? clearLookTheme(raw) : raw;
       const { error } = await supabase
         .from('pages')
         .update({ theme_json: { ...extras, ...JSON.parse(JSON.stringify(newTheme)) } })
@@ -224,7 +230,7 @@ export function DesignEditor({ pageId, themeJson, onUpdate, displayName, bio, av
         // the name goes back to its default font.
         typography: builtInDesignTypography(d.typography),
       };
-      saveTheme(newTheme);
+      saveTheme(newTheme, true);
       return newTheme;
     });
   };
@@ -342,7 +348,7 @@ export function DesignEditor({ pageId, themeJson, onUpdate, displayName, bio, av
                   onClick={() => {
                     const next = { ...preset.theme, typography: builtInDesignTypography(preset.theme.typography) };
                     setTheme(next);
-                    saveTheme(next);
+                    saveTheme(next, true);
                   }}
                   className="relative p-3 rounded-lg border border-border hover:border-primary/50 transition-all text-left group"
                 >

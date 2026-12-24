@@ -17,7 +17,8 @@
 // unknown or wrongly typed option value all resolve as absent.
 //
 // This module is the ONLY reader of theme_json.look (guard LOOK-ONE-READER),
-// and writeLookOptions below is its only writer (TP.F4).
+// and its only writer: writeLookOptions below (TP.F4), and writeLookTheme,
+// clearLook and clearLookTheme for a whole premium theme (PREMIUM.TAB.1).
 // Render, editor, gate and fallback all go through resolveLook (page-level
 // options) or resolveLookOption (an option stored on a block or a link). It
 // reads the RAW theme_json: getThemeWithDefaults drops keys it does not know,
@@ -382,6 +383,18 @@ export function resolveLook(themeJson: unknown, activePageId: PageId, plan?: str
   return out as ResolvedLook;
 }
 
+/**
+ * PREMIUM.TAB.1 — true when the page has a saved premium theme that `plan`
+ * does not get: the page a downgraded owner's visitors are served (the
+ * fallback). No plan (`undefined`, the owner's canvas: what is saved) is never
+ * withheld, and neither is a page with no saved theme.
+ */
+export function isLookThemeWithheld(themeJson: unknown, plan?: string | null): boolean {
+  if (plan === undefined || can(plan, 'premiumThemes')) return false;
+  const record = isObj(themeJson) && isObj(themeJson.look) && themeJson.look.v === LOOK_VERSION ? themeJson.look : null;
+  return !!record && (LOOK_THEMES as readonly unknown[]).includes(record.theme);
+}
+
 // ── The two colours (POSTER.LOOK.1) ─────────────────────────────────────────
 
 const HEX = /#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![0-9a-f])/i;
@@ -458,6 +471,55 @@ export function writeLookOptions(themeJson: unknown, patch: LookOptionsPatch | n
     next.look = { v: LOOK_VERSION, ...kept, options };
   }
   return next;
+}
+
+// ── A premium theme's record (PREMIUM.TAB.1) ────────────────────────────────
+
+/**
+ * The record a premium theme writes when it is applied
+ * (src/lib/premium-themes.ts): `{ v: 1, theme, options }`. Returns a NEW
+ * theme_json; `themeJson` is never mutated.
+ *
+ * The options are REPLACED, not merged: whatever look the page carried before
+ * (options and palette) is gone, and `options` goes through writeLookOptions'
+ * own rules — only keys whose home is `{ at: 'look' }` and values the table
+ * allows; a value equal to today's is not stored. Every other theme_json key
+ * is carried over untouched.
+ */
+export function writeLookTheme(themeJson: unknown, theme: LookThemeId, options: LookOptionsPatch | null | undefined): Obj {
+  const { look: _replaced, ...rest } = isObj(themeJson) ? themeJson : {};
+  const written = writeLookOptions(rest, options);
+  const record = isObj(written.look) ? written.look : null;
+  return { ...written, look: { v: LOOK_VERSION, theme, options: record && isObj(record.options) ? record.options : {} } };
+}
+
+/**
+ * theme_json with no look record at all: what applying a free Layout leaves (a
+ * Layout is a whole designed page, THEME.PREMIUM.3 plan, section B). Returns
+ * `themeJson` itself when it carries none.
+ */
+export function clearLook(themeJson: unknown): Obj {
+  if (!isObj(themeJson)) return {};
+  if (!('look' in themeJson)) return themeJson;
+  const { look: _dropped, ...rest } = themeJson;
+  return rest;
+}
+
+/**
+ * theme_json without its premium theme's NAME: what applying a free Style or
+ * one of the Design editor's presets leaves. Those change colours and buttons
+ * only, so the options and the palette stay; the theme's own lettering, which
+ * hangs on the name, goes. A record left with nothing in it is removed. Returns
+ * `themeJson` itself when there is no name to clear.
+ */
+export function clearLookTheme(themeJson: unknown): Obj {
+  if (!isObj(themeJson)) return {};
+  const record = isObj(themeJson.look) ? themeJson.look : null;
+  if (!record || !('theme' in record)) return themeJson;
+  const { look: _prior, ...rest } = themeJson;
+  const { theme: _name, ...kept } = record;
+  const empty = !(isObj(kept.options) && Object.keys(kept.options).length > 0) && kept.palette === undefined;
+  return empty ? rest : { ...rest, look: kept };
 }
 
 /**

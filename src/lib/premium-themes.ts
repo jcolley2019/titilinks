@@ -1,0 +1,338 @@
+// PREMIUM.TAB.1 — the premium themes a creator applies from the Template
+// Gallery's Premium tab: the registry, what applying one writes, and the apply
+// path itself.
+//
+// A premium theme is a whole look written BY VALUE into what already exists
+// (THEME.PREMIUM.3 plan, section B): theme_json.look, the colours and font in
+// background / buttons / typography, the active page's style, and the display
+// style of the page's links and events blocks. Nothing here is read back at
+// render time, so a later change to a theme's defaults can never restyle a live
+// page behind its owner's back.
+//
+// One theme today: 'cartel', shown as "Poster". The other five are entries to
+// add to PREMIUM_THEMES; nothing else in this file names a theme.
+//
+// The two builders are pure, and the Preview (Editor.tsx's try-on) hands their
+// result straight to the visitor view, so a preview is exactly what Apply saves.
+// applyPremiumTheme carries the plan check INSIDE it: no caller can skip it.
+//
+// No React. The supabase client and captureSnapshot are loaded lazily (the
+// tpl-apply.ts pattern), so this module imports under tsx:
+// scripts/premium-themes.test.mjs.
+
+import { can } from '@/lib/entitlements';
+import { parseEventsBlockConfig, withEventsLook, type EventsDisplay } from '@/lib/event-fields';
+import { writeLinkStyle, type LinkStyle } from '@/lib/link-styles';
+import { resolveLook, writeLookTheme, type LookOptionsPatch, type LookThemeId } from '@/lib/page-look';
+import type { PageId, PageStyle } from '@/lib/theme-defaults';
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** One example of a theme: a colour pair, and nothing else. */
+export interface PremiumExample {
+  id: string;
+  /** useLanguage key of the example's name ("Musician"). */
+  nameKey: string;
+  /** The page background. */
+  tint: string;
+  /** The text and the button fill. */
+  ink: string;
+}
+
+export interface PremiumTheme {
+  /** The name stored in theme_json.look.theme. */
+  id: LookThemeId;
+  /** What creators see. A product name: the same in every language. */
+  name: string;
+  /** useLanguage key of the card's one line. */
+  descKey: string;
+  /** theme_json.look.options, whole. */
+  options: LookOptionsPatch;
+  /** The page font and the name's font (a catalog key). */
+  font: string;
+  /** The ACTIVE page's style. */
+  pageStyle: PageStyle;
+  /** How every links block and every events block of the page is drawn. */
+  linkStyle: LinkStyle;
+  eventsDisplay: EventsDisplay;
+  /** The first example is the one a screen opens on. */
+  examples: readonly PremiumExample[];
+}
+
+export const PREMIUM_THEMES: readonly PremiumTheme[] = [
+  {
+    id: 'cartel',
+    name: 'Poster',
+    descKey: 'premium.cartel.desc',
+    options: {
+      photoTreatment: 'twoTone',
+      namePlacement: 'photo',
+      nameAlign: 'left',
+      nameScale: 'poster',
+      lettering: 'caps',
+      roleLine: 'beside',
+      iconsPlacement: 'beside',
+    },
+    font: 'barlow',
+    // The two-colour photo exists only on a hero page.
+    pageStyle: 'hero',
+    linkStyle: 'index',
+    eventsDisplay: 'ledger',
+    examples: [
+      { id: 'musician', nameKey: 'premium.example.musician', tint: '#FFD60A', ink: '#0A0A0A' },
+      { id: 'creator', nameKey: 'premium.example.creator', tint: '#FFC9DC', ink: '#0A0A0A' },
+      { id: 'athlete', nameKey: 'premium.example.athlete', tint: '#FF5A1F', ink: '#0A0A0A' },
+      { id: 'shop', nameKey: 'premium.example.shop', tint: '#F3E9D2', ink: '#17362B' },
+    ],
+  },
+];
+
+/** A theme and one of its examples, by id: what a creator has picked on a
+ *  theme's screen, and what a try-on carries. */
+export interface PremiumChoice {
+  themeId: string;
+  exampleId: string;
+}
+
+/** A theme by its id; undefined for an id that is not in the registry. */
+export function premiumThemeById(id: unknown): PremiumTheme | undefined {
+  return PREMIUM_THEMES.find((theme) => theme.id === id);
+}
+
+/** A theme's example by id; the theme's first example for an unknown id. */
+export function premiumExampleById(theme: PremiumTheme, id: unknown): PremiumExample {
+  return theme.examples.find((example) => example.id === id) ?? theme.examples[0];
+}
+
+// ── What applying writes ────────────────────────────────────────────────────
+
+/**
+ * The next theme_json: `raw` (the page's RAW theme_json) wearing `theme` in
+ * `example`'s colours. Pure, by value, and `raw` is never mutated.
+ *
+ *   • look       = { v: 1, theme, options } — the theme's options REPLACE the
+ *                  saved ones; only a short line the creator already typed
+ *                  (roleText) is kept. One is never invented.
+ *   • typography — font and display_font = the theme's font, font_everywhere
+ *                  true, text_color = ink. Every other key stays.
+ *   • background — solid, the tint; the gradient, the image and the image's
+ *                  source are cleared to what the Design editor's own designs
+ *                  store ('' / '' / null).
+ *   • buttons    — fill_color = ink, text_color = tint. Every other key stays.
+ *   • pages.<activePageId>.style = the theme's page style. The other page, and
+ *     the profile-level pageStyle it may fall back to, are not touched.
+ *   • every other key (photo, heroConfig, headerConfig, desktopStage, …) is
+ *     carried over exactly as it is.
+ */
+export function buildPremiumThemeJson(
+  raw: unknown,
+  theme: PremiumTheme,
+  example: PremiumExample,
+  activePageId: PageId,
+): Obj {
+  const saved = isObj(raw) ? raw : {};
+  // No plan = what is saved (page-look.ts is the one reader of the record).
+  const roleText = resolveLook(saved, activePageId).roleText;
+  const pages = isObj(saved.pages) ? saved.pages : {};
+  const activePage = isObj(pages[activePageId]) ? pages[activePageId] : {};
+
+  const next: Obj = {
+    ...saved,
+    background: {
+      ...(isObj(saved.background) ? saved.background : {}),
+      type: 'solid',
+      solid_color: example.tint,
+      gradient_css: '',
+      image_url: '',
+      source: null,
+    },
+    buttons: {
+      ...(isObj(saved.buttons) ? saved.buttons : {}),
+      fill_color: example.ink,
+      text_color: example.tint,
+    },
+    typography: {
+      ...(isObj(saved.typography) ? saved.typography : {}),
+      font: theme.font,
+      display_font: theme.font,
+      font_everywhere: true,
+      text_color: example.ink,
+    },
+    pages: { ...pages, [activePageId]: { ...activePage, style: theme.pageStyle } },
+  };
+  return writeLookTheme(next, theme.id, { ...theme.options, ...(roleText ? { roleText } : {}) });
+}
+
+/** The block fields the builders below read. */
+export interface PremiumBlock {
+  type: string;
+  title?: string | null;
+}
+
+/**
+ * A block's title once the theme is applied: a links block's title JSON gets
+ * the theme's link style and an events block's its events display, every other
+ * key kept. Any other block's title comes back as it is (the same value).
+ */
+export function premiumBlockTitle(theme: PremiumTheme, block: PremiumBlock): string | null | undefined {
+  if (block.type === 'links') return writeLinkStyle(block.title, theme.linkStyle);
+  if (block.type === 'events') {
+    return JSON.stringify(withEventsLook(parseEventsBlockConfig(block.title), { display: theme.eventsDisplay }));
+  }
+  return block.title;
+}
+
+/**
+ * The page's blocks wearing the theme (the Preview). Only links and events
+ * titles change: text blocks, featured cards, items, order and visibility are
+ * not touched. A block that does not change is the same object, and when
+ * nothing changes the input array comes back.
+ */
+export function wearPremiumBlocks<B extends PremiumBlock>(theme: PremiumTheme, blocks: B[]): B[] {
+  const out = blocks.map((block) => {
+    const title = premiumBlockTitle(theme, block);
+    return title === block.title ? block : { ...block, title };
+  });
+  return out.some((block, i) => block !== blocks[i]) ? out : blocks;
+}
+
+/** The title writes Apply sends: one per links or events block whose title changes. */
+export function premiumBlockChanges<B extends PremiumBlock & { id: string }>(
+  theme: PremiumTheme,
+  blocks: readonly B[],
+): Array<{ id: string; title: string }> {
+  const changes: Array<{ id: string; title: string }> = [];
+  for (const block of blocks) {
+    const title = premiumBlockTitle(theme, block);
+    if (typeof title === 'string' && title !== block.title) changes.push({ id: block.id, title });
+  }
+  return changes;
+}
+
+// ── The apply path ──────────────────────────────────────────────────────────
+
+/** The owner's plan as useEntitlements read it. */
+export interface PlanRead {
+  status: 'loading' | 'ready' | 'error';
+  plan: string | null | undefined;
+}
+
+/**
+ * Why nothing was sent: the plan is still loading, its read failed, it has no
+ * premiumThemes, or an apply for this page is already running.
+ */
+export type PremiumRefusal = 'loading' | 'error' | 'free' | 'busy';
+
+export type PremiumApplyResult =
+  | { status: 'applied' }
+  | { status: 'refused'; reason: PremiumRefusal }
+  /** 'snapshot': the backup failed and nothing was written. 'write': a read or
+   *  a write after the backup failed. */
+  | { status: 'failed'; stage: 'snapshot' | 'write'; error: unknown };
+
+/** The refusal for a plan read, or null when the plan may apply a premium
+ *  theme: only a SUCCESSFUL read of a plan with premiumThemes passes. */
+export function premiumRefusalFor(planRead: PlanRead | null | undefined): Exclude<PremiumRefusal, 'busy'> | null {
+  if (!planRead || planRead.status === 'loading') return 'loading';
+  if (planRead.status !== 'ready') return 'error';
+  return can(planRead.plan, 'premiumThemes') ? null : 'free';
+}
+
+type DbClient = typeof import('@/integrations/supabase/client').supabase;
+type CaptureFn = typeof import('@/lib/snapshots').captureSnapshot;
+
+export interface PremiumApplyOptions {
+  pageId: string;
+  activePageId: PageId;
+  theme: PremiumTheme;
+  example: PremiumExample;
+  planRead: PlanRead | null | undefined;
+  /** Localized auto-snapshot name; English from the theme's name otherwise. */
+  autoSnapshotName?: string;
+}
+
+/** Injectable for the unit test; production uses the app's own singletons. */
+export interface PremiumApplyDeps {
+  client?: DbClient;
+  capture?: CaptureFn;
+}
+
+/** Pages with an apply in flight: a second run for the same page is refused
+ *  before it captures or writes anything. */
+const inFlightPages = new Set<string>();
+
+/**
+ * Apply `theme` in `example`'s colours to the page.
+ *
+ * Writes NOTHING and returns a refusal unless the plan was read successfully
+ * and has premiumThemes. Then, in this order: the auto snapshot (a failure
+ * aborts with nothing written), the reads, ONE theme_json update, and the
+ * block title updates on every mode of the page. Never throws.
+ */
+export async function applyPremiumTheme(
+  opts: PremiumApplyOptions,
+  deps: PremiumApplyDeps = {},
+): Promise<PremiumApplyResult> {
+  const { pageId, activePageId, theme, example } = opts;
+  const refusal = premiumRefusalFor(opts.planRead);
+  if (refusal) return { status: 'refused', reason: refusal };
+  if (inFlightPages.has(pageId)) return { status: 'refused', reason: 'busy' };
+  inFlightPages.add(pageId);
+  try {
+    const client = deps.client ?? (await import('@/integrations/supabase/client')).supabase;
+    const capture = deps.capture ?? (await import('@/lib/snapshots')).captureSnapshot;
+
+    // 1) The safety net first: without it the page is never changed.
+    try {
+      await capture(pageId, opts.autoSnapshotName ?? `Before template: ${theme.name}`, 'auto');
+    } catch (error) {
+      return { status: 'failed', stage: 'snapshot', error };
+    }
+
+    try {
+      // 2) Everything is read before the first write, so a failed read leaves
+      //    the page whole.
+      const { data: pageRow, error: pageErr } = await client
+        .from('pages')
+        .select('theme_json')
+        .eq('id', pageId)
+        .single();
+      if (pageErr) throw pageErr;
+      const { data: modes, error: modesErr } = await client.from('modes').select('id').eq('page_id', pageId);
+      if (modesErr) throw modesErr;
+      const modeIds = (modes ?? []).map((mode) => mode.id);
+      let blocks: Array<{ id: string; type: string; title: string | null }> = [];
+      if (modeIds.length) {
+        const { data, error: blocksErr } = await client
+          .from('blocks')
+          .select('id, type, title')
+          .in('mode_id', modeIds)
+          .in('type', ['links', 'events']);
+        if (blocksErr) throw blocksErr;
+        blocks = data ?? [];
+      }
+
+      // 3) ONE theme_json update.
+      const nextTheme = buildPremiumThemeJson(pageRow?.theme_json, theme, example, activePageId);
+      const { error: themeErr } = await client
+        .from('pages')
+        // The column's generated type is Json; the built object is plain JSON.
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        .update({ theme_json: nextTheme as any })
+        .eq('id', pageId);
+      if (themeErr) throw themeErr;
+
+      // 4) The block titles.
+      for (const change of premiumBlockChanges(theme, blocks)) {
+        const { error: titleErr } = await client.from('blocks').update({ title: change.title }).eq('id', change.id);
+        if (titleErr) throw titleErr;
+      }
+      return { status: 'applied' };
+    } catch (error) {
+      return { status: 'failed', stage: 'write', error };
+    }
+  } finally {
+    inFlightPages.delete(pageId);
+  }
+}

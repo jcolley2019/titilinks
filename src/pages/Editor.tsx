@@ -26,6 +26,15 @@ import { stripSampleItems } from '@/lib/placeholder-item';
 import { gateBlocksForVisitor, gateBlockStyles } from '@/lib/plan-gate';
 import { resolveLinkStyle } from '@/lib/link-styles';
 import { usePlanLock } from '@/hooks/usePlanLock';
+import { PremiumTryOnBar } from '@/components/editors/PremiumTheme';
+import {
+  buildPremiumThemeJson,
+  premiumExampleById,
+  premiumThemeById,
+  wearPremiumBlocks,
+  type PremiumChoice,
+} from '@/lib/premium-themes';
+import { can as planCan, type Plan } from '@/lib/entitlements';
 import { LoadErrorState } from '@/components/LoadErrorState';
 import type { Tables } from '@/integrations/supabase/types';
 
@@ -81,6 +90,18 @@ export default function Editor() {
   const [editingBlock, setEditingBlock] = useState<EditingBlockTarget | null>(null);
   const [allBlocks, setAllBlocks] = useState<BlockWithItems[]>([]);
   const [profileDashboardOpen, setProfileDashboardOpen] = useState(false);
+  // PREMIUM.TAB.1 — the ONE try-on state. While it is set, both page views show
+  // the creator's own page as visitors see it, wearing what Apply would save
+  // for this theme and example. Nothing is saved, and it lives only here: a
+  // reload, or leaving the editor, ends it.
+  const [tryOn, setTryOn] = useState<PremiumChoice | null>(null);
+  // What a try-on's Back hands the panel: reopen on that theme's screen, the
+  // same example selected. The panel clears it once it has.
+  const [premiumResume, setPremiumResume] = useState<PremiumChoice | null>(null);
+  // The panel opening, by any door, ends a try-on: the page shows what is saved.
+  useEffect(() => {
+    if (profileDashboardOpen) setTryOn(null);
+  }, [profileDashboardOpen]);
   // Opens the dashboard straight to the Video Profile menu (hero video pencil).
   const [openVideoProfile, setOpenVideoProfile] = useState(false);
   // NAME.MOVE.1: opens the dashboard straight to the Name & Handle hub (a tap on
@@ -606,6 +627,26 @@ export default function Editor() {
     [previewBlocks, plan]
   );
 
+  // PREMIUM.TAB.1: what a try-on shows — exactly what Apply would save, built by
+  // the same two pure functions (src/lib/premium-themes.ts) and handed to the
+  // visitor view as ITS page and ITS blocks. The saved page and blocks are not
+  // touched. It renders at a plan WITH premium themes, for a Free owner too
+  // (otherwise they would be previewing the fallback); only here, and only
+  // while the try-on is active.
+  const tryOnView = useMemo(() => {
+    const theme = tryOn && page ? premiumThemeById(tryOn.themeId) : undefined;
+    if (!tryOn || !page || !theme) return null;
+    const example = premiumExampleById(theme, tryOn.exampleId);
+    const tryPlan: Plan = planCan(plan, 'premiumThemes') ? plan : 'pro';
+    return {
+      theme,
+      example,
+      plan: tryPlan,
+      page: { ...page, theme_json: buildPremiumThemeJson(page.theme_json, theme, example, selectedMode) as Page['theme_json'] },
+      blocks: stripSampleItems(gateBlocksForVisitor(tryPlan, wearPremiumBlocks(theme, previewBlocks.filter((b) => b.is_enabled)))),
+    };
+  }, [tryOn, page, plan, selectedMode, previewBlocks]);
+
   // TL.SECT.1: the edit canvas treats toggles honestly — a disabled block never
   // renders publicly, so it renders nowhere in the phone preview either (its
   // card, toggle and all, vanishes; re-enabling lives in the Sections rail).
@@ -841,6 +882,27 @@ export default function Editor() {
     return <Navigate to="/onboarding" replace />;
   }
 
+  // PREMIUM.TAB.1: the try-on's bar, once for each page view.
+  const tryOnBar = (framed: boolean) => tryOnView && (
+    <PremiumTryOnBar
+      pageId={page.id}
+      activePageId={selectedMode}
+      theme={tryOnView.theme}
+      example={tryOnView.example}
+      framed={framed}
+      onBack={() => {
+        setPremiumResume(tryOn);
+        setTryOn(null);
+        setProfileDashboardOpen(true);
+      }}
+      // Applied: read the saved page first, then end the try-on, so the page
+      // never falls back to its old look in between.
+      onApplied={async () => { await refresh(); setTryOn(null); }}
+      onRefresh={() => { void refresh(); }}
+      onUpgrade={() => setTryOn(null)}
+    />
+  );
+
   return (
     <DashboardLayout
       onAddContent={page ? () => setProfileDashboardOpen(true) : undefined}
@@ -863,6 +925,7 @@ export default function Editor() {
         onViewLive={openLive}
         onVisitorOutbound={handleVisitorOutbound}
         initialMode={stageInitialMode}
+        tryOn={tryOnView && { page: tryOnView.page, blocks: tryOnView.blocks, plan: tryOnView.plan, bar: tryOnBar(true) }}
         onBlockEdit={handleEditBlock}
         onBlockToggle={handleBlockToggle}
         onBlockReorder={handleBlockReorder}
@@ -880,13 +943,17 @@ export default function Editor() {
 
       {/* ═══ MOBILE: Full screen live profile ═══ */}
       <div className="lg:hidden -mx-4 -mt-6 min-h-screen bg-[#0e0c09]">
+        {/* PREMIUM.TAB.1: during a try-on this is the visitor view of the try-on's
+            page (view mode, its blocks, its plan), with the bar under it. */}
         <EditableProfileView
           stickyTop="4rem"
-          page={page}
-          blocks={editBlocks}
-          headerDraft={headerDraft}
-          themeDraft={themeDraft}
-          editMode={true}
+          page={tryOnView ? tryOnView.page : page}
+          blocks={tryOnView ? tryOnView.blocks : editBlocks}
+          headerDraft={tryOnView ? null : headerDraft}
+          themeDraft={tryOnView ? null : themeDraft}
+          editMode={!tryOnView}
+          visitorPlan={tryOnView ? tryOnView.plan : undefined}
+          onOutboundClick={tryOnView ? handleVisitorOutbound : undefined}
           showBranding={showBranding}
           onBlockEdit={handleEditBlock}
           onBlockToggle={handleBlockToggle}
@@ -905,6 +972,7 @@ export default function Editor() {
           onSuggestAi={handleSuggestAi}
           onItemsReorder={handleItemsReorder}
         />
+        {tryOnBar(false)}
       </div>
 
       {/* ═══ ProfileDashboard panel — handles both add-content (section list) ═══ */}
@@ -929,6 +997,9 @@ export default function Editor() {
         onTitleDraftChange={handleTitleDraftChange}
         onHeaderDraftChange={handleHeaderDraftChange}
         onThemeDraftChange={handleThemeDraftChange}
+        onPremiumPreview={setTryOn}
+        premiumResume={premiumResume}
+        onPremiumResumeHandled={() => setPremiumResume(null)}
         onGalleryDraftChange={handleGalleryDraftChange}
         onEventsDraftChange={handleEventsDraftChange}
         themeJson={page.theme_json}

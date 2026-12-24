@@ -226,6 +226,21 @@ const baseOpts = (extra = {}) => ({
   ok('theme merge preserves structural keys and strips incoming pageStyle');
 }
 
+// ── 6-look. PREMIUM.TAB.1: a Layout is a whole designed page, so it takes a
+// premium theme's look record off the page. Everything else is still kept.
+{
+  const look = { v: 1, theme: 'cartel', options: { photoTreatment: 'twoTone', lettering: 'caps', roleText: 'Your City' } };
+  const h = makeHarness({ page: { theme_json: { pages: { enabled: true }, extra: 7, look } } });
+  await applyTplPreset(baseOpts(), { client: h.client, capture: h.capture });
+  assert.equal('look' in h.state.writtenTheme, false, 'the look record is removed');
+  assert.equal(h.state.writtenTheme.extra, 7);
+  assert.equal(h.state.writtenTheme.pages.enabled, true);
+  const plain = makeHarness({ page: { theme_json: { extra: 7 } } });
+  await applyTplPreset(baseOpts(), { client: plain.client, capture: plain.capture });
+  assert.equal('look' in plain.state.writtenTheme, false, 'a page with no record gets none');
+  ok('a Layout apply removes theme_json.look');
+}
+
 // ── 6a. FONTS.MENU.1: the layout's font becomes the page's included_font, and
 //    the name's own font (display_font) stays the creator's. ─────────────────
 {
