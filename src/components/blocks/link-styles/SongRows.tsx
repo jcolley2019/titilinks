@@ -5,10 +5,10 @@
 // first, as a big card, whatever its place in the order, and the others follow
 // as rows numbered from 01.
 
-import { Fragment } from 'react';
+import { Fragment, type CSSProperties } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { useLanguage } from '@/hooks/useLanguage';
-import { featuredLinkOf } from '@/lib/link-styles';
+import { featuredLinkOf, longestWord } from '@/lib/link-styles';
 import { cn } from '@/lib/utils';
 import { FeaturedLink } from './FeaturedLink';
 import { LinkAnchor, linkTexts, pageAccent, pageInk, type LinkStyleProps } from './shared';
@@ -42,7 +42,8 @@ export function SongRows({
             <span aria-hidden="true" data-link-number className="w-8 shrink-0 text-[11px] font-semibold tabular-nums tracking-[0.08em]">
               {String(firstNumber + i).padStart(2, '0')}
             </span>
-            <span className="min-w-0 flex-1" style={{ color: item.title_color || ink.color }}>
+            {/* (--longest: the letters in the title's longest word, for a theme that sizes the title to fit its line.) */}
+            <span className="link-title-box min-w-0 flex-1" style={{ color: item.title_color || ink.color, '--longest': longestWord(title) } as CSSProperties}>
               <span data-link-title className="two-lines text-[23px] font-bold leading-[28px] tracking-[-0.01em] [--line:28px]">{title}</span>
             </span>
             {label && (

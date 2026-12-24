@@ -8,10 +8,11 @@
 // for any other.
 // The whole card is one link: the same href, 18+ gate and click as a row.
 
+import type { CSSProperties } from 'react';
 import { ArrowUpRight, Play } from 'lucide-react';
 import { useLanguage } from '@/hooks/useLanguage';
 import { ResponsiveImg } from '@/components/ResponsiveImg';
-import { linkPlays } from '@/lib/link-styles';
+import { linkPlays, longestWord } from '@/lib/link-styles';
 import { resolvePictureFit } from '@/lib/picture-fit';
 import type { ThemeJson } from '@/lib/theme-defaults';
 import type { BlockItem } from '../types';
@@ -73,7 +74,8 @@ export function FeaturedLink({
       style={{ background: colors.background, color: colors.ink }}
     >
       <Picture item={item} />
-      <span className="featured-text">
+      {/* (--longest: the letters in the title's longest word, for a theme that sizes the title to fit its line.) */}
+      <span className="featured-text" style={{ '--longest': longestWord(title) } as CSSProperties}>
         {label && <span data-link-label className="featured-label">{label}</span>}
         <span data-link-title className="featured-title two-lines">{title}</span>
         {subtitle && <span data-link-subtitle className="featured-subtitle">{subtitle}</span>}

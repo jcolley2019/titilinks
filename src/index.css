@@ -870,6 +870,111 @@
   /* The rows under the card. */
   .featured-rows { margin-top: 22px; }
 
+  /* POSTER.LOOK.1 — the Poster look, in three parts.
+     (1) The two-colour photo (photoTreatment 'twoTone'): three layers that
+         EditableProfileView lays over the hero box's media, blended with it
+         inside the box (the box is their stacking context). The first takes the
+         colour out of whatever is behind it (a colourless layer blended as
+         `saturation`: every browser paints it the same), the second lifts the
+         contrast (a backdrop filter: where a browser has none the photo is still
+         two colours, only flatter), the third multiplies the tint over that. The
+         media is never touched. */
+  .photo-two-tone-grey, .photo-two-tone-contrast, .photo-two-tone-tint { position: absolute; inset: 0; pointer-events: none; }
+  .photo-two-tone-grey { background: #000; mix-blend-mode: saturation; }
+  .photo-two-tone-contrast { -webkit-backdrop-filter: contrast(1.3); backdrop-filter: contrast(1.3); }
+  .photo-two-tone-tint { mix-blend-mode: multiply; }
+
+  /* (2) The row under the name (roleLine and iconsPlacement 'beside'): the
+         @handle, the short line, and the icons at the right end. When the row is
+         too wide the short line gives way first, cut with "…"; then the icons,
+         which drift as an icon row does. The @handle is never cut. */
+  .name-row { display: flex; align-items: center; align-self: stretch; column-gap: 14px; min-width: 0; }
+  .name-row > p { flex: none; }
+  .role-line {
+    flex: 0 9999 auto; min-width: 0;
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    font-size: 12.5px; line-height: 20px; font-weight: 600;
+    letter-spacing: 0.09em; text-transform: uppercase;
+  }
+  .row-icons { flex: 0 1 auto; min-width: 0; margin-left: auto; }
+
+  /* (3) The Poster theme's lettering. The page wrapper carries
+         data-look-theme="cartel" only when the page's look resolves to that
+         theme at the owner's plan; that one attribute is the hook. Capitals and
+         the sizes of the approved picture. --caps-em is a capital's width in the
+         page font, in em (Barlow Condensed is narrow; any other font gets a safe
+         width), and --longest is the letters in a title's longest word: with them
+         a big title is sized until that word fits its line, and still takes two
+         lines at most. Line heights leave room for an accent on a capital. */
+  [data-look-theme="cartel"] { --caps-em: 0.72; }
+  [data-look-theme="cartel"][data-page-font="barlow"] { --caps-em: 0.52; }
+  /* One left edge: the name and its row start where the blocks do (1rem), not at
+     the header's own 1.5rem. */
+  [data-look-theme="cartel"] :is([data-name-scrim], [data-name-card]) { margin-inline: -0.5rem; }
+
+  /* The strip. As the first block under the photo it has no rule above it: the
+     ink's edge is its rule. */
+  [data-look-theme="cartel"] .text-strip-track { padding-block: 8px; }
+  [data-look-theme="cartel"] .text-strip-text { font-size: 16px; font-weight: 600; letter-spacing: 0.08em; }
+  [data-look-theme="cartel"] .text-strip-mark { width: 8px; height: 8px; margin-inline: 26px; }
+  [data-look-theme="cartel"] section:first-child > .text-strip { border-top: 0 !important; }
+
+  /* The featured card. Its picture stays the true photo. */
+  [data-look-theme="cartel"] .featured-link { gap: 13px; padding: 12px 14px 12px 12px; }
+  [data-look-theme="cartel"] .featured-text { container-type: inline-size; }
+  [data-look-theme="cartel"] .featured-label { margin-bottom: 3px; font-size: 11.5px; }
+  [data-look-theme="cartel"] .featured-title {
+    font-size: clamp(22px, calc(100cqw / (var(--longest, 1) * var(--caps-em))), 39px);
+    line-height: 0.92; --line: 0.92em;
+    letter-spacing: 0; text-transform: uppercase;
+  }
+  [data-look-theme="cartel"] .featured-subtitle { margin-top: 3px; font-size: 13.5px; }
+
+  /* The numbered rows. */
+  [data-look-theme="cartel"] [data-link-style="index"] [data-link-number] { font-size: 13px; letter-spacing: 0; }
+  [data-look-theme="cartel"] .link-title-box { container-type: inline-size; }
+  [data-look-theme="cartel"] .link-title-box > [data-link-title] {
+    font-size: clamp(18px, calc(100cqw / (var(--longest, 1) * var(--caps-em))), 31px);
+    line-height: 28px;
+    letter-spacing: 0; text-transform: uppercase;
+  }
+  [data-look-theme="cartel"] [data-link-style="index"] [data-link-label]:not(.featured-label) { font-size: 11.5px; letter-spacing: 0.1em; }
+
+  /* The dates. */
+  [data-look-theme="cartel"] section > .dates-list { padding-top: 28px; }
+  [data-look-theme="cartel"] .dates-head { container-type: inline-size; padding-bottom: 12px; }
+  [data-look-theme="cartel"] .dates-heading {
+    /* The line less the small label beside it (about 8.5px a letter) and the gap. */
+    font-size: clamp(30px, calc((100cqw - var(--small, 8) * 8.5px - 12px) / (var(--longest, 1) * var(--caps-em))), 74px);
+    line-height: 0.9; --line: 0.9em; font-weight: 700;
+    letter-spacing: 0; text-transform: uppercase;
+  }
+  [data-look-theme="cartel"] .dates-small { font-size: 12px; letter-spacing: 0.1em; }
+  [data-look-theme="cartel"] .dates-count { padding-bottom: 3px; font-size: 11.5px; }
+  [data-look-theme="cartel"] .dates-date { width: 92px; }
+  [data-look-theme="cartel"] .dates-day { font-size: 44px; line-height: 44px; font-weight: 700; letter-spacing: 0; }
+  [data-look-theme="cartel"] .dates-title {
+    font-size: 17px; line-height: 20px; --line: 20px; font-weight: 600;
+    letter-spacing: 0.02em; text-transform: uppercase;
+  }
+  [data-look-theme="cartel"] .dates-place { font-size: 13.5px; }
+  [data-look-theme="cartel"] .dates-button { min-height: 34px; padding: 0 13px; }
+
+  /* The page footer: the brand on the left, the @handle on the right, in the
+     page's text colour. It sits close under the last block (the blocks' own
+     bottom padding is taken back). */
+  .look-footer {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+    margin-top: -56px; padding: 0 16px 40px;
+    font-size: 13px; line-height: 16px;
+  }
+  .look-footer > a {
+    flex: none;
+    font-family: var(--page-font, inherit); font-size: 11.5px; font-weight: 600;
+    letter-spacing: 0.12em; text-transform: uppercase;
+  }
+  .look-footer > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
   /* FONTS.MENU.1a — the page font everywhere. EditableProfileView puts
      data-page-font and --page-font on the page wrapper only when
      pageFontEverywhere() says so. The card's three font tokens are re-pointed ON

@@ -55,7 +55,7 @@ import { LinksEditor } from '@/components/editors/LinksEditor';
 import { LinkStyleEditor } from '@/components/editors/LinkStyleEditor';
 import type { LinkItem } from '@/components/editors/LinksEditor';
 import type { HeaderDraft, HeaderLookDraft } from '@/lib/header-draft';
-import { resolveLook, writeLookOptions, type ResolvedLook } from '@/lib/page-look';
+import { ROLE_TEXT_MAX, resolveLook, writeLookOptions, type ResolvedLook } from '@/lib/page-look';
 import type { Json } from '@/integrations/supabase/types';
 import { ProductCardsEditor } from '@/components/editors/ProductCardsEditor';
 import { EmailSubscribeEditor } from '@/components/editors/EmailSubscribeEditor';
@@ -194,6 +194,7 @@ const arrangementOf = (look: ResolvedLook): HubArrangement => ({
   namePlacement: look.namePlacement,
   nameY: look.nameY,
   nameScale: look.nameScale,
+  roleText: look.roleText,
 });
 
 // Everything the hub owns, as one snapshot. Seeded when the hub opens; the live
@@ -984,6 +985,8 @@ export function ProfileDashboard({
           : arrangementDraft[k],
       ]),
     ) as HubArrangement;
+    // POSTER.LOOK.1: the short line is stored trimmed ('' = none, and the key is removed).
+    arrangementToSave.roleText = arrangementToSave.roleText.trim();
     const update: Record<string, unknown> = {
       // TP.F4: the merged theme_json goes through writeLookOptions (the one
       // look writer) — same single update, today's values stored as absent.
@@ -2221,6 +2224,23 @@ export function ProfileDashboard({
                           </div>
                         )}
                       </div>
+                      {/* POSTER.LOOK.1 — the short line drawn beside the @handle
+                          (look.options.roleText). Shown only on a page whose look has
+                          that line on; draft-only like every hub control, Save writes it. */}
+                      {resolveLook(themeJson, selectedMode ?? 'page1', planLock.lookPlan).roleLine !== 'off' && (
+                        <div>
+                          <label htmlFor="hub-role-text" className="text-white/40 text-[10px] block mb-1">{t('typoHub.roleText')}</label>
+                          <input
+                            id="hub-role-text"
+                            type="text"
+                            data-testid="hub-role-text"
+                            value={arrangementDraft.roleText}
+                            maxLength={ROLE_TEXT_MAX}
+                            onChange={(e) => patchArrangement({ roleText: e.target.value })}
+                            className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#C9A55C]/50 truncate"
+                          />
+                        </div>
+                      )}
                       {/* TP.F4 — Show @handle, then where it sits (hidden while it is
                           off). Draft-only like every hub control; Save writes them. */}
                       <div className="flex items-center justify-between gap-3">

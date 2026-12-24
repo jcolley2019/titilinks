@@ -27,8 +27,10 @@
 // entitlement):
 //   • no plan (the owner's edit canvas) → what is saved;
 //   • a plan (the public page, the editor's Visitor toggle) → every Pro value
-//     the plan lacks resolves to its free value from LOOK_OPTIONS. The saved
-//     record is never changed, so re-upgrading restores everything;
+//     the plan lacks resolves to its free value from LOOK_OPTIONS, and the
+//     theme's name resolves to none (POSTER.LOOK.1: a theme's own lettering
+//     hangs on that name). The saved record is never changed, so re-upgrading
+//     restores everything;
 //   • a null or unreadable plan is Free — the visitor side refuses, the same
 //     as src/lib/plan-gate.ts. The owner-side lock (isLookOptionLocked, bound
 //     by src/hooks/usePlanLock.ts) shows nothing while the plan loads and
@@ -36,6 +38,7 @@
 //
 // No React, no network. Unit-tested by scripts/page-look.test.mjs.
 
+import { relativeLuminance } from '@/lib/contrast';
 import { can } from '@/lib/entitlements';
 import { DEFAULT_NAME_FONT, isKnownFontKey } from '@/lib/fonts';
 import { resolveEffectivePageStyle } from '@/lib/surface';
@@ -93,6 +96,9 @@ export interface LookValues {
   nameScale: (typeof NAME_SCALES)[number];
   lettering: (typeof LETTERINGS)[number];
   roleLine: (typeof ROLE_LINES)[number];
+  /** POSTER.LOOK.1 — the short line's own words ("Your City"): free text, 40
+   *  characters at most once trimmed. Drawn only when roleLine is not 'off'. */
+  roleText: string;
   showHandle: (typeof ON_OFF)[number];
   handlePosition: (typeof HANDLE_POSITIONS)[number];
   /** EDITOR.LINK.1 — the Save contact button in the page's header row. */
@@ -152,6 +158,9 @@ export interface LookOptionDef {
 }
 
 const isItemId = (v: string) => v.trim().length > 0 && v.length <= 64;
+/** roleText's open values: any words, 1 to 40 characters once trimmed ('' is its listed choice). */
+export const ROLE_TEXT_MAX = 40;
+const isShortLine = (v: string) => v.trim().length > 0 && v.trim().length <= ROLE_TEXT_MAX;
 /** nameY's open values: the integers 1-100, written plainly ('0' is its listed choice). */
 const isNameHeight = (v: string) => /^(?:[1-9]\d?|100)$/.test(v);
 
@@ -193,6 +202,10 @@ export const LOOK_OPTIONS: { readonly [K in LookOptionKey]: LookOptionDef } = {
   roleLine: {
     home: { at: 'look' }, choices: ROLE_LINES, today: 'off', pro: ['above', 'beside'],
     panel: 'Layout', brick: 'F5',
+  },
+  roleText: {
+    home: { at: 'look' }, choices: [''], accepts: isShortLine, today: '', pro: [],
+    panel: 'Name & Handle → Name', brick: 'POSTER.LOOK.1',
   },
   showHandle: {
     home: { at: 'look' }, choices: ON_OFF, today: 'on', pro: [],
@@ -274,7 +287,7 @@ export const LOOK_OPTIONS: { readonly [K in LookOptionKey]: LookOptionDef } = {
  *  resolve through resolveLookOption. */
 export const PAGE_LOOK_KEYS = [
   'pageStyle', 'photoTreatment', 'namePlacement', 'nameAlign', 'nameY', 'nameScale', 'lettering',
-  'roleLine', 'showHandle', 'handlePosition', 'saveContact', 'taglineSize', 'followButton', 'statusPill',
+  'roleLine', 'roleText', 'showHandle', 'handlePosition', 'saveContact', 'taglineSize', 'followButton', 'statusPill',
   'nameFont', 'iconsStyle', 'iconsAlign', 'iconsPlacement', 'dockedLink', 'emailField',
   'mediaFrame',
 ] as const satisfies readonly LookOptionKey[];
@@ -282,7 +295,7 @@ type PageLookKey = (typeof PAGE_LOOK_KEYS)[number];
 
 /** One flat object with every page-level option filled in. */
 export type ResolvedLook = Omit<Pick<LookValues, PageLookKey>, 'pageStyle'> & {
-  /** null = no premium theme. */
+  /** null = no premium theme, or a plan without premiumThemes. */
   theme: LookThemeId | null;
   palette: string | null;
   /** The page style that RENDERS — resolveEffectivePageStyle's answer, gated. */
@@ -339,7 +352,8 @@ export function resolveLookOption<K extends LookOptionKey>(
  * A page's look, every page-level option filled in. `activePageId` picks the
  * page style (pages.<id>.style → profile pageStyle → hero). Without `plan` it
  * returns what is saved; with a plan (null included) every Pro value the plan
- * lacks is replaced by its free value. Never mutates `themeJson`.
+ * lacks is replaced by its free value, and the theme by none. Never mutates
+ * `themeJson`.
  *
  * The page style is resolveEffectivePageStyle's answer, so a stored style it
  * does not render yet ('sheet', 'band') keeps falling back exactly as it does
@@ -353,7 +367,7 @@ export function resolveLook(themeJson: unknown, activePageId: PageId, plan?: str
   const gated = plan !== undefined && !can(plan, 'premiumThemes');
 
   const out: Record<string, unknown> = {
-    theme: record && (LOOK_THEMES as readonly unknown[]).includes(record.theme) ? record.theme : null,
+    theme: !gated && record && (LOOK_THEMES as readonly unknown[]).includes(record.theme) ? record.theme : null,
     palette: record && typeof record.palette === 'string' && record.palette.trim() ? record.palette : null,
   };
   for (const key of PAGE_LOOK_KEYS) {
@@ -366,6 +380,35 @@ export function resolveLook(themeJson: unknown, activePageId: PageId, plan?: str
     out[key] = gateValue(def, readValue(def, saved), gated);
   }
   return out as ResolvedLook;
+}
+
+// ── The two colours (POSTER.LOOK.1) ─────────────────────────────────────────
+
+const HEX = /#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![0-9a-f])/i;
+/** The first hex colour in `value` (a plain colour, or a gradient's first
+ *  stop) as '#rrggbb'; `fallback` when there is none. */
+function firstColour(value: unknown, fallback: string): string {
+  const hex = typeof value === 'string' ? HEX.exec(value)?.[1] : undefined;
+  if (!hex) return fallback;
+  const six = hex.length <= 4 ? [...hex.slice(0, 3)].map((c) => c + c).join('') : hex.slice(0, 6);
+  return `#${six.toLowerCase()}`;
+}
+
+/**
+ * The two colours a two-colour page is drawn in (photoTreatment 'twoTone', its
+ * name and its handle row): `tint` is the lighter of the page background (a
+ * gradient's first colour) and the page text colour, `ink` the darker. A yellow
+ * page with black text: tint yellow, ink black. The default dark page: tint its
+ * light text colour, ink its dark background. Both come back as '#rrggbb'.
+ */
+export function twoToneColors(theme: {
+  background?: { type?: string | null; solid_color?: string | null; gradient_css?: string | null } | null;
+  typography?: { text_color?: string | null } | null;
+} | null | undefined): { tint: string; ink: string } {
+  const bg = theme?.background;
+  const page = firstColour(bg?.type === 'gradient' && bg.gradient_css ? bg.gradient_css : bg?.solid_color, '#0e0c09');
+  const text = firstColour(theme?.typography?.text_color, '#ffffff');
+  return relativeLuminance(text) > relativeLuminance(page) ? { tint: text, ink: page } : { tint: page, ink: text };
 }
 
 // ── The writer (TP.F4) ──────────────────────────────────────────────────────

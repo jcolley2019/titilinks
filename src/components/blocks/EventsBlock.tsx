@@ -47,6 +47,7 @@ import {
   eventStyleOf,
   eventsDisplayOf,
   eventsHeadingOf,
+  eventsLabelOf,
   // POSTER.PIECES.1: the two formatters moved to the lib, where the Dates list
   // reads them too. Same functions, same output.
   formatEventDate as formatDate,
@@ -136,6 +137,7 @@ export function EventsBlock({ block, onOutboundClick, theme, editMode }: ThemedB
         block={block}
         items={visible}
         heading={eventsHeadingOf(config)}
+        label={eventsLabelOf(config)}
         theme={theme}
         nowKey={nowKey}
         currentYear={currentYear}

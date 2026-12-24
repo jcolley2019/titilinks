@@ -106,7 +106,7 @@ import { ResponsiveImg } from '@/components/ResponsiveImg';
 import { coverOverflow, scaleBox, transformUrl, type SizesBox } from '@/lib/media-url';
 import { glidePxPerSec } from '@/lib/glide';
 import type { HeaderDraft } from '@/lib/header-draft';
-import { resolveLookWithDraft } from '@/lib/page-look';
+import { resolveLookWithDraft, twoToneColors } from '@/lib/page-look';
 import { createPortal } from 'react-dom';
 import { countSampleItems } from '@/lib/placeholder-item';
 import type { Plan } from '@/lib/entitlements';
@@ -1102,6 +1102,30 @@ const HERO_REF_WIDTH = resolveDevicePreset(DEFAULT_DEVICE_ID).width;
 const HERO_FULL_BLEED_CSS_WIDTH = 480; // 480 / 960 / 1440 — all under the master (HERO_MAX_PX 2500, MEDIA.PHOTO.2)
 const HERO_FULL_BLEED_COVER_SCALE = 1.8;
 
+// POSTER.LOOK.1 — the row under the name: the @handle, the short line (small
+// spaced capitals, cut with "…" when the row is too wide) and, on the page, a
+// slot at its right end for the icons (iconsPlacement 'beside'). One colour: the
+// creator's handle colour, else the handle's default. With no short line and no
+// slot it returns the handle as it is, so every other page renders as before.
+function nameRow(
+  role: string,
+  justify: string,
+  gapTop: number,
+  handleColor: string | undefined,
+  fx: React.CSSProperties | undefined,
+  handle: React.ReactNode,
+  iconSlot?: (el: HTMLDivElement | null) => void,
+) {
+  if (!role && !iconSlot) return handle;
+  return (
+    <div data-name-row="" className="name-row" style={{ justifyContent: justify, marginTop: gapTop, color: handleColor && handleColor !== '#ffffff99' ? handleColor : 'var(--handle-default, rgba(255,255,255,1))' }}>
+      {handle}
+      {role && <span data-role-line="" className="role-line" style={{ textShadow: 'none', ...fx }}>{role}</span>}
+      {iconSlot && <div ref={iconSlot} data-row-icons="" className="row-icons" />}
+    </div>
+  );
+}
+
 function NameHandleCard({
   page,
   localNameSize,
@@ -1118,6 +1142,8 @@ function NameHandleCard({
   showHandle = true,
   handleBeside = false,
   moved,
+  caps = false,
+  role = '',
 }: {
   page: any;
   chrome: ChromeTokens;
@@ -1136,6 +1162,10 @@ function NameHandleCard({
   // input) and a tap on it opens the Name & Handle hub; the input stays in the
   // card, hidden, holding the default spot so the handle and icons do not move.
   moved?: Omit<MovedNameProps, 'text' | 'nameSize' | 'textStyle' | 'hold'>;
+  // POSTER.LOOK.1 — lettering 'caps' (the name in capitals) and the short line
+  // drawn after the @handle. The defaults render today's card exactly.
+  caps?: boolean;
+  role?: string;
   // Text-effect style (shadow/outline) for the name + handle. Carries no layout
   // properties, so it spreads over the text styles without moving anything.
   nameFx?: React.CSSProperties;
@@ -1165,7 +1195,7 @@ function NameHandleCard({
   // NAME.MOVE.1: right joins left; a moved name always takes the public inset.
   const left = align === 'left';
   const flexSide = left ? 'flex-start' : align === 'right' ? 'flex-end' : 'center';
-  const inset = align !== 'center' || handleBeside || !!moved;
+  const inset = align !== 'center' || handleBeside || !!moved || !!role;
   const contentStyle: React.CSSProperties = inset
     ? { paddingTop: HEADER_NAME_TOP, textAlign: align, paddingLeft: HEADER_SIDE_INSET, paddingRight: HEADER_SIDE_INSET }
     : { paddingTop: HEADER_NAME_TOP, textAlign: 'center' };
@@ -1199,6 +1229,7 @@ function NameHandleCard({
         textShadow: 'none',
         caretColor: '#C9A55C',
         ...nameFx,
+        ...(caps ? { textTransform: 'uppercase' } : {}),
         // Beside: sized to its text — it shares one grid cell with a hidden
         // copy of the text, contributes no width of its own (width 0), and
         // fills the cell the copy sizes (min-width 100%).
@@ -1215,6 +1246,7 @@ function NameHandleCard({
       {/* Content — tap name to edit inline. */}
       <div
         className="relative"
+        data-name-card=""
         style={contentStyle}
       >
         <div style={stackStyle}>
@@ -1224,7 +1256,7 @@ function NameHandleCard({
               <span
                 aria-hidden="true"
                 className="font-bold"
-                style={{ gridArea: '1 / 1', visibility: 'hidden', whiteSpace: 'pre', overflow: 'hidden', fontFamily: nameFont, fontSize: localNameSize, lineHeight: 1 }}
+                style={{ gridArea: '1 / 1', visibility: 'hidden', whiteSpace: 'pre', overflow: 'hidden', fontFamily: nameFont, fontSize: localNameSize, lineHeight: 1, ...(caps ? { textTransform: 'uppercase' } : {}) }}
               >
                 {localDisplayName || `@${page.handle}`}
               </span>
@@ -1240,11 +1272,11 @@ function NameHandleCard({
               />
             </Suspense>
           ) : nameInput}
-          {showHandle && (
-            <p style={{ fontFamily: HANDLE_FONT_FAMILY, fontSize: localHandleSize, color: localHandleColor === '#ffffff99' ? 'var(--handle-default, rgba(255,255,255,1))' : localHandleColor, textShadow: 'none', ...nameFx, margin: 0, marginTop: handleBeside ? 0 : gapNameHandle }}>
+          {nameRow(role, flexSide, gapNameHandle, localHandleColor, nameFx, showHandle && (
+            <p style={{ fontFamily: HANDLE_FONT_FAMILY, fontSize: localHandleSize, color: localHandleColor === '#ffffff99' ? 'var(--handle-default, rgba(255,255,255,1))' : localHandleColor, textShadow: 'none', ...nameFx, margin: 0, marginTop: handleBeside || role ? 0 : gapNameHandle }}>
               @{page.handle}
             </p>
-          )}
+          ))}
         </div>
       </div>
     </div>
@@ -2270,7 +2302,21 @@ export function EditableProfileView({
   const nameMoved = pageLook.namePlacement === 'photo';
   const handleShown = pageLook.showHandle !== 'off';
   // A moved name leaves no line for the handle to share: beside renders as under.
-  const handleBeside = pageLook.handlePosition === 'beside' && !nameMoved;
+  // POSTER.LOOK.1 — the options the Poster look is made of. Each is today's
+  // value on every other page and only branches the render when it differs.
+  // The two-colour photo (hero pages only): its two colours, else null.
+  const twoTone = pageLook.photoTreatment === 'twoTone' && !isFullBleedTheme(theme) ? twoToneColors(theme) : null;
+  // There the name is the tint, unless the creator picked a colour (plain white
+  // is the stored default, not a pick).
+  const nameTint = (picked?: string) => (twoTone && (!picked || /^#f{3}(f{3})?$/i.test(picked)) ? twoTone.tint : picked);
+  const nameCaps = pageLook.lettering === 'caps';
+  // The short line beside the @handle, and the icons at that row's end (the page
+  // and the Visitor toggle only: on the canvas the icons card stays its own card).
+  const roleText = pageLook.roleLine !== 'off' ? pageLook.roleText.trim() : '';
+  const iconsBeside = !editMode && pageLook.iconsPlacement === 'beside' && headerCardOrder.includes('__name_handle__');
+  const [rowIconSlot, setRowIconSlot] = useState<HTMLElement | null>(null);
+  // The row takes the handle's line, so beside renders as under there too.
+  const handleBeside = pageLook.handlePosition === 'beside' && !nameMoved && !roleText && !iconsBeside;
   const iconsAlign: IconsAlign = pageLook.iconsAlign;
   // FONTS.MENU.1: the page's font and the name's own font, the open Fonts menu's
   // draft (L4) first and then the saved value, both at the plan pageLook uses.
@@ -2500,7 +2546,9 @@ export function EditableProfileView({
     scale: pageLook.nameScale,
     side: nameAlign,
     geo: NAME_GEOMETRY,
-    shadow: NAME_SCRIM_SHADOW,
+    shadow: twoTone ? 'none' : NAME_SCRIM_SHADOW, // no legibility shadow on ink
+    caps: nameCaps,
+    theme: pageLook.theme,
     heroBox: heroContainerRef,
     photo: heroBandWindowed && heroContainerAspect == null ? '' : heroAnalysisUrl,
     crop: heroBandWindowed && heroContainerAspect != null ? pictureFitSeed(heroWindowJson, heroContainerAspect).crop : null,
@@ -2637,6 +2685,20 @@ export function EditableProfileView({
         background: `linear-gradient(to bottom, transparent 0%, ${heroBgValue} ${heroFadeStop}%, ${heroBgValue} 80%)`,
       };
 
+  // POSTER.LOOK.1 — the two-colour photo's shade. The strip becomes a long ramp
+  // from clear to solid ink that ends on the header's top edge, and the header
+  // (the canvas's header cards) is painted ink down to the first block, where
+  // the page starts in its own colour with a straight edge. Paint only, and only
+  // for this treatment: nothing moves, and the panel's own paint is unchanged.
+  const SHADE_RAMP = 280;
+  const shadeStripPaint: React.CSSProperties | null = twoTone && {
+    top: -(SHADE_RAMP + (nameBelow ? 0 : HEADER_OFFSET_Y)),
+    height: SHADE_RAMP + 2,
+    background: `linear-gradient(to bottom, ${twoTone.ink}00 0px, ${twoTone.ink}66 ${SHADE_RAMP * 0.3}px, ${twoTone.ink}cc ${SHADE_RAMP * 0.6}px, ${twoTone.ink} ${SHADE_RAMP * 0.9}px)`,
+  };
+  const shadeHeaderPaint = (gapBelow: number): React.CSSProperties =>
+    (twoTone ? { background: twoTone.ink, boxShadow: `0 ${Math.max(0, gapBelow)}px 0 ${twoTone.ink}` } : {});
+
   const allSortableItems = displayBlocks.map(b => b.id);
 
   const handleDragEnd = (event: DragEndEvent) => {
@@ -2698,7 +2760,7 @@ export function EditableProfileView({
   // applies only when NO explicit effect is set; shadow/outline still win.
   const nameFxType = (page.theme_json as any)?.typography?.text_effect?.type;
   const nameFxExplicit = !!nameFxType && nameFxType !== 'none';
-  const nameScrimFx: React.CSSProperties = heroIsLight && !nameFxExplicit ? { textShadow: NAME_SCRIM_SHADOW } : {};
+  const nameScrimFx: React.CSSProperties = heroIsLight && !nameFxExplicit && !twoTone ? { textShadow: NAME_SCRIM_SHADOW } : {};
   // Same effect for the edit-mode name card, previewing the hub's in-progress
   // draft (L4) when there is one, else the saved value.
   const editNameFx: React.CSSProperties = getNameFx(
@@ -2710,6 +2772,8 @@ export function EditableProfileView({
     <div
       className="relative max-w-[640px] mx-auto"
       data-page-font={fontEverywhere ? pageFont : undefined}
+      // POSTER.LOOK.1: the Poster theme's own lettering hangs on this one attribute (index.css).
+      data-look-theme={pageLook.theme === 'cartel' ? 'cartel' : undefined}
       style={{ fontFamily, color: theme.typography.text_color, ...(fontEverywhere ? { '--page-font': fontFamily } : {}) } as React.CSSProperties}
     >
       {/* FB.1a/FB.4a: full-bleed background — fixed to the viewport with
@@ -2841,6 +2905,16 @@ export function EditableProfileView({
             )}
           </div>
         )}
+        {/* POSTER.LOOK.1 — the two-colour photo: whatever the box shows, in grey
+            with the contrast up, multiplied over the tint (rules in index.css).
+            Three layers over the media; the media itself is untouched. */}
+        {twoTone && !isFullBleed && (heroVideo || heroImage) && (
+          <>
+            <div aria-hidden="true" className="photo-two-tone-grey" />
+            <div aria-hidden="true" className="photo-two-tone-contrast" />
+            <div aria-hidden="true" data-photo-tint="" className="photo-two-tone-tint" style={{ background: twoTone.tint }} />
+          </>
+        )}
         {/* Controls render even with no hero media: the camera is the only
             way to add a first photo; the pencil is inert until one exists. */}
         {editMode && photoStep === 'idle' && (
@@ -2903,7 +2977,8 @@ export function EditableProfileView({
           // mid-tone pages, and every full-screen page, whose handle sits on the
           // photo); on a light page the theme's own text colour — the name's
           // default — or ink when that text colour is itself light.
-          ['--handle-default' as string]: isFullBleed || !chrome.isLight
+          // POSTER.LOOK.1: on a two-colour page, the tint.
+          ['--handle-default' as string]: twoTone ? twoTone.tint : isFullBleed || !chrome.isLight
             ? 'rgba(255,255,255,1)'
             : relativeLuminance(chrome.text) > 0.5 ? '#0e0c09' : chrome.text,
         } as React.CSSProperties}
@@ -2916,6 +2991,7 @@ export function EditableProfileView({
             left: 0,
             right: 0,
             ...(isFullBleed ? { height: '64px', background: 'none' } : heroStripPaint),
+            ...(isFullBleed ? null : shadeStripPaint), // POSTER.LOOK.1: the two-colour photo's shade
             pointerEvents: 'none',
             zIndex: 1,
           }}
@@ -2932,6 +3008,7 @@ export function EditableProfileView({
             marginTop: -HEADER_LIFT,
             transform: editMode || nameBelow ? undefined : `translateY(${-HEADER_OFFSET_Y}px)`,
             paddingBottom: editMode ? 0 : headerSpacing.iconsContent,
+            ...(editMode ? {} : shadeHeaderPaint(HEADER_OFFSET_Y - CARDS_LIFT)),
             // TP.F4 'below': not lifted over the photo; it starts
             // HEADER_BELOW_TOP under the panel's top edge (padding, see the constant).
             ...(!editMode && nameBelow ? { paddingTop: HEADER_BELOW_TOP } : {}),
@@ -2939,7 +3016,7 @@ export function EditableProfileView({
         >
           {/* In edit mode, name/handle render as sortable cards below */}
           {!editMode && headerCardOrder.map(id => {
-            const headerNameColor = headerConfig.nameColor || chrome.text;
+            const headerNameColor = nameTint(headerConfig.nameColor) || chrome.text;
             const headerHandleColor = headerConfig.handleColor && headerConfig.handleColor !== '#ffffff99' ? headerConfig.handleColor : 'var(--handle-default, rgba(255,255,255,1))';
             // TP.F4: left aligns this card inside the side padding (icons and the
             // page switcher keep the wrapper's centring); beside puts the handle
@@ -2975,12 +3052,13 @@ export function EditableProfileView({
                     // TL.POLISH.1a: legibility scrim over a light hero only,
                     // and only when no explicit theme text_effect is set.
                     ...nameScrimFx,
+                    ...(nameCaps ? { textTransform: 'uppercase' } : {}),
                   }}
                 >
                   {page.display_name || `@${page.handle}`}
                 </h1>
                 )}
-                {handleShown && (
+                {nameRow(roleText, nameFlex, headerSpacing.nameHandle, headerConfig.handleColor, { ...nameFx, ...nameScrimFx }, handleShown && (
                   <p
                     style={{
                       fontFamily: HANDLE_FONT_FAMILY,
@@ -2991,12 +3069,12 @@ export function EditableProfileView({
                       ...nameScrimFx,
                       margin: 0,
                       // Beside: on the name's line, so the name→handle gap does not apply.
-                      marginTop: handleBeside ? 0 : headerSpacing.nameHandle,
+                      marginTop: handleBeside || roleText || iconsBeside ? 0 : headerSpacing.nameHandle,
                     }}
                   >
                     @{page.handle}
                   </p>
-                )}
+                ), iconsBeside ? setRowIconSlot : undefined)}
               </div>
             );
             if (id === '__social_icons__') {
@@ -3047,13 +3125,15 @@ export function EditableProfileView({
                     // survives gating is sanitized here. One assignment covers
                     // the href, target, rel, and the decorative-span fallback.
                     const href = gated ? undefined : safeHref(item.url);
-                    const boxClass = cn('flex items-center justify-center rounded-full', ICON_CIRCLE_CLASS[iSize], iconBg.className);
-                    const icon = <SocialSvgIcon label={item.label} size={ICON_GLYPH_PX[iSize]} color={resolveGlyphColor(item.label, resolvedIconColor, iconBg.background)} />;
+                    // POSTER.LOOK.1 'beside': plain glyphs in the row's colour, no circle.
+                    const boxClass = iconsBeside ? 'flex shrink-0 items-center justify-center' : cn('flex items-center justify-center rounded-full', ICON_CIRCLE_CLASS[iSize], iconBg.className);
+                    const boxStyle: React.CSSProperties = iconsBeside ? { width: ICON_GLYPH_PX[iSize] + 8, height: ICON_GLYPH_PX[iSize] + 10 } : { background: iconBg.background };
+                    const icon = <SocialSvgIcon label={item.label} size={ICON_GLYPH_PX[iSize]} color={iconsBeside ? 'currentColor' : resolveGlyphColor(item.label, resolvedIconColor, iconBg.background)} />;
 
                     // No destination and nothing to gate — stays decorative.
                     if (!gated && !href) {
                       return (
-                        <span key={item.id} className={boxClass} style={{ background: iconBg.background }} title={item.label}>
+                        <span key={item.id} className={boxClass} style={boxStyle} title={item.label}>
                           {icon}
                         </span>
                       );
@@ -3069,7 +3149,7 @@ export function EditableProfileView({
                         tabIndex={0}
                         title={item.label}
                         className={cn(boxClass, 'cursor-pointer')}
-                        style={{ background: iconBg.background }}
+                        style={boxStyle}
                         onClick={(e) => {
                           if (gated) {
                             e.preventDefault();
@@ -3091,6 +3171,9 @@ export function EditableProfileView({
                       </a>
                     );
                   });
+              // POSTER.LOOK.1 'beside': drawn in the slot at the end of the handle's row, not as a row of its own.
+              // (The slot is as wide as its icons and sits at the row's right end; 'left' keeps an overflow measurable.)
+              if (iconsBeside) return rowIconSlot && createPortal(<HeaderIconRow nodes={iconNodes} gapTop={0} align="left" />, rowIconSlot, id);
               return <HeaderIconRow nodes={iconNodes} gapTop={headerSpacing.handleIcons} align={iconsAlign} />;
             }
             return null;
@@ -3150,9 +3233,9 @@ export function EditableProfileView({
                 shifts the canvas by exactly the px the public page will shift.
                 TP.F4 'below': no lift — the cards start HEADER_BELOW_TOP under the
                 panel's top edge, as the public header does. */}
-            <div className="flex flex-col gap-[6px]" style={nameBelow
+            <div className="flex flex-col gap-[6px]" style={{ ...shadeHeaderPaint(headerSpacing.iconsContent), ...(nameBelow
               ? { position: 'relative', zIndex: 5, marginBottom: headerSpacing.iconsContent - HEADER_GAP_C, paddingTop: HEADER_BELOW_TOP }
-              : { position: 'relative', zIndex: 5, transform: `translateY(${-HEADER_OFFSET_Y}px)`, marginBottom: headerSpacing.iconsContent - HEADER_GAP_C }}>
+              : { position: 'relative', zIndex: 5, transform: `translateY(${-HEADER_OFFSET_Y}px)`, marginBottom: headerSpacing.iconsContent - HEADER_GAP_C }) }}>
             {photoStep === 'idle' && (() => {
               const allItems = socialBlocks.flatMap(b => b.items);
               const seen = new Set<string>();
@@ -3175,12 +3258,14 @@ export function EditableProfileView({
                     align={nameAlign}
                     showHandle={handleShown}
                     handleBeside={handleBeside}
+                    caps={nameCaps}
+                    role={roleText}
                     // NAME.MOVE.1: the moved name. A tap on it opens the Name &
                     // Handle hub through the door the icon row uses.
                     moved={movedName ? { ...movedName, onTap: () => onBlockEdit('__name_handle__') } : undefined}
                     localNameSize={localNameSize}
                     localHandleSize={localHandleSize}
-                    localNameColor={localNameColor}
+                    localNameColor={nameTint(localNameColor) ?? ''}
                     localHandleColor={localHandleColor}
                     onDisplayNameChange={async (name) => {
                       const { error } = await supabase.from('pages').update({ display_name: name }).eq('id', page.id);
@@ -3289,7 +3374,15 @@ export function EditableProfileView({
         )}
 
         {/* Footer */}
-        {showBranding && (
+        {/* POSTER.LOOK.1 — the Poster theme: two columns, the brand and the @handle,
+            in the page's text colour (rules in index.css). */}
+        {showBranding && pageLook.theme === 'cartel' && (
+          <footer data-look-footer="" className="look-footer" style={{ color: theme.typography.text_color }}>
+            <a href={badgeRefCode ? `/?ref=${badgeRefCode}` : '/?ref=badge'} onClick={editMode ? (e) => e.preventDefault() : undefined}>TitiLinks</a>
+            <span style={{ fontFamily: HANDLE_FONT_FAMILY }}>@{page.handle}</span>
+          </footer>
+        )}
+        {showBranding && pageLook.theme !== 'cartel' && (
           <footer className="mt-12 pb-10 text-center">
             <a
               href={badgeRefCode ? `/?ref=${badgeRefCode}` : '/?ref=badge'}

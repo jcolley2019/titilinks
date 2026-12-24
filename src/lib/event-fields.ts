@@ -354,7 +354,8 @@ export function eventCapViolation(
 // ── The block's look (POSTER.PIECES.1) ───────────────────────────────────────
 // How the events block is drawn rides the same JSON-in-title config as the
 // cleanup window: `display` (absent = Cards, 'ledger' = Dates list —
-// LOOK_OPTIONS.eventsDisplay in src/lib/page-look.ts) and `heading`, the Dates
+// LOOK_OPTIONS.eventsDisplay in src/lib/page-look.ts), `label`, the small words
+// beside the Dates list's title (POSTER.LOOK.1; absent = the count), and `heading`, the Dates
 // list's own title. These are the only reader and writer of both keys.
 
 /** The looks that are built, in the order the editor shows them. */
@@ -362,6 +363,7 @@ export const EVENTS_DISPLAYS = ['cards', 'ledger'] as const;
 export type EventsDisplay = (typeof EVENTS_DISPLAYS)[number];
 
 export const EVENTS_HEADING_MAX = 30;
+export const EVENTS_LABEL_MAX = 20;
 
 const configOf = (config: unknown): Record<string, unknown> =>
   config && typeof config === 'object' && !Array.isArray(config) ? (config as Record<string, unknown>) : {};
@@ -382,15 +384,23 @@ export function eventsHeadingOf(config: unknown): string {
   return typeof v === 'string' ? v.trim().slice(0, EVENTS_HEADING_MAX).trim() : '';
 }
 
+/** The creator's own small label for the Dates list (it replaces the count):
+ *  trimmed, 20 characters at most. '' = none typed, and the list counts. */
+export function eventsLabelOf(config: unknown): string {
+  const v = configOf(config).label;
+  return typeof v === 'string' ? v.trim().slice(0, EVENTS_LABEL_MAX).trim() : '';
+}
+
 /**
  * The config with a look written and every other key kept (the cleanup window,
  * anything another feature put there). Only the parts handed in are written:
- * Cards removes `display`, an empty heading removes `heading`, and a part left
- * out stays exactly as saved. Never mutates `config`.
+ * Cards removes `display`, an empty heading removes `heading`, an empty label
+ * removes `label`, and a part left out stays exactly as saved. Never mutates
+ * `config`.
  */
 export function withEventsLook(
   config: unknown,
-  look: { display?: EventsDisplay; heading?: string },
+  look: { display?: EventsDisplay; heading?: string; label?: string },
 ): Record<string, unknown> {
   const next = { ...configOf(config) };
   if (look.display === 'cards') delete next.display;
@@ -399,6 +409,11 @@ export function withEventsLook(
     const heading = eventsHeadingOf({ heading: look.heading });
     if (heading) next.heading = heading;
     else delete next.heading;
+  }
+  if (look.label !== undefined) {
+    const label = eventsLabelOf({ label: look.label });
+    if (label) next.label = label;
+    else delete next.label;
   }
   return next;
 }

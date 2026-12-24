@@ -54,6 +54,8 @@ import {
   EVENT_ARCHIVE_CAP,
   EVENT_POSTER_ASPECT,
   EVENTS_HEADING_MAX,
+  EVENTS_LABEL_MAX,
+  eventsLabelOf,
   eventsDisplayOf,
   eventsHeadingOf,
   withEventsLook,
@@ -211,12 +213,13 @@ function composeEventRow(ev: EventDraft, orderIndex: number): EventRow {
  * staged poster counts as "a file is waiting" — its data-URL preview is left
  * out, both because it is derived and because it is huge.
  */
-function eventsDirtyKey(d: { events: EventDraft[]; cleanupDays: ArchiveCleanupDays | null; display: EventsDisplay; heading: string }): string {
+function eventsDirtyKey(d: { events: EventDraft[]; cleanupDays: ArchiveCleanupDays | null; display: EventsDisplay; heading: string; label: string }): string {
   const kept = d.events.filter((ev) => eventHasContent(ev, !!(ev.posterUrl || ev.posterFile)));
   return JSON.stringify({
     cleanupDays: d.cleanupDays,
     display: d.display,
     heading: eventsHeadingOf({ heading: d.heading }),
+    label: eventsLabelOf({ label: d.label }),
     rows: kept.map((ev, i) => {
       const { image_url: _preview, ends_at: _endsAt, ...row } = composeEventRow(ev, i);
       return { ...row, poster: ev.posterUrl || null, hasFile: !!ev.posterFile };
@@ -292,14 +295,18 @@ export function EventsEditor({ blockId, open, onOpenChange, onSave, panelMode, o
   // JSON. `savedLook` is DB truth for the changed-check on Save. A Dates list
   // saved on a plan that has lapsed stays selected (and locked).
   const planLock = usePlanLock();
-  const [savedLook, setSavedLook] = useState<{ display: EventsDisplay; heading: string }>({ display: 'cards', heading: '' });
+  const [savedLook, setSavedLook] = useState<{ display: EventsDisplay; heading: string; label: string }>({ display: 'cards', heading: '', label: '' });
   const [display, setDisplay] = useState<EventsDisplay>('cards');
   const [heading, setHeading] = useState('');
+  // POSTER.LOOK.1 — the Dates list's small label (it replaces the count), read
+  // and written exactly like the heading.
+  const [label, setLabel] = useState('');
   const listLocked = planLock.lookLocked('eventsDisplay', 'ledger');
   /** The parts of the look that differ from what is saved: all Save writes. */
   const lookChange = {
     ...(display !== savedLook.display ? { display } : {}),
     ...(eventsHeadingOf({ heading }) !== savedLook.heading ? { heading } : {}),
+    ...(eventsLabelOf({ label }) !== savedLook.label ? { label } : {}),
   };
   const lookChanged = Object.keys(lookChange).length > 0;
   const chooseDisplay = (next: EventsDisplay) => {
@@ -310,7 +317,7 @@ export function EventsEditor({ blockId, open, onOpenChange, onSave, panelMode, o
   };
   // TL.EDIT.DIRTY.1 — Save is live only when the draft differs from what was
   // loaded / last saved (the post-save re-sync below re-baselines it).
-  const { isDirty, markClean } = useDirtyBaseline({ events, cleanupDays, display, heading }, eventsDirtyKey);
+  const { isDirty, markClean } = useDirtyBaseline({ events, cleanupDays, display, heading, label }, eventsDirtyKey);
 
   useEffect(() => {
     // Panel OPEN is the one moment lazy auto-cleanup may run (the 3c ruling —
@@ -347,13 +354,14 @@ export function EventsEditor({ blockId, open, onOpenChange, onSave, panelMode, o
 
       const cfg = parseEventsBlockConfig(blockRes.data?.title);
       const cleanup = archiveCleanupDaysOf(cfg);
-      const loadedLook = { display: eventsDisplayOf(cfg), heading: eventsHeadingOf(cfg) };
+      const loadedLook = { display: eventsDisplayOf(cfg), heading: eventsHeadingOf(cfg), label: eventsLabelOf(cfg) };
       setBlockCfg(cfg);
       setSavedCleanup(cleanup);
       setCleanupDays(cleanup);
       setSavedLook(loadedLook);
       setDisplay(loadedLook.display);
       setHeading(loadedLook.heading);
+      setLabel(loadedLook.label);
 
       let items = itemsRes.data || [];
       const nowKey = nowWallClockKey();
@@ -428,7 +436,7 @@ export function EventsEditor({ blockId, open, onOpenChange, onSave, panelMode, o
         })
       );
       setEvents(loadedEvents);
-      markClean({ events: loadedEvents, cleanupDays: cleanup, display: loadedLook.display, heading: loadedLook.heading });
+      markClean({ events: loadedEvents, cleanupDays: cleanup, display: loadedLook.display, heading: loadedLook.heading, label: loadedLook.label });
     } catch (error) {
       console.error('Error fetching events:', error);
       toast.error(t('eventsEditor.loadFailed'));
@@ -755,6 +763,18 @@ export function EventsEditor({ blockId, open, onOpenChange, onSave, panelMode, o
                     onChange={(e) => setHeading(e.target.value)}
                     maxLength={EVENTS_HEADING_MAX}
                     placeholder={t('poster.dates')}
+                    className={inputCls}
+                  />
+                </div>
+              )}
+              {display === 'ledger' && (
+                <div className="space-y-1">
+                  <label htmlFor="events-label" className="text-xs text-white/60">{t('poster.smallLabel')}</label>
+                  <input
+                    id="events-label"
+                    value={label}
+                    onChange={(e) => setLabel(e.target.value)}
+                    maxLength={EVENTS_LABEL_MAX}
                     className={inputCls}
                   />
                 </div>

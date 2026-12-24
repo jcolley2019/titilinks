@@ -94,6 +94,15 @@ export function writeLinkFields(styleJson: unknown, fields: readonly LinkField[]
 // style_json.card is 'featured' (LOOK_OPTIONS.itemCard). The other styles never
 // read the value and never remove it. These are its only reader and writers.
 
+/**
+ * POSTER.LOOK.1 — the number of letters in the text's longest word (at least
+ * 1). A link title, or the Dates list's, carries it as `--longest`, so a theme
+ * with big capitals can size the title until that word fits its line.
+ */
+export function longestWord(text: string | null | undefined): number {
+  return Math.max(1, ...(text ?? '').trim().split(/\s+/).map((word) => [...word].length));
+}
+
 /** Whether a link carries the featured value. */
 export function isFeaturedCard(styleJson: unknown): boolean {
   return isObj(styleJson) && resolveLookOption('itemCard', styleJson.card) === 'featured';

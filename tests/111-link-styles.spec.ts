@@ -552,8 +552,8 @@ test('Wallet: the tapped card stays under the finger when the card above it clos
 // ── 3. Picking a style ──────────────────────────────────────────────────────
 
 const PANEL = {
-  en: { block: 'Featured Links', style: 'Style', names: ['Cards & buttons', 'Song rows', 'Wallet cards', 'Grouped list'], cancel: 'Cancel', save: 'Save', upsell: 'More link styles with Pro' },
-  es: { block: 'Enlaces destacados', style: 'Estilo', names: ['Tarjetas y botones', 'Lista de canciones', 'Tarjetas Wallet', 'Lista agrupada'], cancel: 'Cancelar', save: 'Guardar', upsell: 'Más estilos de enlaces con Pro' },
+  en: { block: 'Featured Links', style: 'Style', names: ['Cards & buttons', 'Numbered list', 'Wallet cards', 'Grouped list'], cancel: 'Cancel', save: 'Save', upsell: 'More link styles with Pro' },
+  es: { block: 'Enlaces destacados', style: 'Estilo', names: ['Tarjetas y botones', 'Lista numerada', 'Tarjetas Wallet', 'Lista agrupada'], cancel: 'Cancelar', save: 'Guardar', upsell: 'Más estilos de enlaces con Pro' },
 } as const;
 
 for (const lang of ['en', 'es'] as const) {

@@ -1,5 +1,6 @@
 // POSTER.PIECES.1 — Dates list: the events block as a ledger. A heading with
-// the number of shows still to come, then one line per event between 2px rules:
+// the number of dates still to come (or the creator's own small label,
+// POSTER.LOOK.1), then one line per event between 2px rules:
 // the day and month, the title, "time · venue, city", and an outlined button.
 // The time comes first and never breaks apart, so when that line is cut at two
 // lines the cut falls on the place.
@@ -11,6 +12,7 @@
 // Day, title and place take the page's text colour; the rules, the month and
 // the button's outline take the button fill colour (pageAccent).
 
+import type { CSSProperties } from 'react';
 import { useLanguage } from '@/hooks/useLanguage';
 import { triggerHaptic } from '@/hooks/useHapticFeedback';
 import { animationClass, resolveAnimation } from '@/lib/animations';
@@ -24,6 +26,7 @@ import {
   parseWallClock,
   upcomingEventCount,
 } from '@/lib/event-fields';
+import { longestWord } from '@/lib/link-styles';
 import { safeHref } from '@/lib/safe-url';
 import type { ThemeJson } from '@/lib/theme-defaults';
 import { pageAccent, pageInk } from './link-styles/shared';
@@ -33,6 +36,7 @@ export function DatesList({
   block,
   items,
   heading,
+  label = '',
   theme,
   nowKey,
   currentYear,
@@ -43,6 +47,8 @@ export function DatesList({
   items: BlockItem[];
   /** The creator's own heading; '' = "Dates". */
   heading: string;
+  /** The creator's own small label; '' = the count. */
+  label?: string;
   theme: ThemeJson;
   nowKey: number;
   currentYear: number;
@@ -57,12 +63,15 @@ export function DatesList({
   const ctaAnimClass = animationClass(resolveAnimation(theme.buttons.animation, undefined));
 
   const shows = upcomingEventCount(items, nowKey);
-  const count = shows === 1 ? t('poster.show') : t('poster.shows').replace('{n}', String(shows));
+  const count = label || (shows === 1 ? t('poster.show') : t('poster.shows').replace('{n}', String(shows)));
+  const title = heading || t('poster.dates');
 
   return (
     <div className="poster-piece dates-list" data-events-display="ledger" data-testid="events-block" style={ink}>
-      <div className="dates-head">
-        <h2 className="dates-heading two-lines" data-dates-heading>{heading || t('poster.dates')}</h2>
+      {/* (--longest and --small: the letters in the title's longest word and in the
+          small label, for a theme that sizes the title to fit its line.) */}
+      <div className="dates-head" style={{ '--longest': longestWord(title), '--small': count.length } as CSSProperties}>
+        <h2 className="dates-heading two-lines" data-dates-heading>{title}</h2>
         <span className="dates-small dates-count" data-dates-count>{count}</span>
       </div>
 

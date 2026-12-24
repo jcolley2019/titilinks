@@ -33,6 +33,13 @@
 // canvas text measurement of the width per 1 px of font size, taken again once
 // the face has loaded.
 //
+// POSTER.LOOK.1. `caps` (lettering 'caps') draws the name in capitals and
+// measures it that way. In the Poster theme (`theme` 'cartel') a Poster name
+// may be bigger (CARTEL_MAX of the box width, the other two limits unchanged),
+// and a name in capitals has no tails, so its lines sit closer — unless a line
+// under the first carries an accent, which needs the room. Without those two
+// props every size here is what it was.
+//
 // LEGIBILITY. The default name gets the legibility shadow when the band of the
 // photo behind the default spot is light. A moved name asks the same question
 // of the photo WHERE IT SITS (nameSpotRect), on the edit canvas too. The photo
@@ -69,6 +76,9 @@ const POSTER_LINE = 0.95;
  *  tails (g, y) would otherwise hang out of the name's box, onto the @handle. */
 const POSTER_FOOT = 0.2;
 const POSTER_MAX = '24cqw';
+const CARTEL_MAX = '40cqw';
+const CAPS_LINE = 0.78;
+const CAPS_FOOT = 0.09;
 
 /** Poster lines: one word per line; more than three words are balanced into
  *  three lines (the split whose longest line is shortest). */
@@ -141,22 +151,32 @@ export interface MovedNameProps {
   hold?: ReactNode;
   /** Edit canvas: a tap on the letters. */
   onTap?: () => void;
+  /** POSTER.LOOK.1 — look.options.lettering 'caps': the name in capitals. */
+  caps?: boolean;
+  /** POSTER.LOOK.1 — the page's premium theme; 'cartel' lifts the Poster cap. */
+  theme?: string | null;
 }
 
-export default function MovedName({ text, font, y: storedY, scale, side, nameSize, geo, textStyle, shadow, photo, crop, heroBox, hold, onTap }: MovedNameProps) {
+export default function MovedName({ text, font, y: storedY, scale, side, nameSize, geo, textStyle, shadow, photo, crop, heroBox, hold, onTap, caps, theme }: MovedNameProps) {
   const y = Number(storedY) || 0;
   const heroHeight = `min(calc(var(--pv-vh, 1dvh) * 50 + ${geo.heroExtra}px), ${geo.heroMax}px)`;
   const limit = `calc(${geo.topClear + geo.aboveHeroEnd}px + env(safe-area-inset-top, 0px) - ${heroHeight})`;
 
   const lines = scale === 'poster' ? posterLines(text) : null;
   // A Poster line never wraps; Large wraps between words, so only its longest word must fit.
-  const ratio = useWidthRatio(lines ? lines.join('\n') : scale === 'large' ? text.trim().split(/\s+/).join('\n') : '', font);
+  // (Capitals are measured as they are drawn.)
+  const measured = lines ? lines.join('\n') : scale === 'large' ? text.trim().split(/\s+/).join('\n') : '';
+  const ratio = useWidthRatio(caps ? measured.toUpperCase() : measured, font);
   const fit = ratio ? `calc(100cqw / ${(ratio * FIT_MARGIN).toFixed(4)})` : null;
+  const posterMax = theme === 'cartel' ? CARTEL_MAX : POSTER_MAX;
+  const tight = theme === 'cartel' && !!caps && !!lines && !lines.slice(1).some((line) => /[^\x00-\x7f]/.test(line));
+  const posterLine = tight ? CAPS_LINE : POSTER_LINE;
+  const posterFoot = tight ? CAPS_FOOT : POSTER_FOOT;
   const size: CSSProperties = lines
     ? {
-        fontSize: `min(${fit ?? POSTER_MAX}, ${POSTER_MAX}, calc((${nameSize * 1.5}px - ${limit}) / ${(lines.length * POSTER_LINE + POSTER_FOOT).toFixed(2)}))`,
-        lineHeight: POSTER_LINE,
-        paddingBottom: `${POSTER_FOOT}em`,
+        fontSize: `min(${fit ?? posterMax}, ${posterMax}, calc((${nameSize * 1.5}px - ${limit}) / ${(lines.length * posterLine + posterFoot).toFixed(2)}))`,
+        lineHeight: posterLine,
+        paddingBottom: `${posterFoot}em`,
         whiteSpace: 'nowrap',
       }
     : scale === 'large'
@@ -215,7 +235,7 @@ export default function MovedName({ text, font, y: storedY, scale, side, nameSiz
         ...(hold ? { clipPath: clip, pointerEvents: 'none' } : {}),
       }}
     >
-      <div aria-hidden="true" className="font-bold" style={{ visibility: 'hidden', fontFamily: font, fontSize: nameSize }}>
+      <div aria-hidden="true" className="font-bold" style={{ visibility: 'hidden', fontFamily: font, fontSize: nameSize, ...(caps ? { textTransform: 'uppercase' } : {}) }}>
         {text}
       </div>
       <h1
@@ -237,6 +257,7 @@ export default function MovedName({ text, font, y: storedY, scale, side, nameSiz
           textAlign: side,
           ...(hold ? { pointerEvents: 'auto' } : {}),
           ...(onTap ? { cursor: 'pointer' } : {}),
+          ...(caps ? { textTransform: 'uppercase' } : {}),
           ...size,
         }}
       >

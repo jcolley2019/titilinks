@@ -17,6 +17,7 @@ import {
   resolveLook,
   resolveLookOption,
   resolveLookWithDraft,
+  twoToneColors,
   writeLookOptions,
 } from '../src/lib/page-look';
 import { ENTITLEMENTS, PLAN_ORDER } from '../src/lib/entitlements';
@@ -44,6 +45,9 @@ const EXPECTED = {
   nameY:          { today: '0',        free: ['0'],                  pro: all(['1', '9', '10', '50', '70', '99', '100'], '0'), open: true },
   lettering:      { today: 'normal',   free: ['normal'],             pro: all(['caps', 'wide'], 'normal') },
   roleLine:       { today: 'off',      free: ['off'],                pro: all(['above', 'beside'], 'off') },
+  // POSTER.LOOK.1: the short line's words. An open choice like dockedLink: '' is
+  // listed, any words of 1 to 40 characters (trimmed) are accepted (Pro).
+  roleText:       { today: '',         free: [''],                   pro: all(['Your City', 'A', 'x'.repeat(40), 'Ciudad de México · 2026'], ''), open: true },
   showHandle:     { today: 'on',       free: ['on', 'off'],          pro: {} },
   handlePosition: { today: 'under',    free: ['under', 'beside'],    pro: {} },
   // EDITOR.LINK.1: the Save contact button in the page's header row. Free for everyone.
@@ -145,13 +149,13 @@ ok('no look record (and every unreadable one) resolves to today for every option
 // Wrongly typed and unknown values are absent too.
 for (const key of KEYS) {
   for (const junk of [null, 0, 1, true, false, {}, [], 'bogus', '', ' POSTER ']) {
-    if (EXPECTED[key].open && typeof junk === 'string' && junk.trim() && key === 'dockedLink') continue; // any id string is a link id
+    if (EXPECTED[key].open && typeof junk === 'string' && junk.trim() && (key === 'dockedLink' || key === 'roleText')) continue; // any id string is a link id, any words a short line
     assert.equal(resolveLookOption(key, junk), EXPECTED[key].today, `${key}: ${JSON.stringify(junk)} → today`);
   }
 }
 for (const key of lookKeys) {
   assert.equal(resolveLook(storing(key, 7), 'page1')[key], EXPECTED[key].today, `${key}: a number in look.options → today`);
-  assert.equal(resolveLook(storing(key, 'bogus'), 'page1')[key], key === 'dockedLink' ? 'bogus' : EXPECTED[key].today, `${key}: unknown string`);
+  assert.equal(resolveLook(storing(key, 'bogus'), 'page1')[key], key === 'dockedLink' || key === 'roleText' ? 'bogus' : EXPECTED[key].today, `${key}: unknown string`);
 }
 for (const bad of ['same', 'modern', 'custom:', 'custom:   ', 'Custom:Brand', "'Bebas Neue'"]) {
   assert.equal(resolveLookOption('nameFont', bad), 'playfair', `nameFont ${JSON.stringify(bad)} → playfair`);
@@ -168,7 +172,16 @@ for (let n = 0; n <= 100; n++) {
   assert.equal(resolveLookOption('nameY', String(n)), String(n), `nameY '${n}' is a value`);
   assert.equal(isLookProValue('nameY', String(n)), n !== 0, `nameY '${n}': every accepted value but today's is Pro`);
 }
-ok('wrongly typed and unknown values resolve to today (a malformed upload key included; nameY takes only the integers 0-100 as strings)');
+// POSTER.LOOK.1 — roleText is any words of 1 to 40 characters once trimmed.
+for (const bad of ['', ' ', '   \t ', 'x'.repeat(41), ` ${'x'.repeat(41)} `, 7, null, undefined, true, {}, ['Your City']]) {
+  assert.equal(resolveLookOption('roleText', bad), '', `roleText ${JSON.stringify(bad)} → ''`);
+  assert.equal(resolveLook({ look: { v: 1, options: { roleLine: 'beside', roleText: bad } } }, 'page1').roleText, '', `roleText ${JSON.stringify(bad)} in a record → ''`);
+  assert.equal(isLookProValue('roleText', bad), false, `roleText ${JSON.stringify(bad)} is not a value, so not Pro`);
+}
+assert.equal(resolveLookOption('roleText', ` ${'x'.repeat(40)} `), ` ${'x'.repeat(40)} `, 'forty characters after trimming is a value');
+assert.equal(resolveLookOption('roleText', 'Your City', 'free'), '', 'the short line is Pro: Free gets none');
+assert.equal(resolveLookOption('roleText', 'Your City', 'pro'), 'Your City');
+ok('wrongly typed and unknown values resolve to today (a malformed upload key included; nameY takes only the integers 0-100 as strings; roleText only 1-40 characters)');
 
 // ── 3. Without a plan: what is saved ────────────────────────────────────────
 for (const key of KEYS) {
@@ -206,7 +219,7 @@ const cartel = {
     v: 1, theme: 'cartel', palette: 'amarillo',
     options: {
       photoTreatment: 'twoTone', namePlacement: 'photo', nameAlign: 'left', nameScale: 'poster',
-      lettering: 'caps', roleLine: 'beside', iconsAlign: 'right', iconsPlacement: 'beside',
+      lettering: 'caps', roleLine: 'beside', roleText: 'Your City', iconsAlign: 'right', iconsPlacement: 'beside',
       dockedLink: LINK_ID, taglineSize: 'headline',
     },
   },
@@ -215,16 +228,17 @@ const proView = resolveLook(cartel, 'page1', 'pro');
 const freeView = resolveLook(cartel, 'page1', 'free');
 assert.equal(proView.nameScale, 'poster');
 assert.equal(proView.nameFont, 'bebas');
+assert.deepEqual([proView.theme, proView.roleLine, proView.roleText, proView.photoTreatment], ['cartel', 'beside', 'Your City', 'twoTone']);
 assert.deepEqual(
   { ...freeView },
   {
     ...todayLook,
-    theme: 'cartel', palette: 'amarillo',          // the name and the colours stay (colours are free)
+    theme: null, palette: 'amarillo',              // POSTER.LOOK.1: the theme is Pro; the colours stay (colours are free)
     nameAlign: 'left', iconsAlign: 'right', taglineSize: 'headline', // free rearrangements stay
   },
   'downgraded Cartel = today\'s page with Cartel colours and its free choices',
 );
-ok('a downgraded Cartel page keeps its colours and free choices; every Pro choice falls back');
+ok('a downgraded Cartel page keeps its colours and free choices; the theme and every Pro choice fall back');
 
 // NAME.MOVE.1 — the movable name as a Free owner's visitors get it: right →
 // center, photo → page, large / poster → normal, any nameY → '0'. The saved
@@ -289,9 +303,14 @@ assert.notEqual(resolveLook(cartel, 'page1'), resolveLook(cartel, 'page1'), 'eac
 ok('resolveLook never mutates or rewrites what is saved (frozen and unfrozen input, every plan)');
 
 // ── 7. Theme and palette ────────────────────────────────────────────────────
+// POSTER.LOOK.1: a theme draws things (the Poster theme's lettering), so it is
+// gated like a Pro option: saved for the owner canvas, kept on a plan with
+// premiumThemes, none on Free / null / an unknown plan.
 for (const theme of LOOK_THEMES) {
-  for (const plan of [undefined, ...PLANS]) {
-    assert.equal(resolveLook({ look: { v: 1, theme } }, 'page1', plan).theme, theme, `${theme} on ${String(plan)}`);
+  assert.equal(resolveLook({ look: { v: 1, theme } }, 'page1').theme, theme, `${theme} as saved (owner canvas)`);
+  for (const plan of PLANS) {
+    const want = ENTITLEMENTS[plan] && ENTITLEMENTS[plan].premiumThemes ? theme : null;
+    assert.equal(resolveLook({ look: { v: 1, theme } }, 'page1', plan).theme, want, `${theme} on ${String(plan)}`);
   }
 }
 for (const bad of ['Cartel', 'linktree', '', 3, null]) {
@@ -300,7 +319,28 @@ for (const bad of ['Cartel', 'linktree', '', 3, null]) {
 assert.equal(resolveLook({ look: { v: 1, palette: '   ' } }, 'page1').palette, null);
 assert.equal(resolveLook({ look: { v: 1, palette: 4 } }, 'page1').palette, null);
 assert.equal(resolveLook({ look: { v: 1, palette: 'amarillo' } }, 'page1', 'free').palette, 'amarillo', 'colours are free');
-ok('theme names and palettes pass through on every plan; unknown ones resolve to null');
+ok('a theme name is kept for the owner and on Pro plans, none on Free; palettes pass through on every plan; unknown ones resolve to null');
+
+// ── 7b. POSTER.LOOK.1 — the two colours of a two-colour page ────────────────
+{
+  const page = (background, text_color) => ({ background, typography: { text_color } });
+  const solid = (solid_color) => ({ type: 'solid', solid_color, gradient_css: '' });
+  assert.deepEqual(twoToneColors(page(solid('#FFD60A'), '#0A0A0A')), { tint: '#ffd60a', ink: '#0a0a0a' }, 'a yellow page with black text');
+  assert.deepEqual(twoToneColors(page(solid('#0A0A0A'), '#FFD60A')), { tint: '#ffd60a', ink: '#0a0a0a' }, 'the same two colours the other way round');
+  assert.deepEqual(twoToneColors(page(solid('#FF4B33'), '#0A0A0A')), { tint: '#ff4b33', ink: '#0a0a0a' });
+  assert.deepEqual(twoToneColors(page(solid('#3DDC84'), '#000')), { tint: '#3ddc84', ink: '#000000' }, 'a three-digit colour is spelt out');
+  assert.deepEqual(twoToneColors(page({ type: 'gradient', solid_color: '#000000', gradient_css: 'linear-gradient(135deg, #1a2a6c 0%, #b21f1f 100%)' }, '#ffffff')),
+    { tint: '#ffffff', ink: '#1a2a6c' }, 'a gradient counts as its first colour');
+  assert.deepEqual(twoToneColors(page({ type: 'solid', solid_color: '#fafafa', gradient_css: 'linear-gradient(#000, #111)' }, '#111111')),
+    { tint: '#fafafa', ink: '#111111' }, 'a solid page ignores a left-over gradient');
+  assert.deepEqual(twoToneColors(DEFAULT_THEME), twoToneColors(page(DEFAULT_THEME.background, DEFAULT_THEME.typography.text_color)));
+  for (const empty of [undefined, null, {}, { background: null, typography: null }, page(solid('not a colour'), 'nor this')]) {
+    assert.deepEqual(twoToneColors(empty), { tint: '#ffffff', ink: '#0e0c09' }, 'no colours = the default dark page');
+  }
+  const frozenTheme = deepFreeze(page(solid('#FFD60A'), '#0A0A0A'));
+  twoToneColors(frozenTheme);
+  ok('twoToneColors: tint = the lighter of the page and text colours, ink the darker; a gradient is its first colour');
+}
 
 // ── 8. Owner lock == visitor gate, every tier (null = refused) ──────────────
 for (const plan of PLANS) {
@@ -371,10 +411,16 @@ ok('isLookOptionLocked locks exactly what a visitor is served the free value of,
       else assert.deepEqual(out.look, { v: 1, options: { [key]: v } }, `${key}=${v} stored`);
     }
     assert.equal(writeLookOptions(base, { [key]: 'bogus value!' }).look?.options?.[key],
-      key === 'dockedLink' ? 'bogus value!' : undefined, `${key}: an unlisted value is ignored (a link id takes any short string)`);
+      key === 'dockedLink' || key === 'roleText' ? 'bogus value!' : undefined, `${key}: an unlisted value is ignored (a link id takes any short string, a short line any words)`);
   }
   // The open choices: dockedLink (any link id) and nameY (the integers 1-100).
-  assert.deepEqual(LOOK_HOME_KEYS.filter((k) => typeof LOOK_OPTIONS[k].accepts === 'function').sort(), ['dockedLink', 'nameY'], 'the open look-home choices');
+  assert.deepEqual(LOOK_HOME_KEYS.filter((k) => typeof LOOK_OPTIONS[k].accepts === 'function').sort(), ['dockedLink', 'nameY', 'roleText'], 'the open look-home choices');
+  // POSTER.LOOK.1 — roleText: words are stored, '' (today) and anything unreadable are not.
+  assert.deepEqual(writeLookOptions(base, { roleText: 'Your City' }).look, { v: 1, options: { roleText: 'Your City' } }, 'a short line is stored');
+  assert.equal('look' in writeLookOptions(base, { roleText: '' }), false, 'no short line: nothing stored');
+  assert.equal('look' in writeLookOptions(base, { roleText: '   ' }), false, 'spaces only: nothing stored');
+  assert.equal('look' in writeLookOptions(base, { roleText: 'x'.repeat(41) }), false, 'over forty characters: nothing stored');
+  assert.deepEqual(writeLookOptions(writeLookOptions(base, { roleLine: 'beside', roleText: 'Your City' }), { roleText: '' }).look, { v: 1, options: { roleLine: 'beside' } }, 'emptied: the key is removed, the rest stays');
   assert.deepEqual(writeLookOptions(base, { nameY: '70' }).look, { v: 1, options: { nameY: '70' } }, 'nameY 70 is stored');
   assert.equal('look' in writeLookOptions(base, { nameY: '0' }), false, 'nameY 0 is today: nothing stored');
   for (const bad of ['101', '-1', '1.5', 7, '07', '']) {

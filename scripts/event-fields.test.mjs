@@ -26,6 +26,7 @@ import {
   eventCtaState,
   eventsDisplayOf,
   eventsHeadingOf,
+  eventsLabelOf,
   formatEventDate,
   formatEventTime,
   upcomingEventCount,
@@ -347,6 +348,31 @@ const ok = (m) => { passed++; console.log(`ok ${m}`); };
   assert.equal(eventsHeadingOf(back), 'Tour');
   assert.equal(archiveCleanupDaysOf(back), 60, 'the cleanup window survives the look');
   ok('withEventsLook: writes only what it is handed, keeps every other key');
+}
+
+// ── 18b. POSTER.LOOK.1 — the Dates list's small label, handled like the heading ─
+{
+  assert.equal(eventsLabelOf(parseEventsBlockConfig('{"label":"  This spring "}')), 'This spring');
+  assert.equal(eventsLabelOf(parseEventsBlockConfig('{"label":7}')), '');
+  assert.equal(eventsLabelOf(parseEventsBlockConfig('{"heading":"Tour"}')), '', 'none typed');
+  assert.equal(eventsLabelOf(parseEventsBlockConfig('Events')), '', 'a plain title has no label');
+  assert.equal(eventsLabelOf({ label: 'x'.repeat(30) }).length, 20, 'twenty characters at most');
+  assert.equal(eventsLabelOf({ label: `${'x'.repeat(19)} tail` }), 'x'.repeat(19), 'cut, then trimmed again');
+  for (const none of [undefined, null, 'Events', [], { label: null }, { label: '   ' }]) assert.equal(eventsLabelOf(none), '');
+
+  const saved = { archiveCleanupDays: 60, display: 'ledger', heading: 'Tour', other: { keep: true } };
+  const frozen = JSON.stringify(saved);
+  assert.deepEqual(withEventsLook(saved, { label: ' This spring ' }), { ...saved, label: 'This spring' });
+  assert.equal(JSON.stringify(saved), frozen, 'the saved config is not mutated');
+  assert.deepEqual(withEventsLook({ ...saved, label: 'This spring' }, { label: '  ' }), saved, 'an empty label removes the key');
+  assert.deepEqual(withEventsLook({ ...saved, label: 'This spring' }, { heading: 'New' }), { ...saved, heading: 'New', label: 'This spring' }, 'a label left out stays as saved');
+  assert.deepEqual(withEventsLook({ ...saved, label: 'This spring' }, { display: 'cards' }),
+    { archiveCleanupDays: 60, heading: 'Tour', other: { keep: true }, label: 'This spring' }, 'switching to Cards keeps the label saved');
+  const back = parseEventsBlockConfig(JSON.stringify(withEventsLook(saved, { label: 'x'.repeat(25) })));
+  assert.equal(eventsLabelOf(back), 'x'.repeat(20), 'stored cut to twenty');
+  assert.equal(eventsHeadingOf(back), 'Tour');
+  assert.equal(archiveCleanupDaysOf(back), 60);
+  ok('eventsLabelOf / withEventsLook: the small label is trimmed, 20 characters at most, written and removed like the heading');
 }
 
 // ── 19. The count beside the heading, and the two formatters ─────────────────

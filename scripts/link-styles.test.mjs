@@ -11,6 +11,7 @@ import {
   featuredLinkOf,
   isFeaturedCard,
   linkPlays,
+  longestWord,
   orderAroundFeatured,
   readLinkFields,
   resolveLinkStyle,
@@ -222,6 +223,16 @@ ok('without premiumThemes a links block loses `display`, for visitors and on the
   assert.equal(featuredColors(grad('#000000', '#ffffff'), yellow).ink, cardColors(grad('#000000', '#ffffff'), yellow).ink, 'one end too light: what cardColors gives');
   assert.equal(featuredColors({ bg_color: 'rgba(0,0,0,0.5)' }, yellow).ink, cardColors({ bg_color: 'rgba(0,0,0,0.5)' }, yellow).ink, 'a fill that cannot be measured');
   ok('the featured card: own title colour, else the plain page colour at 4.5:1 on every fill colour, else cardColors');
+}
+
+// POSTER.LOOK.1 — the letters in a title's longest word (what a theme sizes a big title by).
+{
+  assert.equal(longestWord('Main Link'), 4);
+  assert.equal(longestWord('  A   much longerword here '), 10);
+  assert.equal(longestWord('Donaudampfschifffahrtsgesellschaft'), 34);
+  assert.equal(longestWord('México'), 6, 'an accented letter is one letter');
+  for (const none of ['', '   ', null, undefined]) assert.equal(longestWord(none), 1, 'never less than one');
+  ok('longestWord: the longest word\'s letters, at least 1');
 }
 
 console.log(`\n${passed} link-style checks passed`);

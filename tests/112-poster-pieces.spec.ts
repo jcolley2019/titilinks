@@ -582,7 +582,7 @@ const rowsOf = (scope: Locator) => scope.locator('[data-dates-row]').evaluateAll
 }));
 
 const DATES = {
-  en: { heading: 'Dates', shows: '4 shows', one: '1 show', tickets: 'Tickets', sold: 'Sold out', allDay: 'All day', months: ['Mar', 'Mar', 'Apr', 'Apr'], times: ['9:00 PM', '9:00 PM', '8:30 PM'] },
+  en: { heading: 'Dates', shows: '4 dates', one: '1 date', tickets: 'Tickets', sold: 'Sold out', allDay: 'All day', months: ['Mar', 'Mar', 'Apr', 'Apr'], times: ['9:00 PM', '9:00 PM', '8:30 PM'] },
   es: { heading: 'Fechas', shows: '4 fechas', one: '1 fecha', tickets: 'Entradas', sold: 'Agotado', allDay: 'Todo el día', months: ['mar', 'mar', 'abr', 'abr'], times: ['21:00', '21:00', '20:30'] },
 } as const;
 
@@ -663,7 +663,7 @@ test('Dates list: the same events as the cards, in the same order; ended and arc
   const rows = await rowsOf(dates(page));
   expect(rows.map((r) => r.title), 'pinned first, then soonest; ended and archived are not shown').toEqual(asCards);
   expect(rows.map((r) => [r.day, r.year])).toEqual([['09', '2027'], ['05', null], ['01', null], [null, null]]);
-  await expect(dates(page).locator('[data-dates-count]')).toHaveText('4 shows');
+  await expect(dates(page).locator('[data-dates-count]')).toHaveText('4 dates');
   await expect(dates(page).locator('img')).toHaveCount(0);
   await expect(page.getByLabel('View poster')).toHaveCount(0);
 
