@@ -14,6 +14,15 @@ import posterAthleteEn from '@/assets/premium/poster-athlete-en.webp';
 import posterAthleteEs from '@/assets/premium/poster-athlete-es.webp';
 import posterShopEn from '@/assets/premium/poster-shop-en.webp';
 import posterShopEs from '@/assets/premium/poster-shop-es.webp';
+// SHEET.LOOK.1 — the Sheet theme's four examples.
+import sheetCreatorEn from '@/assets/premium/sheet-creator-en.webp';
+import sheetCreatorEs from '@/assets/premium/sheet-creator-es.webp';
+import sheetCoachEn from '@/assets/premium/sheet-coach-en.webp';
+import sheetCoachEs from '@/assets/premium/sheet-coach-es.webp';
+import sheetShopEn from '@/assets/premium/sheet-shop-en.webp';
+import sheetShopEs from '@/assets/premium/sheet-shop-es.webp';
+import sheetMusicianEn from '@/assets/premium/sheet-musician-en.webp';
+import sheetMusicianEs from '@/assets/premium/sheet-musician-es.webp';
 
 /** `<theme id>/<example id>` → the picture in English and in Spanish. */
 const PICTURES: Record<string, { en: string; es: string }> = {
@@ -21,6 +30,10 @@ const PICTURES: Record<string, { en: string; es: string }> = {
   'cartel/creator': { en: posterCreatorEn, es: posterCreatorEs },
   'cartel/athlete': { en: posterAthleteEn, es: posterAthleteEs },
   'cartel/shop': { en: posterShopEn, es: posterShopEs },
+  'hoja/creator': { en: sheetCreatorEn, es: sheetCreatorEs },
+  'hoja/coach': { en: sheetCoachEn, es: sheetCoachEs },
+  'hoja/shop': { en: sheetShopEn, es: sheetShopEs },
+  'hoja/musician': { en: sheetMusicianEn, es: sheetMusicianEs },
 };
 
 /** An example's picture in the viewer's language; undefined when none was made. */

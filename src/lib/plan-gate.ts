@@ -20,7 +20,7 @@
 import { can, getEntitlements } from '@/lib/entitlements';
 import { DEFAULT_PAGE_FONT, isCustomFontKey, pageFontKey } from '@/lib/fonts';
 import { isAnimationId } from '@/lib/animations';
-import { writeLinkStyle } from '@/lib/link-styles';
+import { withoutLinkRow, writeLinkStyle } from '@/lib/link-styles';
 import { isLookProValue } from '@/lib/page-look';
 import type { ThemeJson } from '@/lib/theme-defaults';
 
@@ -119,14 +119,25 @@ function stripProDisplay<T extends string | null | undefined>(
  *  POSTER.PIECES.1 — and a text block that is a Moving strip is plain text, an
  *  events block that is a Dates list is cards. (A link's featured card needs no
  *  rule of its own: it is drawn only by Song rows, which is off already.)
+ *  SHEET.LOOK.1 — and a link drawn as a list row among boxes is a box again
+ *  (its style_json.card; the stored row is untouched, this is a copy).
  *  Any other block, and one that has no style, comes back as it is. */
-function withoutBlockStyle<B extends { type: string; title?: string | null }>(block: B): B {
+function withoutBlockStyle<B extends { type: string; title?: string | null; items?: Array<{ style_json?: unknown }> }>(block: B): B {
   const title =
     block.type === 'links' ? writeLinkStyle(block.title, 'buttons')
     : block.type === 'text' ? stripProDisplay(block.title, 'textDisplay')
     : block.type === 'events' ? stripProDisplay(block.title, 'eventsDisplay')
     : block.title;
-  return title === block.title ? block : { ...block, title };
+  let items = block.items;
+  if (block.type === 'links' && items) {
+    const boxes = items.map((item) => {
+      const styleJson = withoutLinkRow(item.style_json);
+      return styleJson === item.style_json ? item : { ...item, style_json: styleJson };
+    });
+    if (boxes.some((item, k) => item !== items![k])) items = boxes;
+  }
+  if (title === block.title && items === block.items) return block;
+  return { ...block, title, ...(items ? { items } : {}) };
 }
 
 /**
@@ -136,7 +147,7 @@ function withoutBlockStyle<B extends { type: string; title?: string | null }>(bl
  * sees no flash. Returns the input when nothing changes; what is saved is never
  * touched.
  */
-export function gateBlockStyles<B extends { type: string; title?: string | null }>(
+export function gateBlockStyles<B extends { type: string; title?: string | null; items?: Array<{ style_json?: unknown }> }>(
   plan: string | null | undefined,
   blocks: B[],
 ): B[] {

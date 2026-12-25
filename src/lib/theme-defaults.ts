@@ -151,16 +151,19 @@ export interface HeroConfig {
 
 /** Page layout style. The union is shared by the profile-level default and
  *  each page's own override (PAGES.STYLE.1). This is the RENDERED set — what
- *  resolveEffectivePageStyle can return and every consumer switches on. */
-export type PageStyle = 'hero' | 'full_bleed';
+ *  resolveEffectivePageStyle can return and every consumer switches on.
+ *  SHEET.LOOK.1: 'sheet' is the third — the photo pinned full-screen as on a
+ *  Full Screen page, the content on one panel. It is Pro: a visitor surface
+ *  renders it through resolveLook (src/lib/page-look.ts), which gives a plan
+ *  without premium themes 'full_bleed'. */
+export type PageStyle = 'hero' | 'full_bleed' | 'sheet';
 
-/** TP.F0 — every page style a theme_json may STORE: the rendered set plus the
- *  two Pro page styles of the premium themes (src/lib/page-look.ts). 'sheet'
- *  and 'band' are typed ahead of their renderers (TP.F7, TP.M1); until
- *  resolveEffectivePageStyle accepts one, a stored 'sheet' or 'band' falls back
- *  exactly like any other unknown value does today. A brick that builds one
- *  moves it into PageStyle and handles every consumer the compiler names. */
-export type StoredPageStyle = PageStyle | 'sheet' | 'band';
+/** TP.F0 — every page style a theme_json may STORE: the rendered set plus
+ *  'band', the Pro page style typed ahead of its renderer (TP.M1). Until
+ *  resolveEffectivePageStyle accepts it, a stored 'band' falls back exactly
+ *  like any other unknown value does today. The brick that builds it moves it
+ *  into PageStyle and handles every consumer the compiler names. */
+export type StoredPageStyle = PageStyle | 'band';
 
 /** The two pages a profile can have. Doubles as the key into PagesConfig and
  *  as the `activePageId` every effective-style derivation is keyed to. */

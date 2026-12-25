@@ -9,8 +9,9 @@
 // render time, so a later change to a theme's defaults can never restyle a live
 // page behind its owner's back.
 //
-// One theme today: 'cartel', shown as "Poster". The other five are entries to
-// add to PREMIUM_THEMES; nothing else in this file names a theme.
+// Two themes today: 'cartel', shown as "Poster", and (SHEET.LOOK.1) 'hoja',
+// shown as "Sheet". The other four are entries to add to PREMIUM_THEMES;
+// nothing else in this file names a theme.
 //
 // The two builders are pure, and the Preview (Editor.tsx's try-on) hands their
 // result straight to the visitor view, so a preview is exactly what Apply saves.
@@ -29,22 +30,29 @@ import type { PageId, PageStyle } from '@/lib/theme-defaults';
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
 
-/** One example of a theme: a colour pair, and nothing else. */
+/** One example of a theme: its colours, and nothing else. Two (Poster), or
+ *  three with an accent of its own (SHEET.LOOK.1). */
 export interface PremiumExample {
   id: string;
   /** useLanguage key of the example's name ("Musician"). */
   nameKey: string;
   /** The page background. */
   tint: string;
-  /** The text and the button fill. */
+  /** The text, and the button fill of an example without an accent. */
   ink: string;
+  /** The button fill, where it is a third colour, and the text on it.
+   *  Absent: the buttons are the ink with the tint on them. */
+  accent?: string;
+  onAccent?: string;
 }
 
 export interface PremiumTheme {
   /** The name stored in theme_json.look.theme. */
   id: LookThemeId;
-  /** What creators see. A product name: the same in every language. */
+  /** The theme's name in English: the auto snapshot's default name. */
   name: string;
+  /** useLanguage key of the name creators see ("Sheet" / "Hoja"). */
+  nameKey: string;
   /** useLanguage key of the card's one line. */
   descKey: string;
   /** theme_json.look.options, whole. */
@@ -53,9 +61,10 @@ export interface PremiumTheme {
   font: string;
   /** The ACTIVE page's style. */
   pageStyle: PageStyle;
-  /** How every links block and every events block of the page is drawn. */
+  /** How every links block of the page is drawn, and every events block
+   *  (absent: events blocks are left as they are). */
   linkStyle: LinkStyle;
-  eventsDisplay: EventsDisplay;
+  eventsDisplay?: EventsDisplay;
   /** The first example is the one a screen opens on. */
   examples: readonly PremiumExample[];
 }
@@ -64,6 +73,7 @@ export const PREMIUM_THEMES: readonly PremiumTheme[] = [
   {
     id: 'cartel',
     name: 'Poster',
+    nameKey: 'premium.cartel.name',
     descKey: 'premium.cartel.desc',
     options: {
       photoTreatment: 'twoTone',
@@ -84,6 +94,31 @@ export const PREMIUM_THEMES: readonly PremiumTheme[] = [
       { id: 'creator', nameKey: 'premium.example.creator', tint: '#FFC9DC', ink: '#0A0A0A' },
       { id: 'athlete', nameKey: 'premium.example.athlete', tint: '#FF5A1F', ink: '#0A0A0A' },
       { id: 'shop', nameKey: 'premium.example.shop', tint: '#F3E9D2', ink: '#17362B' },
+    ],
+  },
+  // SHEET.LOOK.1 — Sheet: the photo behind a soft panel, the name at the left,
+  // the icons as tiles, the links as a grouped list. The panel's edge is
+  // today's ('straight'), which is never stored; a short line the creator
+  // typed stays in the record and is not shown (roleLine is back to 'off').
+  // Events blocks are left as they are.
+  {
+    id: 'hoja',
+    name: 'Sheet',
+    nameKey: 'premium.hoja.name',
+    descKey: 'premium.hoja.desc',
+    options: {
+      nameAlign: 'left',
+      iconsStyle: 'tiles',
+      sheetEdge: 'straight',
+    },
+    font: 'system',
+    pageStyle: 'sheet',
+    linkStyle: 'grouped',
+    examples: [
+      { id: 'creator', nameKey: 'premium.example.creator', tint: '#F6F6F8', ink: '#111113', accent: '#B03A22', onAccent: '#FFFFFF' },
+      { id: 'coach', nameKey: 'premium.example.coach', tint: '#F6F6F8', ink: '#111113', accent: '#0F766E', onAccent: '#FFFFFF' },
+      { id: 'shop', nameKey: 'premium.example.shop', tint: '#F3E9D2', ink: '#111113', accent: '#17362B', onAccent: '#FFFFFF' },
+      { id: 'musician', nameKey: 'premium.example.musician', tint: '#0A0A0A', ink: '#FFFFFF', accent: '#FFD60A', onAccent: '#0A0A0A' },
     ],
   },
 ];
@@ -119,7 +154,9 @@ export function premiumExampleById(theme: PremiumTheme, id: unknown): PremiumExa
  *   • background — solid, the tint; the gradient, the image and the image's
  *                  source are cleared to what the Design editor's own designs
  *                  store ('' / '' / null).
- *   • buttons    — fill_color = ink, text_color = tint. Every other key stays.
+ *   • buttons    — fill_color = ink, text_color = tint; an example with an
+ *                  accent: fill_color = accent, text_color = the colour on it.
+ *                  Every other key stays.
  *   • pages.<activePageId>.style = the theme's page style. The other page, and
  *     the profile-level pageStyle it may fall back to, are not touched.
  *   • every other key (photo, heroConfig, headerConfig, desktopStage, …) is
@@ -149,8 +186,8 @@ export function buildPremiumThemeJson(
     },
     buttons: {
       ...(isObj(saved.buttons) ? saved.buttons : {}),
-      fill_color: example.ink,
-      text_color: example.tint,
+      fill_color: example.accent ?? example.ink,
+      text_color: example.accent ? example.onAccent ?? example.tint : example.tint,
     },
     typography: {
       ...(isObj(saved.typography) ? saved.typography : {}),
@@ -172,12 +209,13 @@ export interface PremiumBlock {
 
 /**
  * A block's title once the theme is applied: a links block's title JSON gets
- * the theme's link style and an events block's its events display, every other
- * key kept. Any other block's title comes back as it is (the same value).
+ * the theme's link style and an events block's its events display (when the
+ * theme has one), every other key kept. Any other block's title comes back as
+ * it is (the same value).
  */
 export function premiumBlockTitle(theme: PremiumTheme, block: PremiumBlock): string | null | undefined {
   if (block.type === 'links') return writeLinkStyle(block.title, theme.linkStyle);
-  if (block.type === 'events') {
+  if (block.type === 'events' && theme.eventsDisplay) {
     return JSON.stringify(withEventsLook(parseEventsBlockConfig(block.title), { display: theme.eventsDisplay }));
   }
   return block.title;

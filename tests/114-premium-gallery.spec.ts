@@ -323,7 +323,7 @@ const WORDS = {
     note: 'Toca un ejemplo para probar sus colores en tu página. Tu foto, tus enlaces y tus textos se quedan, y puedes cambiar los colores cuando quieras en Personaliza tu perfil.',
     preview: 'Vista previa', apply: 'Aplicar', upgrade: 'Mejorar a Pro', back: 'Volver',
     trying: 'Probando Poster en tu página. Aún no se guarda nada.',
-    applied: 'Poster aplicado — copia de seguridad guardada en Instantáneas', backup: 'Antes de la plantilla: Poster',
+    applied: 'Se aplicó Poster — copia de seguridad guardada en Instantáneas', backup: 'Antes de la plantilla: Poster',
     planError: 'No pudimos comprobar tu plan. Inténtalo de nuevo.', design: 'Personaliza tu perfil',
   },
 } as const;
@@ -499,7 +499,7 @@ for (const lang of ['en', 'es'] as const) {
       expect(tabs.map((tab) => tab.text)).toEqual([...W.tabs]);
       expect(tabs.every((tab) => tab.sameControl && !tab.pill && Math.abs(tab.height - tabs[0].height) < 0.5 && Math.abs(tab.top - tabs[0].top) < 0.5)).toBe(true);
 
-      // 3.2 Its body: no category chips, two cards a row at every width, one card today.
+      // 3.2 Its body: no category chips, two cards a row at every width; Poster, then Sheet (SHEET.LOOK.1).
       await panel(page).getByTestId('gallery-tab-premium').click();
       const grid = panel(page).getByTestId('premium-grid');
       await expect(grid).toBeVisible();
@@ -508,7 +508,7 @@ for (const lang of ['en', 'es'] as const) {
         columns: getComputedStyle(el).gridTemplateColumns.split(' ').length, cards: el.children.length,
         before: el.previousElementSibling?.querySelector('[data-testid^="gallery-tab-"]') ? 'tabs' : el.previousElementSibling?.tagName,
       }));
-      expect(body).toEqual({ columns: 2, cards: 1, before: 'tabs' });
+      expect(body).toEqual({ columns: 2, cards: 2, before: 'tabs' });
 
       // 3.3 The card: ONE button — the Musician picture in the viewer's language (9:16), "Poster",
       // a chevron at the end of the same row, one truncated line. No pill on Pro, no Apply of its own.
@@ -988,6 +988,211 @@ test('the handle shadow is the fallback page only: not a page with no saved them
 // ════════════════════════════════════════════════════════════════════════════
 // Part 3.4: only the hub's gallery has the tab
 // ════════════════════════════════════════════════════════════════════════════
+
+// ════════════════════════════════════════════════════════════════════════════
+// SHEET.LOOK.1 — the second card: Sheet. The same tab, screen, try-on and Apply.
+// ════════════════════════════════════════════════════════════════════════════
+const SHEET = premiumThemeById('hoja')!;
+// Page, text, accent and the text on the accent, as the brief gives them.
+const TRIPLES = {
+  creator: ['#F6F6F8', '#111113', '#B03A22', '#FFFFFF'],
+  coach: ['#F6F6F8', '#111113', '#0F766E', '#FFFFFF'],
+  shop: ['#F3E9D2', '#111113', '#17362B', '#FFFFFF'],
+  musician: ['#0A0A0A', '#FFFFFF', '#FFD60A', '#0A0A0A'],
+} as const;
+type SheetId = keyof typeof TRIPLES;
+const SHEET_IDS = Object.keys(TRIPLES) as SheetId[];
+const css = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+const SHEET_WORDS = {
+  en: {
+    name: 'Sheet', desc: 'Photo behind a soft panel', names: { creator: 'Creator', coach: 'Coach', shop: 'Shop', musician: 'Musician' },
+    trying: 'Trying Sheet on your page. Nothing is saved yet.', applied: 'Sheet applied — backup saved in Snapshots', backup: 'Before template: Sheet',
+  },
+  es: {
+    name: 'Hoja', desc: 'Foto detrás de un panel suave', names: { creator: 'Creadora', coach: 'Coach', shop: 'Tienda', musician: 'Músico' },
+    trying: 'Probando Hoja en tu página. Aún no se guarda nada.', applied: 'Se aplicó Hoja — copia de seguridad guardada en Instantáneas', backup: 'Antes de la plantilla: Hoja',
+  },
+} as const;
+async function openSheet(page: Page, lang: Lang) {
+  await openGallery(page, lang);
+  await panel(page).getByTestId('gallery-tab-premium').click();
+  await panel(page).getByTestId('premium-card-hoja').click();
+  await expect(panel(page).getByTestId('premium-theme-screen')).toBeVisible();
+  await expect.poll(() => panel(page).getByTestId('premium-large-picture').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(480);
+  await panelSettled(page);
+}
+/** The page as a Sheet: read from the canvas or the visitor view, never from the hub's panel. */
+const sheetView = (page: Page) => page.evaluate(() => {
+  const shown = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)].filter((n) => n.getBoundingClientRect().width > 0 && !n.closest('.fixed.top-16'));
+  const root = shown('[data-sheet]')[0];
+  const label = shown('.main-link-label')[0];
+  const tile = shown('.icon-tile svg')[0];
+  return {
+    theme: shown('[data-look-theme]')[0]?.getAttribute('data-look-theme') ?? null,
+    sheet: root?.getAttribute('data-sheet') ?? null,
+    panel: shown('.sheet-backdrop')[0]?.style.getPropertyValue('--sheet-solid').replace(/\s/g, '') ?? null,
+    text: root ? getComputedStyle(root).color : null,
+    name: shown('[data-name-scrim] h1')[0] ? { color: getComputedStyle(shown('[data-name-scrim] h1')[0]).color, align: getComputedStyle(shown('[data-name-scrim] h1')[0]).textAlign, family: getComputedStyle(shown('[data-name-scrim] h1')[0]).fontFamily } : null,
+    tiles: shown('.icon-tile').length, accent: tile ? getComputedStyle(tile).color : null,
+    main: shown('.main-link').length, label: label ? [getComputedStyle(label).backgroundColor, getComputedStyle(label).color] : null,
+    lists: shown('[data-link-style="grouped"]').length, numbered: shown('[data-link-style="index"]').length,
+    events: shown('[data-testid="events-block"]').length, dates: shown('.dates-head').length,
+    editing: shown('input[placeholder^="@"]').length > 0,
+    sideScroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  };
+});
+const solid = (hex: string) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',')},1)`;
+
+for (const lang of ['en', 'es'] as const) {
+  for (const width of [360, 390, 1440]) {
+    test(`${lang} ${width}: the Premium tab shows two cards — Poster, then Sheet — and the Sheet screen has its four examples`, async ({ page }) => {
+      const W = WORDS[lang];
+      const S = SHEET_WORDS[lang];
+      await sized(page, width);
+      const canvas = await openCanvas(page, page0({ lang }));
+      const mark = canvas.wire.length;
+      await openGallery(page, lang);
+      await panel(page).getByTestId('gallery-tab-premium').click();
+      const grid = panel(page).getByTestId('premium-grid');
+      await expect(grid).toBeVisible();
+      // Two cards in one row, Poster first, the same size.
+      const cards = await grid.evaluate((el) => [...el.children].map((c) => { const r = c.getBoundingClientRect(); return { id: c.getAttribute('data-testid'), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), right: r.right, grid: el.getBoundingClientRect().right }; }));
+      expect(cards.map((c) => c.id)).toEqual(['premium-card-cartel', 'premium-card-hoja']);
+      expect([cards[0].top, cards[0].width, cards[0].height]).toEqual([cards[1].top, cards[1].width, cards[1].height]);
+      expect(cards[1].right).toBeLessThanOrEqual(cards[1].grid + 0.5);
+
+      // The Sheet card: the Creator picture in the viewer's language, its name, a chevron, one line.
+      const card = panel(page).getByTestId('premium-card-hoja');
+      await expect.poll(() => card.locator('img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(480);
+      const c = await card.evaluate((el) => {
+        const img = el.querySelector('img')!;
+        const [row, line] = [...el.querySelectorAll(':scope > span > span')] as HTMLElement[];
+        return { tag: el.tagName, src: img.currentSrc || img.src, natural: [img.naturalWidth, img.naturalHeight], name: row.querySelector('span')!.textContent, chevronLast: row.lastElementChild === row.querySelector('svg'), pill: !!el.querySelector('[data-testid="plan-lock-tag"]'), line: line.textContent, cut: line.scrollWidth > line.clientWidth + 1 };
+      });
+      expect(c.src).toMatch(new RegExp(`sheet-creator-${lang}[-.\\w]*\\.webp`));
+      expect(c).toMatchObject({ tag: 'BUTTON', natural: [480, 854], name: S.name, chevronLast: true, pill: false, line: S.desc });
+
+      // The Sheet screen: its name, Creator large on opening, the four examples in one row.
+      await card.click();
+      await expect(panel(page).getByTestId('premium-theme-screen')).toBeVisible();
+      await expect.poll(() => panel(page).locator('[data-testid^="premium-example-"] img').evaluateAll((imgs) => imgs.every((img) => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth === 480))).toBe(true);
+      let s = await screen(page);
+      expect(s.title).toBe(S.name);
+      expect(s.large.example).toBe('creator');
+      expect(s.large.src).toMatch(new RegExp(`sheet-creator-${lang}[-.\\w]*\\.webp`));
+      expect([s.large.box.width, s.large.box.height]).toEqual([218, 392]);
+      expect(s.examples.map((e) => e.id)).toEqual(SHEET_IDS);
+      expect(s.examples.map((e) => e.name)).toEqual(SHEET_IDS.map((id) => S.names[id]));
+      expect(new Set(s.examples.map((e) => Math.round(e.box.top)))).toHaveProperty('size', 1);
+      expect(s.examples.every((e) => !e.cut)).toBe(true);
+      expect(s.examples.map((e) => e.src.match(/sheet-(\w+)-(en|es)/)?.slice(1, 3))).toEqual(SHEET_IDS.map((id) => [id, lang]));
+      expect(s.overflow).toBeLessThanOrEqual(0);
+      expect(s.widest).toBeLessThanOrEqual(s.panel.right + 0.5);
+      expect(s.preview).toBe(W.preview);
+      expect(s.action).toMatchObject({ text: W.apply, kind: 'apply', disabled: false, lock: false });
+      // Each example: selected, and large.
+      for (const id of ['musician', 'shop', 'coach'] as const) {
+        await panel(page).getByTestId(`premium-example-${id}`).click();
+        await expect(panel(page).getByTestId('premium-large-picture')).toHaveAttribute('data-example', id);
+        s = await screen(page);
+        expect(s.large.src).toMatch(new RegExp(`sheet-${id}-${lang}[-.\\w]*\\.webp`));
+        expect(s.examples.filter((e) => e.pressed === 'true').map((e) => e.id)).toEqual([id]);
+      }
+      // Back: the gallery, on the Premium tab, both cards still there. Looking sent nothing.
+      await panel(page).getByTestId('premium-screen-back').click();
+      await expect(panel(page).getByTestId('premium-card-hoja')).toBeVisible();
+      await expect(panel(page).getByTestId('premium-card-cartel')).toBeVisible();
+      expect(canvas.wire.slice(mark)).toEqual([]);
+      expect(canvas.sent).toEqual([]);
+    });
+  }
+
+  test(`${lang}: Sheet — Preview puts it on the creator's own page and sends nothing; Apply saves the backup, ONE theme write, then the links block`, async ({ page }) => {
+    const W = WORDS[lang];
+    const S = SHEET_WORDS[lang];
+    const [bgHex, textHex, accentHex, onAccentHex] = TRIPLES.musician;
+    await sized(page, lang === 'en' ? 390 : 1440);
+    const canvas = await openCanvas(page, page0({ lang }));
+    const mark = canvas.wire.length;
+    expect(await sheetView(page)).toMatchObject({ theme: null, sheet: null, tiles: 0, lists: 0, editing: true });
+
+    await openSheet(page, lang);
+    await panel(page).getByTestId('premium-example-musician').click();
+    await panel(page).getByTestId('premium-preview').click();
+    await expect(panel(page)).toHaveCount(0, { timeout: 15_000 });
+    await expect(bar(page)).toBeVisible();
+    // The visitor view of the creator's own page, as a Sheet in the example's colours: the panel, tiles, the main link, one list.
+    await expect.poll(async () => (await sheetView(page)).theme, { timeout: 15_000 }).toBe('hoja');
+    await expect.poll(async () => (await sheetView(page)).lists).toBe(1);
+    const tried = await sheetView(page);
+    expect(tried).toMatchObject({
+      sheet: 'straight', editing: false, panel: solid(bgHex), text: css(textHex), tiles: 4, accent: css(accentHex), main: 1,
+      label: [css(accentHex), css(onAccentHex)], numbered: 0, events: 1, dates: 0,
+    });
+    expect(tried.name).toMatchObject({ color: css(textHex), align: 'left' });
+    expect(tried.name!.family).toMatch(/system-ui/);
+    await expect(bar(page)).toContainText(S.trying);
+    expect(canvas.wire.slice(mark)).toEqual([]);
+    expect(canvas.sent).toEqual([]);
+
+    // Apply, from the bar.
+    await bar(page).getByTestId('premium-action').click();
+    await expect(toast(page).filter({ hasText: S.applied })).toBeVisible({ timeout: 20_000 });
+    await expect(bar(page)).toHaveCount(0);
+    await expect.poll(async () => { const v = await sheetView(page); return [v.theme, v.editing]; }, { timeout: 20_000 }).toEqual(['hoja', true]);
+    // The order, across every table. Sheet touches the links block only: the events block keeps its cards.
+    expect(canvas.sent.map((s) => `${s.method} ${s.table}`)).toEqual(['POST profile_snapshots', 'PATCH pages', 'PATCH blocks']);
+    expect(canvas.wire.slice(mark)).toEqual(['POST /rest/v1/profile_snapshots', 'PATCH /rest/v1/pages', 'PATCH /rest/v1/blocks']);
+    const [snapshot, themeWrite, title] = canvas.sent;
+    const raw = canvas.raw();
+    expect(snapshot.body).toMatchObject({ name: S.backup, kind: 'auto' });
+    expect(snapshot.body.payload.theme_json).toEqual(raw);
+    // The theme, by value: what the registry builds, and written out.
+    const written = themeWrite.body.theme_json;
+    expect(Object.keys(themeWrite.body)).toEqual(['theme_json']);
+    expect(written).toEqual(buildPremiumThemeJson(raw, SHEET, premiumExampleById(SHEET, 'musician'), 'page1'));
+    // (sheetEdge 'straight' is today's value: it is not stored. The short line is kept and not shown.)
+    expect(written.look).toEqual({ v: 1, theme: 'hoja', options: { nameAlign: 'left', iconsStyle: 'tiles', roleText: 'Your City' } });
+    expect(written.typography).toEqual({ font: 'system', text_color: textHex, display_font: 'system', font_everywhere: true });
+    expect(written.background).toEqual({ ...raw.background, type: 'solid', solid_color: bgHex, gradient_css: '', image_url: '', source: null });
+    expect(written.buttons).toEqual({ ...raw.buttons, fill_color: accentHex, text_color: onAccentHex });
+    expect(written.pages).toEqual({ ...raw.pages, page1: { ...raw.pages.page1, style: 'sheet' } });
+    const rest = (t: Row) => Object.fromEntries(Object.entries(t).filter(([k]) => !['look', 'typography', 'background', 'buttons', 'pages'].includes(k)));
+    expect(rest(written)).toEqual(rest(raw));
+    const links = canvas.blocks.find((b) => b.type === 'links' && b.is_enabled)!;
+    expect([title.id, title.body]).toEqual([links.id, { title: JSON.stringify({ heading: 'My links', display: 'grouped' }) }]);
+    expect(canvas.blocks.find((b) => b.type === 'events' && b.is_enabled)!.title).toBe(JSON.stringify({ cleanupDays: 30 }));
+    expect(canvas.checkouts()).toBe(0);
+
+    // What Apply sent, read back by a visitor: the Sheet page in the example's colours.
+    const blocksNow = blocks().map((b) => ({ ...b, title: canvas.blocks.find((row) => row.type === b.type)!.title }));
+    await sized(page, 390);
+    await openPublic(page, { blocks: blocksNow, theme: written, plan: 'pro' });
+    expect(await sheetView(page)).toMatchObject({ theme: 'hoja', sheet: 'straight', panel: solid(bgHex), tiles: 4, main: 1, lists: 1, label: [css(accentHex), css(onAccentHex)], sideScroll: 0 });
+    // …and by a Free owner's visitor: the Full Screen page, no theme.
+    await openPublic(page, { blocks: blocksNow, theme: written, plan: 'free' });
+    expect(await sheetView(page)).toMatchObject({ theme: null, sheet: null, tiles: 0, main: 0, lists: 0, sideScroll: 0 });
+  });
+}
+
+test('Sheet on a Free plan: the card and the screen open, the action is Upgrade, and nothing is saved', async ({ page }) => {
+  await sized(page, 390);
+  const canvas = await openCanvas(page, page0({ plan: 'free' }));
+  await openGallery(page, 'en');
+  await panel(page).getByTestId('gallery-tab-premium').click();
+  await expect(panel(page).getByTestId('premium-card-hoja').getByTestId('plan-lock-tag')).toHaveCount(1);
+  await panel(page).getByTestId('premium-card-hoja').click();
+  await expect(panel(page).getByTestId('premium-theme-screen')).toBeVisible();
+  const s = await screen(page);
+  expect(s.title).toBe('Sheet');
+  expect(s.action).toMatchObject({ text: WORDS.en.upgrade, kind: 'upgrade' });
+  // The try-on is free to look at: the creator's own page as a Sheet.
+  await panel(page).getByTestId('premium-preview').click();
+  await expect(bar(page)).toBeVisible();
+  await expect.poll(async () => (await sheetView(page)).theme, { timeout: 15_000 }).toBe('hoja');
+  expect(canvas.sent).toEqual([]);
+  expect(canvas.checkouts()).toBe(0);
+});
 
 test('the Design screen has no Premium tab', async ({ page }) => {
   await sized(page, test.info().project.name === 'mobile' ? 390 : 1440);

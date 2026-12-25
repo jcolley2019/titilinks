@@ -36,6 +36,10 @@ export interface PublicHeaderProps {
   scrollHost: HTMLElement | null;
   /** Full-bleed pages: transparent background + gradient scrim instead of a solid fill. */
   isFullBleed: boolean;
+  /** SHEET.LOOK.1 — a Sheet page: the button only. The panel carries the name
+   *  up the screen itself, so the fading name and the scrim are not drawn.
+   *  Absent → today's header. */
+  sheet?: boolean;
   /** Opens the Save-Contact sheet. Undefined → the button renders inert (visual parity only). */
   onSaveContact?: () => void;
   /** EDITOR.LINK.1 — "Back to editor", first in the row, for a live page the
@@ -59,6 +63,7 @@ export function PublicHeader({
   name,
   scrollHost,
   isFullBleed,
+  sheet = false,
   onSaveContact,
   showSaveContact = true,
   onBack,
@@ -100,7 +105,7 @@ export function PublicHeader({
           <div
             data-testid="public-header-name"
             className="min-w-0 flex-1"
-            style={{ opacity: headerOpacity, ...(isFullBleed ? { textShadow: '0 1px 8px rgba(0,0,0,0.7)' } : {}) }}
+            style={{ opacity: sheet ? 0 : headerOpacity, ...(isFullBleed ? { textShadow: '0 1px 8px rgba(0,0,0,0.7)' } : {}) }}
           >
             <p className="truncate text-white font-semibold text-[15px] leading-none">
               {name}
@@ -126,7 +131,7 @@ export function PublicHeader({
           scrolls under the transparent header, keeping the header
           name legible. Sits below the header (z-50), above the
           scrolling content. Hero pages: none. */}
-      {isFullBleed && (
+      {isFullBleed && !sheet && (
         <div
           aria-hidden="true"
           className={`${position} top-0 left-0 right-0 z-40 pointer-events-none`}

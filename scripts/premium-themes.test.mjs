@@ -23,13 +23,27 @@ import { clearLook, clearLookTheme, resolveLook, writeLookTheme } from '../src/l
 let passed = 0;
 const ok = (m) => { passed++; console.log('ok - ' + m); };
 const clone = (v) => JSON.parse(JSON.stringify(v));
+// The blocks the switching checks wear (SHEET.LOOK.1).
+const BLOCKS_FOR_SWITCH = [
+  { id: 'a', type: 'links', title: 'Links', items: [{ id: 'm', style_json: { card: 'featured' } }] },
+  { id: 'b', type: 'events', title: JSON.stringify({ heading: 'Tour' }), items: [] },
+  { id: 'c', type: 'links', title: JSON.stringify({ display: 'wallet', heading: 'Passes' }), items: [] },
+  { id: 'd', type: 'text', title: JSON.stringify({ body: 'One', display: 'ticker' }), items: [] },
+];
 
 // ── The registry ────────────────────────────────────────────────────────────
 const POSTER = premiumThemeById('cartel');
 assert.ok(POSTER, "the theme 'cartel' is in the registry");
-assert.equal(PREMIUM_THEMES.length, 1);
+assert.deepEqual(PREMIUM_THEMES.map((theme) => theme.id), ['cartel', 'hoja'], 'two themes: Poster, then Sheet');
 assert.equal(POSTER.name, 'Poster');
-assert.equal(premiumThemeById('hoja'), undefined);
+assert.equal(POSTER.nameKey, 'premium.cartel.name');
+// SHEET.LOOK.1 — the second theme.
+const SHEET = premiumThemeById('hoja');
+assert.ok(SHEET, "the theme 'hoja' is in the registry");
+assert.equal(SHEET.name, 'Sheet');
+assert.equal(SHEET.nameKey, 'premium.hoja.name');
+assert.equal(SHEET.descKey, 'premium.hoja.desc');
+assert.equal(premiumThemeById('pase'), undefined);
 assert.equal(premiumThemeById(undefined), undefined);
 const PAIRS = {
   musician: ['#FFD60A', '#0A0A0A'],
@@ -43,7 +57,21 @@ for (const [id, [tint, ink]] of Object.entries(PAIRS)) {
   assert.deepEqual({ id: example.id, tint: example.tint, ink: example.ink }, { id, tint, ink });
 }
 assert.equal(premiumExampleById(POSTER, 'nobody').id, 'musician');
-ok('registry: one theme (cartel, "Poster"), four examples, each a colour pair; an unknown example is the first');
+for (const example of POSTER.examples) assert.ok(!('accent' in example) && !('onAccent' in example), `Poster ${example.id} keeps two colours`);
+// Sheet's examples carry three colours, and the colour of the text on the third.
+const TRIPLES = {
+  creator: ['#F6F6F8', '#111113', '#B03A22', '#FFFFFF'],
+  coach: ['#F6F6F8', '#111113', '#0F766E', '#FFFFFF'],
+  shop: ['#F3E9D2', '#111113', '#17362B', '#FFFFFF'],
+  musician: ['#0A0A0A', '#FFFFFF', '#FFD60A', '#0A0A0A'],
+};
+assert.deepEqual(SHEET.examples.map((e) => e.id), ['creator', 'coach', 'shop', 'musician']);
+for (const [id, [tint, ink, accent, onAccent]] of Object.entries(TRIPLES)) {
+  const example = premiumExampleById(SHEET, id);
+  assert.deepEqual({ id: example.id, tint: example.tint, ink: example.ink, accent: example.accent, onAccent: example.onAccent }, { id, tint, ink, accent, onAccent });
+}
+assert.equal(premiumExampleById(SHEET, 'athlete').id, 'creator');
+ok('registry: two themes (cartel "Poster", hoja "Sheet"); Poster four colour pairs, Sheet four colour triples; an unknown example is the first');
 
 // ── The built theme_json ────────────────────────────────────────────────────
 const OPTIONS = {
@@ -132,6 +160,95 @@ for (const [id, [tint, ink]] of Object.entries(PAIRS)) {
     assert.equal(buildPremiumThemeJson(junk, POSTER, premiumExampleById(POSTER, 'musician'), 'page1').look.theme, 'cartel');
   }
   ok('the ACTIVE page takes the hero style; the other page and the profile default are not touched');
+}
+
+// ── Sheet (SHEET.LOOK.1): the built theme_json, by value, per example ───────
+const SHEET_OPTIONS = { nameAlign: 'left', iconsStyle: 'tiles' }; // sheetEdge 'straight' is today's value: never stored
+for (const [id, [tint, ink, accent, onAccent]] of Object.entries(TRIPLES)) {
+  const before = clone(RAW);
+  const built = buildPremiumThemeJson(RAW, SHEET, premiumExampleById(SHEET, id), 'page1');
+  assert.deepEqual(RAW, before, `sheet ${id}: the raw theme_json is not mutated`);
+  // The short line the creator typed stays in the record; nothing else of the old look does.
+  assert.deepEqual(built.look, { v: 1, theme: 'hoja', options: { ...SHEET_OPTIONS, roleText: 'Mexico City' } }, `sheet ${id}: look`);
+  assert.deepEqual(built.typography, {
+    font: 'system', text_color: ink, included_font: 'serif', display_font: 'system', text_effect: { type: 'shadow' }, font_everywhere: true,
+  }, `sheet ${id}: typography`);
+  assert.deepEqual(built.background, {
+    type: 'solid', solid_color: tint, gradient_css: '', image_url: '', overlay_color: '#000000', overlay_opacity: 0.5, source: null,
+  }, `sheet ${id}: background`);
+  assert.deepEqual(built.buttons, {
+    shape: 'pill', fill_color: accent, text_color: onAccent, border_enabled: true, border_color: '#C9A55C', shadow_enabled: true, density: 'normal', variant: 'glass', animation: 'pulse',
+  }, `sheet ${id}: buttons`);
+  assert.deepEqual(built.pages, {
+    enabled: true, page1: { label: 'Main', style: 'sheet' }, page2: { label: 'Shop', heroInherit: true, style: 'full_bleed' },
+  }, `sheet ${id}: the active page is a Sheet, the other page keeps its style`);
+  for (const key of UNTOUCHED) assert.deepEqual(built[key], RAW[key], `sheet ${id}: ${key} is left exactly as it is`);
+  assert.deepEqual(Object.keys(built).sort(), Object.keys(RAW).sort(), `sheet ${id}: no key is added or dropped`);
+  // What the page resolves to: with premium themes, and without (Full Screen, plain icons, no theme).
+  const pro = resolveLook(built, 'page1', 'pro');
+  assert.deepEqual([pro.theme, pro.pageStyle, pro.nameAlign, pro.iconsStyle, pro.sheetEdge, pro.roleLine, pro.nameFont],
+    ['hoja', 'sheet', 'left', 'tiles', 'straight', 'off', 'system'], `sheet ${id}: resolved on Pro`);
+  for (const plan of ['free', null]) {
+    const free = resolveLook(built, 'page1', plan);
+    assert.deepEqual([free.theme, free.pageStyle, free.iconsStyle, free.roleLine], [null, 'full_bleed', 'plain', 'off'], `sheet ${id}: resolved on ${String(plan)}`);
+  }
+  assert.equal(resolveLook(built, 'page2', 'pro').pageStyle, 'full_bleed', 'page 2 is not a Sheet');
+  ok(`Sheet built theme_json by value: ${id} (${tint} / ${ink} / ${accent}, ${onAccent} on it); untouched keys stay`);
+}
+{
+  const bare = buildPremiumThemeJson({ pageStyle: 'full_bleed' }, SHEET, premiumExampleById(SHEET, 'musician'), 'page2');
+  assert.deepEqual(bare.look, { v: 1, theme: 'hoja', options: SHEET_OPTIONS }, 'no short line saved: none is invented');
+  assert.deepEqual(bare.pages, { page2: { style: 'sheet' } });
+  assert.equal(bare.pageStyle, 'full_bleed', 'the profile default is not touched');
+  assert.deepEqual(bare.buttons, { fill_color: '#FFD60A', text_color: '#0A0A0A' });
+  assert.deepEqual(bare.typography, { font: 'system', display_font: 'system', font_everywhere: true, text_color: '#FFFFFF' });
+  ok('Sheet on a bare page: the active page only, the accent on the buttons, System Default for the page and the name');
+}
+
+// ── Switching (SHEET.LOOK.1): each leaves a coherent page ───────────────────
+{
+  const poster = buildPremiumThemeJson(RAW, POSTER, premiumExampleById(POSTER, 'musician'), 'page1');
+  const sheet = buildPremiumThemeJson(RAW, SHEET, premiumExampleById(SHEET, 'creator'), 'page1');
+  // An edge the creator picked on the Sheet page.
+  const rounded = { ...sheet, look: { ...sheet.look, options: { ...sheet.look.options, sheetEdge: 'round' } } };
+
+  // Sheet over Poster: nothing of Poster's look is left; the short line is kept and not shown.
+  const sheetOverPoster = buildPremiumThemeJson(poster, SHEET, premiumExampleById(SHEET, 'creator'), 'page1');
+  assert.deepEqual(sheetOverPoster, sheet, 'Sheet over Poster = Sheet over the page it started from');
+  const sop = resolveLook(sheetOverPoster, 'page1', 'pro');
+  assert.deepEqual([sop.theme, sop.pageStyle, sop.photoTreatment, sop.namePlacement, sop.nameScale, sop.lettering, sop.roleLine, sop.iconsPlacement, sop.iconsStyle],
+    ['hoja', 'sheet', 'fade', 'page', 'normal', 'normal', 'off', 'under', 'tiles']);
+  assert.equal(sop.roleText, 'Mexico City', 'the short line stays saved');
+
+  // Poster over Sheet: a hero page again, no tiles, no panel edge; Poster's own look whole.
+  const posterOverSheet = buildPremiumThemeJson(rounded, POSTER, premiumExampleById(POSTER, 'musician'), 'page1');
+  assert.deepEqual(posterOverSheet, poster, 'Poster over Sheet = Poster over the page it started from');
+  const pos = resolveLook(posterOverSheet, 'page1', 'pro');
+  assert.deepEqual([pos.theme, pos.pageStyle, pos.iconsStyle, pos.sheetEdge, pos.photoTreatment, pos.roleLine], ['cartel', 'hero', 'plain', 'straight', 'twoTone', 'beside']);
+
+  // The blocks follow: Sheet turns Poster's Song rows into grouped lists and leaves the dates as they are; Poster turns them back.
+  const posterBlocks = wearPremiumBlocks(POSTER, BLOCKS_FOR_SWITCH);
+  const sheetBlocks = wearPremiumBlocks(SHEET, posterBlocks);
+  assert.deepEqual(sheetBlocks.filter((b) => b.type === 'links').map((b) => JSON.parse(b.title).display), ['grouped', 'grouped']);
+  assert.deepEqual(sheetBlocks.filter((b) => b.type === 'events').map((b) => b.title), posterBlocks.filter((b) => b.type === 'events').map((b) => b.title), 'Sheet leaves events blocks alone');
+  assert.deepEqual(wearPremiumBlocks(POSTER, sheetBlocks), posterBlocks, 'and Poster over that is Poster again');
+  assert.deepEqual(premiumBlockChanges(SHEET, sheetBlocks), [], 'applying Sheet twice changes nothing more');
+
+  // A free Layout over Sheet (clearLook): no record; the page keeps the Sheet style it was given, with default name and icons.
+  const layout = clearLook(rounded);
+  assert.ok(!('look' in layout));
+  const lay = resolveLook(layout, 'page1', 'pro');
+  assert.deepEqual([lay.theme, lay.pageStyle, lay.nameAlign, lay.iconsStyle, lay.sheetEdge], [null, 'sheet', 'center', 'plain', 'straight']);
+  assert.equal(resolveLook(layout, 'page1', 'free').pageStyle, 'full_bleed', 'and on Free it is a Full Screen page');
+
+  // A free Style over Sheet (clearLookTheme): the name goes, the options and the page style stay.
+  const style = clearLookTheme(rounded);
+  assert.deepEqual(style.look, { v: 1, options: { ...SHEET_OPTIONS, roleText: 'Mexico City', sheetEdge: 'round' } });
+  const sty = resolveLook(style, 'page1', 'pro');
+  assert.deepEqual([sty.theme, sty.pageStyle, sty.nameAlign, sty.iconsStyle, sty.sheetEdge, sty.roleLine], [null, 'sheet', 'left', 'tiles', 'round', 'off']);
+  const styFree = resolveLook(style, 'page1', 'free');
+  assert.deepEqual([styFree.theme, styFree.pageStyle, styFree.iconsStyle], [null, 'full_bleed', 'plain']);
+  ok('switching: Sheet over Poster, Poster over Sheet, a free Layout and a free Style over Sheet each resolve to one whole page');
 }
 
 // ── The look writers (src/lib/page-look.ts) ─────────────────────────────────
@@ -326,6 +443,25 @@ ok('a failed read after the snapshot writes nothing');
   // And the lock is released: a later run goes through.
   assert.deepEqual(await applyPremiumTheme(base({ status: 'ready', plan: 'pro' }), h.deps), { status: 'applied' });
   ok('re-entry: a second apply for the same page while one runs is refused, and the lock is released after');
+}
+
+// ── Sheet's block changes (SHEET.LOOK.1) ────────────────────────────────────
+{
+  const before = clone(BLOCKS);
+  assert.deepEqual(premiumBlockChanges(SHEET, BLOCKS), [
+    { id: 'l1', title: JSON.stringify({ style: { variant: 'glass' }, heading: 'Listen', display: 'grouped' }) },
+    { id: 'l2', title: JSON.stringify({ display: 'grouped' }) },
+    { id: 'l3', title: JSON.stringify({ display: 'grouped' }) },
+    { id: 'l4', title: JSON.stringify({ display: 'grouped' }) },
+  ]);
+  const worn = wearPremiumBlocks(SHEET, BLOCKS);
+  assert.deepEqual(BLOCKS, before, 'the blocks are not mutated');
+  for (const [i, block] of BLOCKS.entries()) {
+    if (block.type === 'links') assert.equal(worn[i].items, block.items, 'items (a main link among them) are the same array');
+    else assert.equal(worn[i], block, `${block.id} is the same object`);
+  }
+  assert.equal(premiumBlockTitle(SHEET, BLOCKS.find((b) => b.id === 'e3')), BLOCKS.find((b) => b.id === 'e3').title);
+  ok('Sheet block changes: every links block is a grouped list; events, text, cards, items, order and visibility are not touched');
 }
 
 // ── Part 3.4: only the hub's gallery has the tab ─────────────────────────────

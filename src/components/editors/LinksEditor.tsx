@@ -66,6 +66,7 @@ import { analyzePictureEdge } from '@/lib/logo-detect';
 import { linkThumbBox } from '@/lib/link-thumb-box';
 import { usePastedImage } from '@/hooks/usePastedImage';
 import { usePlanLock } from '@/hooks/usePlanLock';
+import { PlanLockTag } from '@/components/PlanLock';
 import { StyledLinks } from '@/components/blocks/link-styles/StyledLinks';
 import { pageBase } from '@/components/blocks/link-styles/shared';
 import type { BlockItem as PageItem } from '@/components/blocks/types';
@@ -75,14 +76,21 @@ import {
   LINK_FIELD_VALUE_MAX,
   LINK_LABEL_MAX,
   isFeaturedCard,
+  linkStyleOf,
+  mixesLinks,
+  planLinkRuns,
   readLinkFields,
   resolveLinkStyle,
   rowNumberOf,
   writeFeaturedCard,
   writeLinkFields,
+  writeLinkKind,
   type LinkField,
   type LinkStyle,
 } from '@/lib/link-styles';
+import { resolveLook } from '@/lib/page-look';
+import { LookThemeContext } from '@/components/sheet-look';
+import { MainLink } from '@/components/blocks/link-styles/MainLink';
 import { withEffectivePageStyle } from '@/lib/surface';
 import { getThemeWithDefaults, type PageId, type ThemeJson } from '@/lib/theme-defaults';
 
@@ -360,12 +368,18 @@ function StyledPreview({
   number,
   theme,
   avatarUrl,
+  sheetTheme,
+  main,
 }: {
   linkStyle: Exclude<LinkStyle, 'buttons'>;
   item: LinkItem;
   number: number;
   theme: ThemeJson;
   avatarUrl?: string;
+  /** SHEET.LOOK.1: the page wears the Sheet theme, so the link is drawn in its
+   *  lettering; `main`: this link is the block's main link (the compact card). */
+  sheetTheme?: boolean;
+  main?: boolean;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   // React 18 has no `inert` prop.
@@ -376,11 +390,16 @@ function StyledPreview({
     <div
       ref={boxRef}
       data-testid="link-style-preview"
+      data-look-theme={sheetTheme ? 'hoja' : undefined}
       className={cn('absolute inset-0 flex items-center justify-center overflow-hidden', !onPanel && 'rounded-2xl px-4')}
       style={onPanel ? undefined : { background: base }}
     >
       <div className={cn('w-full', linkStyle === 'wallet' && 'max-w-[300px]')}>
         <ProfileAvatarContext.Provider value={avatarUrl}>
+          <LookThemeContext.Provider value={sheetTheme ? 'hoja' : null}>
+          {main ? (
+            <MainLink item={item as unknown as PageItem} theme={theme} onLinkClick={(e) => e.preventDefault()} />
+          ) : (
           <StyledLinks
             linkStyle={linkStyle}
             previewNumber={number}
@@ -389,6 +408,8 @@ function StyledPreview({
             theme={theme}
             onLinkClick={(e) => e.preventDefault()}
           />
+          )}
+          </LookThemeContext.Provider>
         </ProfileAvatarContext.Provider>
       </div>
     </div>
@@ -468,7 +489,8 @@ function LinkDetailPanel({
   panelMode,
   avatarUrl,
   pageAnimation,
-  linkStyle,
+  linkStyle: blockLinkStyle,
+  sheetTheme,
   pageTheme,
   numberOf,
 }: {
@@ -489,6 +511,9 @@ function LinkDetailPanel({
   pageAnimation?: string;
   /** LINK.STYLE.1: how the block draws its links, at the owner's plan. */
   linkStyle: LinkStyle;
+  /** SHEET.LOOK.1: the page wears the Sheet theme at the owner's plan (a
+   *  Grouped list block can then have a main link). */
+  sheetTheme?: boolean;
   /** The page's own theme — what a styled link takes its colours from. */
   pageTheme: ThemeJson;
   /** A link's place in the block, from 1 (the next free one for a new link). */
@@ -497,9 +522,6 @@ function LinkDetailPanel({
   // LINK.STYLE.1 — in a new link style this panel edits what that style shows
   // (link, words, colours, a list's icon). Size, pair, picture, "Show title" and
   // animation belong to Cards & buttons: hidden here, and saved as they are.
-  const styled = linkStyle !== 'buttons';
-  const isWallet = linkStyle === 'wallet';
-  const isGrouped = linkStyle === 'grouped';
   const [detailsOpen, setDetailsOpen] = useState(false);
   // Card A is the primary (left) item; Card B is the Small partner (right). The
   // tapped half is the initial active slot so editing starts where you clicked.
@@ -514,6 +536,15 @@ function LinkDetailPanel({
   const [firstOpen] = useState(() => ({ a: asOpenSample(item), b: partnerItem ? asOpenSample(partnerItem) : null }));
   const [cardA, setCardA] = useState<LinkItem>(firstOpen.a.card);
   const [cardB, setCardB] = useState<LinkItem | null>(firstOpen.b?.card ?? null);
+  // SHEET.LOOK.1 — where rows and boxes mix (Cards & buttons, Grouped list) the
+  // style is the LINK's own: a list row is edited as a Grouped list link, a box
+  // as a card or a button. In Song rows and Wallet cards it is the block's.
+  const planLock = usePlanLock();
+  const linkStyle = linkStyleOf(cardA.style_json, blockLinkStyle, planLock.lookPlan);
+  const mixes = mixesLinks(blockLinkStyle);
+  const styled = linkStyle !== 'buttons';
+  const isWallet = linkStyle === 'wallet';
+  const isGrouped = linkStyle === 'grouped';
   const [sample, setSample] = useState<Record<'a' | 'b', OpenSample | null>>({ a: firstOpen.a.sample, b: firstOpen.b?.sample ?? null });
   /** The sample this slot still is: opened from one and not touched since. */
   const untouchedSample = (slot: 'a' | 'b', card: LinkItem | null): OpenSample | null => {
@@ -547,7 +578,11 @@ function LinkDetailPanel({
   // big card. Its subtitle and picture show on that card, so their fields do
   // too; switched off they are hidden again and stay saved.
   const isIndex = linkStyle === 'index';
-  const isFeatured = isIndex && isFeaturedCard(active.style_json);
+  // SHEET.LOOK.1 — on a Sheet-theme page a Grouped list block has the same
+  // choice: its featured link is the main link, the compact card drawn first.
+  const canFeature = isIndex || (blockLinkStyle === 'grouped' && isGrouped && !!sheetTheme);
+  const isFeatured = canFeature && isFeaturedCard(active.style_json);
+  const isMain = isFeatured && !isIndex;
 
   // Per-slot unfurl bookkeeping so each card auto-fills independently. lastUrl
   // marks the existing URL as already-seen; titleEdited/imageEdited freeze a
@@ -640,6 +675,20 @@ function LinkDetailPanel({
       setCardA(prev => ({ ...reshape(prev), size: key }));
     }
     if (isCardSize(key) && got && !st.imageEdited && !cardA.image_url) framePulled('a', got.image);
+    // SHEET.LOOK.1: a size makes the link a box (in a Grouped list block, a box
+    // among the rows; a link that was a list row in a Cards & buttons block is
+    // one of its boxes again).
+    if (mixes) setCardA((prev) => ({ ...prev, style_json: writeLinkKind(prev.style_json, 'box', blockLinkStyle) }));
+  };
+  // SHEET.LOOK.1 — "List": the link is a row of a grouped list (among boxes, in a
+  // Cards & buttons block). Its size and picture stay saved for the way back.
+  // A link style, so Pro: a plan without them gets the upsell instead.
+  const pickList = () => {
+    if (!mixes) return;
+    if (blockLinkStyle === 'buttons' && planLock.lookLocked('itemCard', 'grouped')) { planLock.upsell('linkStyles'); return; }
+    setActiveSlot('a');
+    setCardB(null);
+    setCardA((prev) => ({ ...prev, style_json: writeLinkKind(prev.style_json, 'row', blockLinkStyle) }));
   };
 
   // Tap the second slot: create an empty Small partner on first tap, then edit it.
@@ -1156,6 +1205,8 @@ function LinkDetailPanel({
           {linkStyle !== 'buttons' ? (
             <StyledPreview
               linkStyle={linkStyle}
+              sheetTheme={sheetTheme}
+              main={isMain}
               theme={pageTheme}
               number={numberOf(active.id)}
               avatarUrl={avatarUrl}
@@ -1400,7 +1451,7 @@ function LinkDetailPanel({
               a Large/Small choice. The underlying sizes stay big/small (cards)
               and medium/button (buttons); only labels + grouping change. Cards vs
               Buttons is still derived from the chosen size. */}
-          {!styled && (
+          {(!styled || mixes) && (
           <div className="space-y-1.5">
             <p className="text-sm font-medium text-foreground">{t('linksEditor.style')}</p>
             <div className="grid grid-cols-2 gap-3">
@@ -1416,7 +1467,7 @@ function LinkDetailPanel({
                         key={key}
                         onClick={() => pickSize(key)}
                         className={`py-2 text-xs font-semibold rounded-lg border-2 transition-all ${
-                          cardA.size === key
+                          !styled && cardA.size === key
                             ? 'border-[#C9A55C] bg-[#C9A55C]/10 text-[#C9A55C]'
                             : 'border-border text-muted-foreground'
                         }`}
@@ -1428,6 +1479,23 @@ function LinkDetailPanel({
                 </div>
               ))}
             </div>
+            {/* SHEET.LOOK.1 — the fourth choice: a row of a grouped list. */}
+            {mixes && (
+              <button
+                type="button"
+                data-testid="link-size-list"
+                aria-pressed={styled}
+                onClick={pickList}
+                className={`flex w-full items-center justify-center gap-2 py-2 text-xs font-semibold rounded-lg border-2 transition-all ${
+                  styled
+                    ? 'border-[#C9A55C] bg-[#C9A55C]/10 text-[#C9A55C]'
+                    : 'border-border text-muted-foreground'
+                }`}
+              >
+                {t('linksEditor.list')}
+                {blockLinkStyle === 'buttons' && planLock.lookLocked('itemCard', 'grouped') && <PlanLockTag hint={planLock.hint('linkStyles')} />}
+              </button>
+            )}
           </div>
           )}
           {/* Button shape is now GLOBAL — set in Design → Buttons. */}
@@ -1501,7 +1569,7 @@ function LinkDetailPanel({
               the title, so it loses "on the right". */}
           {styled && (
             <div className="space-y-1">
-              <Label className="text-sm">{isFeatured ? t('poster.label') : t('linkStyle.rightLabel')}</Label>
+              <Label className="text-sm">{isFeatured && !isMain ? t('poster.label') : t('linkStyle.rightLabel')}</Label>
               <ClearableInput
                 data-testid="link-right-label"
                 value={active.badge || ''}
@@ -1517,7 +1585,7 @@ function LinkDetailPanel({
           {/* POSTER.PIECES.1 — Song rows only: draw this link first, as the big
               card. On: its subtitle and picture show there, so they are edited
               here. Off: today's Song rows fields; both stay saved. */}
-          {isIndex && (
+          {canFeature && (
             <div className="flex items-center justify-between gap-3 py-1">
               <span id="link-feature-label" className="min-w-0 text-sm font-medium">{t('poster.feature')}</span>
               <Switch
@@ -1598,7 +1666,7 @@ function LinkDetailPanel({
             // Border applies to both.
             // LINK.STYLE.1: a wallet card has a background and no border; a row
             // has neither. POSTER.PIECES.1: the featured card is a card too.
-            const filled = isWallet || isFeatured;
+            const filled = isWallet || (isFeatured && !isMain);
             const tabs = styled
               ? (filled ? (['title', 'background'] as const) : (['title'] as const))
               : isButtons
@@ -2071,6 +2139,12 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
   const [blockTitle, setBlockTitle] = useState<string | null>(null);
   const linkStyle = resolveLinkStyle(blockTitle, lookPlan);
   const styled = linkStyle !== 'buttons';
+  // SHEET.LOOK.1 — the page wears the Sheet theme at the owner's plan: a Grouped
+  // list block's featured link is then its main link.
+  const pageLook = resolveLook(themeJson, activePageId, lookPlan);
+  const sheetTheme = pageLook.theme === 'hoja' && pageLook.pageStyle === 'sheet';
+  /** SHEET.LOOK.1 — the style ONE link is drawn in (its own, where links mix). */
+  const styleOf = (item: { style_json?: unknown } | null | undefined) => linkStyleOf(item?.style_json, linkStyle, lookPlan);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [items, setItems] = useState<LinkItem[]>([]);
@@ -2163,8 +2237,12 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
           let primary = found;
           let partner: LinkItem | null = null;
           let slot: 'a' | 'b' = 'a';
-          if (parseSize(found.size) === 'small') {
-            const mate = findPartnerId(mapped, found.id, (s) => parseSize(s));
+          // SHEET.LOOK.1: where rows and boxes mix, Smalls pair inside their own
+          // run of boxes, and a list row has no partner.
+          const loadedStyle = resolveLinkStyle(blockData?.title ?? null, lookPlan);
+          const run = mixesLinks(loadedStyle) ? planLinkRuns(mapped, loadedStyle, lookPlan).find((r) => r.items.includes(found)) : null;
+          if (parseSize(found.size) === 'small' && run?.kind !== 'row') {
+            const mate = findPartnerId(run ? run.items : mapped, found.id, (s) => parseSize(s));
             if (mate) {
               const fi = mapped.findIndex((i) => i.id === found.id);
               const mi = mapped.findIndex((i) => i.id === mate.id);
@@ -2244,7 +2322,8 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
     }
 
     // POSTER.PIECES.1: featured, in a block that is drawn as Song rows.
-    const featuredHere = linkStyle === 'index' && isFeaturedCard(item.style_json);
+    // SHEET.LOOK.1: and the main link of a Grouped list block on a Sheet-theme page.
+    const featuredHere = (linkStyle === 'index' || (linkStyle === 'grouped' && sheetTheme)) && isFeaturedCard(item.style_json);
     setSaving(true);
     try {
       // TL.LINKS.ADD.1 — both writes return the row, so the open panel adopts
@@ -2268,7 +2347,8 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
         // LINK.STYLE.1: a size and a picture this panel does not show are not
         // written, not even as the default an unset size loads as.
         // POSTER.PIECES.1: the featured card does show the picture, so there it is.
-        if (styled) { delete payload.size; if (!featuredHere) delete payload.image_url; }
+        // SHEET.LOOK.1: where rows and boxes mix, by the link's own style.
+        if (styleOf(item) !== 'buttons') { delete payload.size; if (!featuredHere) delete payload.image_url; }
         const { data, error } = await supabase
           .from('block_items')
           .update(payload)
@@ -2416,7 +2496,10 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
 
   // LINK.STYLE.1: in a new link style a Small card opens on its own — the half
   // that was tapped, without its partner.
-  const detailItem = styled && editingInitialSlot === 'b' && editingPartner ? editingPartner : editingItem;
+  // (SHEET.LOOK.1: Song rows and Wallet cards. Where rows and boxes mix, a pair
+  // of Smalls is edited as a pair, in a Grouped list block too.)
+  const solo = styled && !mixesLinks(linkStyle);
+  const detailItem = solo && editingInitialSlot === 'b' && editingPartner ? editingPartner : editingItem;
   // POSTER.PIECES.1: Song rows (the one style that shows the number) counts its
   // rows without the featured card.
   const numberOf = (id: string) => rowNumberOf(items, id);
@@ -2427,9 +2510,10 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
         <LinkDetailPanel
           key={styled ? `${linkStyle}:${detailItem.id}` : detailItem.id}
           item={detailItem}
-          partnerItem={styled ? null : editingPartner}
-          initialActiveSlot={styled ? 'a' : editingInitialSlot}
+          partnerItem={solo ? null : editingPartner}
+          initialActiveSlot={solo ? 'a' : editingInitialSlot}
           linkStyle={linkStyle}
+          sheetTheme={sheetTheme}
           pageTheme={withEffectivePageStyle(getThemeWithDefaults(themeJson), themeJson, activePageId)}
           numberOf={numberOf}
           isNew={isNewItem}
@@ -2445,7 +2529,7 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
             ? (primary, partner) => (partner ? saveSmallPair(primary, partner) : saveSingleItem(primary))
             : (primary) => {
                 // POSTER.PIECES.1: one featured link per block, here too.
-                const single = (list: LinkItem[]) => (linkStyle === 'index' && isFeaturedCard(primary.style_json)
+                const single = (list: LinkItem[]) => ((linkStyle === 'index' || (linkStyle === 'grouped' && sheetTheme)) && isFeaturedCard(primary.style_json)
                   ? list.map((i) => (i.id !== primary.id && isFeaturedCard(i.style_json) ? { ...i, style_json: writeFeaturedCard(i.style_json, false) } : i))
                   : list);
                 if (isNewItem) {

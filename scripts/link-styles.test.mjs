@@ -10,16 +10,24 @@ import {
   LINK_STYLES,
   featuredLinkOf,
   isFeaturedCard,
+  isMixedBlock,
+  linkKindOf,
   linkPlays,
+  linkStyleOf,
   longestWord,
+  mixesLinks,
   orderAroundFeatured,
+  planLinkRuns,
   readLinkFields,
   resolveLinkStyle,
   rowNumberOf,
+  withoutLinkRow,
   writeFeaturedCard,
   writeLinkFields,
+  writeLinkKind,
   writeLinkStyle,
 } from '../src/lib/link-styles';
+import { planLinkLayout } from '../src/lib/link-layout';
 import { gateBlocksForVisitor, gateBlockStyles } from '../src/lib/plan-gate';
 import { isLookProValue, LOOK_OPTIONS } from '../src/lib/page-look';
 import { cardColors, featuredColors } from '../src/components/blocks/link-styles/shared';
@@ -233,6 +241,106 @@ ok('without premiumThemes a links block loses `display`, for visitors and on the
   assert.equal(longestWord('México'), 6, 'an accented letter is one letter');
   for (const none of ['', '   ', null, undefined]) assert.equal(longestWord(none), 1, 'never less than one');
   ok('longestWord: the longest word\'s letters, at least 1');
+}
+
+// ── SHEET.LOOK.1 — rows and boxes in one block ──────────────────────────────
+{
+  const L = (id, card, size) => ({ id, size: size ?? null, style_json: card === undefined ? null : { card, fit: 'contain' } });
+  assert.deepEqual(['buttons', 'index', 'wallet', 'grouped'].map(mixesLinks), [true, false, false, true], 'Cards & buttons and Grouped list mix; Song rows and Wallet cards do not');
+
+  // One link's kind: its own value, else what the block is.
+  for (const sj of [null, undefined, {}, { card: 'same' }, { card: 'featured' }, { card: 'wallet' }, { card: 'index' }, { card: 7 }, 'grouped', ['grouped']]) {
+    assert.equal(linkKindOf(sj, 'buttons'), 'box', `${J(sj)} in Cards & buttons`);
+    assert.equal(linkKindOf(sj, 'grouped'), 'row', `${J(sj)} in a Grouped list`);
+  }
+  for (const blockStyle of ['buttons', 'grouped']) {
+    assert.equal(linkKindOf({ card: 'grouped' }, blockStyle), 'row');
+    assert.equal(linkKindOf({ card: 'buttons' }, blockStyle), 'box');
+    // With a plan: Pro keeps the link's kind, Free (and no plan read) gets the block's own.
+    assert.equal(linkKindOf({ card: 'grouped' }, blockStyle, 'pro'), 'row');
+    assert.equal(linkKindOf({ card: 'buttons' }, blockStyle, 'pro'), 'box');
+    for (const plan of ['free', null]) {
+      assert.equal(linkKindOf({ card: 'grouped' }, blockStyle, plan), blockStyle === 'grouped' ? 'row' : 'box');
+      assert.equal(linkKindOf({ card: 'buttons' }, blockStyle, plan), blockStyle === 'grouped' ? 'row' : 'box');
+    }
+  }
+  assert.equal(linkStyleOf({ card: 'grouped' }, 'buttons'), 'grouped');
+  assert.equal(linkStyleOf({ card: 'buttons' }, 'grouped'), 'buttons');
+  assert.equal(linkStyleOf(null, 'grouped'), 'grouped');
+  assert.equal(linkStyleOf(null, 'buttons'), 'buttons');
+  for (const style of ['index', 'wallet']) for (const card of ['grouped', 'buttons']) assert.equal(linkStyleOf({ card }, style), style, `${style} never reads a link's kind`);
+  ok('a link is a row or a box by its own style_json.card, else by its block; Free gets the block\'s own');
+
+  // Writing a kind: the block's own is stored as nothing; every other key is kept.
+  assert.deepEqual(writeLinkKind({ fit: 'contain' }, 'row', 'buttons'), { fit: 'contain', card: 'grouped' });
+  assert.deepEqual(writeLinkKind({ fit: 'contain', card: 'grouped' }, 'box', 'buttons'), { fit: 'contain' });
+  assert.equal(writeLinkKind({ card: 'grouped' }, 'box', 'buttons'), null, 'nothing left: null');
+  assert.deepEqual(writeLinkKind(null, 'box', 'grouped'), { card: 'buttons' });
+  assert.equal(writeLinkKind({ card: 'buttons' }, 'row', 'grouped'), null);
+  assert.equal(writeLinkKind({ card: 'featured' }, 'row', 'grouped'), null, 'a kind replaces the featured value');
+  assert.deepEqual(writeLinkKind({ card: 'featured', x: 1 }, 'box', 'grouped'), { card: 'buttons', x: 1 });
+  const kept = { fit: 'contain', card: 'grouped' };
+  writeLinkKind(kept, 'box', 'buttons');
+  assert.deepEqual(kept, { fit: 'contain', card: 'grouped' }, 'the input is not mutated');
+  ok('writeLinkKind: the other kind is stored, the block\'s own kind removes the key');
+
+  // Which neighbours join.
+  const ids = (runs) => runs.map((run) => `${run.kind}:${run.items.map((i) => i.id).join('')}`);
+  const mixedBoxes = [L('a'), L('b', 'grouped'), L('c', 'grouped'), L('d'), L('e', 'grouped'), L('f', 'buttons'), L('g', 'featured')];
+  assert.deepEqual(ids(planLinkRuns(mixedBoxes, 'buttons')), ['box:a', 'row:bc', 'box:d', 'row:e', 'box:fg'],
+    'in Cards & buttons: neighbouring rows join into one list, a row between boxes is a list of one');
+  const mixedRows = [L('a'), L('b', 'buttons'), L('c', 'buttons'), L('d'), L('e', 'grouped'), L('f', 'featured'), L('g', 'buttons')];
+  assert.deepEqual(ids(planLinkRuns(mixedRows, 'grouped')), ['row:a', 'box:bc', 'row:def', 'box:g'],
+    'in a Grouped list: neighbouring boxes stay together, rows around them are lists');
+  assert.deepEqual(ids(planLinkRuns([L('a'), L('b')], 'buttons')), ['box:ab']);
+  assert.deepEqual(ids(planLinkRuns([L('a'), L('b')], 'grouped')), ['row:ab']);
+  assert.deepEqual(planLinkRuns([], 'grouped'), []);
+  assert.deepEqual(ids(planLinkRuns(mixedBoxes, 'buttons', 'free')), ['box:abcdefg'], 'Free: one run of the block\'s own kind');
+  assert.deepEqual(ids(planLinkRuns(mixedRows, 'grouped', null)), ['row:abcdefg']);
+  const frozenRuns = J(mixedBoxes);
+  planLinkRuns(mixedBoxes, 'buttons');
+  assert.equal(J(mixedBoxes), frozenRuns, 'the links are not mutated');
+  assert.equal(isMixedBlock(mixedBoxes, 'buttons'), true);
+  assert.equal(isMixedBlock(mixedRows, 'grouped'), true);
+  assert.equal(isMixedBlock([L('a'), L('b', 'buttons'), L('c', 'featured')], 'buttons'), false, 'every link is what the block is');
+  assert.equal(isMixedBlock([L('a'), L('b', 'grouped'), L('c', 'featured')], 'grouped'), false);
+  assert.equal(isMixedBlock([], 'buttons'), false);
+  ok('planLinkRuns: neighbouring rows join into one grouped list, neighbouring boxes into one run; an unmixed block is one run');
+
+  // Neighbouring Smalls still pair inside a run of boxes, and never across a list row.
+  const size = (raw) => raw ?? 'medium';
+  const smalls = [L('a', undefined, 'small'), L('b', undefined, 'small'), L('r', 'grouped', 'small'), L('c', undefined, 'small'), L('d', undefined, 'big'), L('e', undefined, 'small'), L('f', undefined, 'small')];
+  const laid = planLinkRuns(smalls, 'buttons').map((run) => (run.kind === 'row'
+    ? `list:${run.items.map((i) => i.id).join('')}`
+    : planLinkLayout(run.items, size).map((row) => (row.kind === 'pair' ? `pair:${row.items[0].id}${row.items[1].id}` : `${row.kind}:${row.item.id}`)).join(' ')));
+  assert.deepEqual(laid, ['pair:ab', 'list:r', 'lone-small:c single:d pair:ef'],
+    'a + b pair; the row r (whose saved size is Small) is a list; c, alone before a Large, is a lone Small; e + f pair');
+  ok('Smalls pair inside their own run of boxes; a list row never pairs');
+
+  // The plan gate: a row among boxes is a box again for a plan without link styles; what is saved is untouched.
+  assert.deepEqual(withoutLinkRow({ card: 'grouped', fit: 'contain' }), { fit: 'contain' });
+  assert.equal(withoutLinkRow({ card: 'grouped' }), null);
+  for (const same of [null, undefined, {}, { card: 'buttons' }, { card: 'featured' }, { fit: 'contain' }]) assert.equal(withoutLinkRow(same), same, `${J(same)} is returned as it is`);
+  const mixedBlock = { id: 'm', type: 'links', title: 'Links', items: [{ id: '1', style_json: { card: 'grouped', fit: 'contain' } }, { id: '2', style_json: null }, { id: '3', style_json: { card: 'featured' } }] };
+  const mixedFrozen = J(mixedBlock);
+  for (const gate of [gateBlocksForVisitor, gateBlockStyles]) {
+    for (const plan of ['pro', 'business']) assert.equal(gate(plan, [mixedBlock])[0], mixedBlock, `${gate.name}: ${plan} keeps the row`);
+    for (const plan of ['free', null]) {
+      const [out] = gate(plan, [mixedBlock]);
+      assert.deepEqual(out.items.map((i) => i.style_json), [{ fit: 'contain' }, null, { card: 'featured' }], `${gate.name}: ${String(plan)} gets boxes`);
+      assert.equal(out.items[1], mixedBlock.items[1], 'a link with nothing to remove is the same object');
+      assert.equal(out.title, 'Links');
+      assert.equal(isMixedBlock(out.items, resolveLinkStyle(out.title)), false);
+    }
+  }
+  const grouped = { ...mixedBlock, title: J({ display: 'grouped' }), items: [{ id: '1', style_json: { card: 'buttons' } }, { id: '2', style_json: null }] };
+  for (const gate of [gateBlocksForVisitor, gateBlockStyles]) {
+    const [out] = gate('free', [grouped]);
+    assert.equal(resolveLinkStyle(out.title), 'buttons');
+    assert.equal(isMixedBlock(out.items, 'buttons'), false, `${gate.name}: a Free Grouped list is Cards & buttons, every link a box`);
+  }
+  assert.equal(J(mixedBlock), mixedFrozen, 'what is saved is never rewritten');
+  ok('without premiumThemes a list row among boxes is a box again, for visitors and on the canvas; the saved link is untouched');
 }
 
 console.log(`\n${passed} link-style checks passed`);

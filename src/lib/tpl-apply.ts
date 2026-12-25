@@ -135,7 +135,7 @@ type CaptureFn = typeof import('@/lib/snapshots').captureSnapshot;
 export interface TplApplyOptions {
   pageId: string;
   modeId: string;              // caller resolves (TPL.3 reuses the FIX.P2 race-safe resolution)
-  pageStyle: 'hero' | 'full_bleed';
+  pageStyle: 'hero' | 'full_bleed' | 'sheet';
   preset: TplPreset;
   /** Localized auto-snapshot name; defaults English-canonical from preset.name,
    *  same pattern as restoreSnapshot's autoName. */

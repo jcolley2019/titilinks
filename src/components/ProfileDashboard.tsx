@@ -41,7 +41,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useProUpsell } from '@/hooks/useProUpsell';
 import type { BooleanFeature } from '@/lib/entitlements';
-import { resolveEffectivePageStyle, resolveHeroConfig } from '@/lib/surface';
+import { pinsPhotoStyle, resolveEffectivePageStyle, resolveHeroConfig } from '@/lib/surface';
 import { canonicalHeroAspect, canonicalFullBleedAspect } from '@/lib/device-presets';
 // FIX.MEDIA.1: the panel preview resolves through the SAME function the live
 // page does, at the SAME container aspect — that equality is the contract.
@@ -1115,7 +1115,7 @@ export function ProfileDashboard({
   // device presets the crop dialog frames to (DP.1 / CROP.3a-C). The panel
   // preview renders at this, so what it shows is what the page renders.
   const heroPreviewTargetAspect =
-    currentPageStyle === 'full_bleed' ? canonicalFullBleedAspect() : canonicalHeroAspect();
+    pinsPhotoStyle(currentPageStyle) ? canonicalFullBleedAspect() : canonicalHeroAspect();
   const savePageStyle = async (newStyle: PageStyle) => {
     if (newStyle === currentPageStyle) return;
     // Merge-safe: spreads the raw existing theme (BUG.THEME.1 rule) and the
@@ -1141,6 +1141,19 @@ export function ProfileDashboard({
     const { error } = await supabase
       .from('pages')
       .update({ theme_json: nextTheme })
+      .eq('id', pageId);
+    if (error) { toast.error(t('dashboard.couldNotSave')); return; }
+    onRefresh();
+  };
+  // SHEET.LOOK.1 — the Sheet style is Pro, and how its panel meets the photo
+  // (look.options.sheetEdge) is saved on tap, as the page style is.
+  const sheetLocked = planLock.lookLocked('pageStyle', 'sheet');
+  const sheetEdge = resolveLook(themeJson, activePageId).sheetEdge;
+  const saveSheetEdge = async (edge: ResolvedLook['sheetEdge']) => {
+    if (edge === sheetEdge) return;
+    const { error } = await supabase
+      .from('pages')
+      .update({ theme_json: writeLookOptions(themeJson, { sheetEdge: edge }) as unknown as Json })
       .eq('id', pageId);
     if (error) { toast.error(t('dashboard.couldNotSave')); return; }
     onRefresh();
@@ -1935,7 +1948,7 @@ export function ProfileDashboard({
                   >
                     <ChevronLeft className="h-5 w-5" />
                   </button>
-                  <h2 className="text-lg font-bold text-white">{premiumTheme.name}</h2>
+                  <h2 className="text-lg font-bold text-white">{t(premiumTheme.nameKey)}</h2>
                 </>
               ) : galleryOpen ? (
                 <>
@@ -2015,21 +2028,28 @@ export function ProfileDashboard({
                     <div className="flex items-center gap-2 mb-2">
                       <p className="text-white/70 text-xs font-semibold">{t('design.pageStyle')}</p>
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
+                    {/* SHEET.LOOK.1: three across. Sheet is Pro: on a plan without it
+                        the button carries the PRO tag and raises the upsell. */}
+                    <div className="grid grid-cols-3 gap-2">
                       {([
                         { value: 'hero', label: t('design.styleHero'), desc: t('onboardingFlow.styleHeroDesc') },
                         { value: 'full_bleed', label: t('design.styleFullBleed'), desc: t('onboardingFlow.styleFullBleedDesc') },
+                        { value: 'sheet', label: t('design.styleSheet'), desc: t('design.styleSheetDesc') },
                       ] as const).map((s) => {
                         const selected = currentPageStyle === s.value;
+                        const locked = s.value === 'sheet' && sheetLocked;
                         return (
                           <button
                             key={s.value}
                             type="button"
-                            onClick={() => savePageStyle(s.value)}
-                            className={`flex flex-col items-start gap-1 rounded-xl border-2 px-3 py-3 text-left transition-all ${selected ? 'border-[#C9A55C] bg-[#C9A55C]/10' : 'border-white/10 hover:border-white/30'}`}
+                            data-testid={`page-style-${s.value}`}
+                            aria-pressed={selected}
+                            onClick={() => (locked ? planLock.upsell('sheetStyle') : savePageStyle(s.value))}
+                            className={`flex min-w-0 flex-col items-start gap-1 rounded-xl border-2 px-2.5 py-3 text-left transition-all ${selected ? 'border-[#C9A55C] bg-[#C9A55C]/10' : 'border-white/10 hover:border-white/30'}`}
                           >
-                            <span className={`inline-flex items-center gap-1 text-xs font-semibold ${selected ? 'text-[#C9A55C]' : 'text-white/80'}`}>
+                            <span className={`inline-flex flex-wrap items-center gap-1 text-xs font-semibold ${selected ? 'text-[#C9A55C]' : 'text-white/80'}`}>
                               {s.label}
+                              {locked && <PlanLockTag hint={planLock.hint('sheetStyle')} />}
                             </span>
                             <span className="text-[10px] leading-snug text-white/40">{s.desc}</span>
                           </button>
@@ -2042,6 +2062,29 @@ export function ProfileDashboard({
                       </p>
                     )}
                   </div>
+
+                  {/* SHEET.LOOK.1 — Panel edge: only while the page is a Sheet. */}
+                  {currentPageStyle === 'sheet' && !sheetLocked && (
+                    <div data-testid="sheet-edge">
+                      <div className="flex items-center gap-2 mb-2">
+                        <p className="text-white/70 text-xs font-semibold">{t('design.sheetEdge')}</p>
+                      </div>
+                      <div className="flex w-full rounded-xl bg-white/5 p-1 gap-1">
+                        {(['straight', 'round', 'fade'] as const).map((edge) => (
+                          <button
+                            key={edge}
+                            type="button"
+                            aria-pressed={sheetEdge === edge}
+                            onClick={() => saveSheetEdge(edge)}
+                            className={`flex-1 py-2 rounded-lg text-xs font-semibold transition-colors ${sheetEdge === edge ? 'bg-[#C9A55C] text-[#0e0c09]' : 'text-white/70'}`}
+                          >
+                            {t(`design.sheetEdge.${edge}`)}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="text-white/40 text-[11px] mt-1.5">{t('design.sheetEdgeHint')}</p>
+                    </div>
+                  )}
 
                   {/* Enable second page — Pro feature */}
                   <div>

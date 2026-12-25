@@ -122,9 +122,10 @@ function deepMerge<T>(base: T, override: unknown): T {
  */
 export function resolveTplVariant(
   preset: TplPreset,
-  pageStyle: 'hero' | 'full_bleed'
+  pageStyle: 'hero' | 'full_bleed' | 'sheet'
 ): { theme: ThemeJson; blockStyles: Partial<BlockStyleConfig> } {
-  const variant = preset.variants[pageStyle];
+  // SHEET.LOOK.1: a Sheet's cards are solid on its panel, as on a hero page.
+  const variant = preset.variants[pageStyle === 'full_bleed' ? 'full_bleed' : 'hero'];
   return {
     theme: deepMerge<ThemeJson>(preset.theme, variant.theme ?? {}),
     blockStyles: deepMerge<Partial<BlockStyleConfig>>(

@@ -2,12 +2,13 @@
 // that start at the title.
 
 import { Fragment } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Link2 } from 'lucide-react';
 import { useLanguage } from '@/hooks/useLanguage';
 import { resolveGlyphColor } from '@/components/PlatformIcon';
 import { ResponsiveImg } from '@/components/ResponsiveImg';
 import { platformFromUrl } from '@/lib/platform-from-url';
-import { panelSurface } from '@/lib/surface';
+import { useLookTheme } from '@/components/sheet-look';
+import { panelSurface, sheetPanel } from '@/lib/surface';
 import type { ThemeJson } from '@/lib/theme-defaults';
 import { linkVisuals, useProfileAvatar } from '../link-leading-icon';
 import type { BlockItem } from '../types';
@@ -36,9 +37,31 @@ function iconSubject(item: BlockItem): BlockItem {
   return item.image_url && (sj?.icon_source || sj?.icon_image) ? { ...item, image_url: null } : item;
 }
 
+/**
+ * SHEET.LOOK.1 — the Sheet theme's tile: the link's own picture (or the icon
+ * picture it was given), else the standard link icon on a quiet tile, the same
+ * for every link. A link set to no icon has no tile, as in every theme.
+ */
+function SheetTile({ item, theme }: { item: BlockItem; theme: ThemeJson }) {
+  const sj = (item.style_json && typeof item.style_json === 'object' && !Array.isArray(item.style_json) ? item.style_json : {}) as Record<string, unknown>;
+  const picture = (typeof sj.icon_image === 'string' && sj.icon_image) || (sj.icon_source ? null : item.image_url);
+  if (!picture && sj.icon_source === 'none') return null;
+  const light = sheetPanel(theme).light;
+  const tile = light
+    ? { background: theme.typography.text_color, color: pageBase(theme) }
+    : { background: 'rgba(255,255,255,0.14)', color: theme.typography.text_color };
+  return (
+    <span aria-hidden="true" data-link-icon className="sheet-tile" style={picture ? undefined : tile}>
+      {picture ? <ResponsiveImg src={picture} alt="" cssWidth={30} sizes={{ px: 30 }} aspect={1} /> : <Link2 strokeWidth={2.25} />}
+    </span>
+  );
+}
+
 function LeadingTile({ item, theme, accent }: { item: BlockItem; theme: ThemeJson; accent: string }) {
   const avatar = useProfileAvatar();
+  const sheet = useLookTheme() === 'hoja';
   const { media, socialIcon } = linkVisuals(readableIcon(iconSubject(item), pageBase(theme)), avatar);
+  if (sheet) return <SheetTile item={item} theme={theme} />;
   if (!media && !socialIcon) return null;
   return (
     <span
@@ -67,6 +90,7 @@ export function GroupedList({ items, theme, onLinkClick, editMode, wrap }: LinkS
           <LinkAnchor item={item} editMode={editMode} onLinkClick={onLinkClick} className="flex items-stretch pl-3">
             <LeadingTile item={item} theme={theme} accent={accent} />
             <span
+              data-link-row
               className="flex min-h-[54px] min-w-0 flex-1 items-center py-3 pr-[11px]"
               style={i < items.length - 1 ? { borderBottom: `1px solid ${hairline}` } : undefined}
             >

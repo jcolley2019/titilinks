@@ -30,8 +30,22 @@ export function resolveEffectivePageStyle(themeJson: unknown, activePageId: Page
     pageStyle?: PageStyle;
   };
   const own = t.pages?.[activePageId]?.style;
-  if (own === 'full_bleed' || own === 'hero') return own;
+  // SHEET.LOOK.1: 'sheet' is a page's own style only (the Pages menu and the
+  // Sheet theme both write it there); the profile-level fallback stays as it was.
+  if (own === 'full_bleed' || own === 'hero' || own === 'sheet') return own;
   return t.pageStyle === 'full_bleed' ? 'full_bleed' : 'hero';
+}
+
+/**
+ * SHEET.LOOK.1 — true for the two page styles whose photo is pinned full-screen
+ * behind the content: Full Screen and Sheet. This is the "pinned photo" half of
+ * the census (the page header over the photo, the crop frame, the photo layer).
+ * The "surface" half — isFullBleedTheme, coerceFullBleedVariant, fullBleedText,
+ * cardSurface's glass — stays Full Screen only: a Sheet's cards sit on its
+ * panel and are solid, like a hero page's.
+ */
+export function pinsPhotoStyle(style: PageStyle | null | undefined): boolean {
+  return style === 'full_bleed' || style === 'sheet';
 }
 
 /**
@@ -106,6 +120,52 @@ export function isFullBleedTheme(theme: ThemeJson): boolean {
   return theme.pageStyle === 'full_bleed';
 }
 
+/** SHEET.LOOK.1 — true when the page renders as a Sheet: the photo pinned
+ *  full-screen, the content on one panel in the page's own colour. */
+export function isSheetTheme(theme: ThemeJson | undefined): boolean {
+  return theme?.pageStyle === 'sheet';
+}
+
+/**
+ * SHEET.LOOK.1 — a Sheet page's panel, from the page's background colour (a
+ * gradient's first colour; near-black when there is none to read):
+ *   `solid`  the colour itself — the fade edge's opaque panel, and the fallback
+ *            where the browser has no backdrop blur;
+ *   `tint`   the same colour at 84%, drawn over the blurred photo;
+ *   `light`  whether text on it is dark: the cards on a light panel are white
+ *            at 74%, on a dark one white at 9% (cardSurface, panelSurface).
+ */
+export function sheetPanel(theme: ThemeJson | undefined): {
+  solid: string;
+  tint: string;
+  light: boolean;
+  /** The panel's colour at any opacity (the fade edge's ramp). */
+  alpha: (opacity: number) => string;
+} {
+  const bg = theme?.background;
+  const source = bg?.type === 'gradient' && bg.gradient_css ? bg.gradient_css : bg?.solid_color;
+  const hex = typeof source === 'string' ? source.match(/#(?:[0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-f])/i)?.[0] : undefined;
+  const rgb = hexToRgb(hex ?? '') ?? { r: 14, g: 12, b: 9 };
+  const of = (a: number) => `rgba(${rgb.r},${rgb.g},${rgb.b},${a})`;
+  const lin = (c: number) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const luminance = 0.2126 * lin(rgb.r) + 0.7152 * lin(rgb.g) + 0.0722 * lin(rgb.b);
+  return { solid: of(1), tint: of(0.84), light: luminance > 0.4, alpha: of };
+}
+
+/**
+ * SHEET.LOOK.1 — the Sheet's secondary text (the @handle, a link's short line
+ * and label): the page's text colour at 66%. A text colour that is not a hex
+ * comes back as it is.
+ */
+export function sheetQuietText(theme: ThemeJson | undefined): string {
+  const text = theme?.typography?.text_color || '#ffffff';
+  const rgb = hexToRgb(text);
+  return rgb ? `rgba(${rgb.r},${rgb.g},${rgb.b},0.66)` : text;
+}
+
+/** The Sheet's card: white at 74% on a light panel, at 9% on a dark one. */
+const sheetCard = (theme: ThemeJson | undefined) => (sheetPanel(theme).light ? 'rgba(255,255,255,0.74)' : 'rgba(255,255,255,0.09)');
+
 /**
  * FS.SURFACE spec 3b: full_bleed never renders a solid card surface.
  * Coerces a saved 'filled' variant to 'glass' at render so old data or
@@ -176,7 +236,8 @@ export function resolveButtonSurface(
     (buttons?.variant as ButtonVariant | undefined) ??
     blockStyle?.variant ??
     DEFAULT_BLOCK_STYLE.variant;
-  const variant = coerceFullBleedVariant(theme, raw);
+  // SHEET.LOOK.1: on a Sheet's panel nothing is glass; a glass button is solid.
+  const variant = isSheetTheme(theme) && raw === 'glass' ? 'filled' : coerceFullBleedVariant(theme, raw);
   const explicit = buttons?.outline_width;
   const outlineWidth =
     explicit !== undefined && explicit > 0
@@ -232,6 +293,8 @@ export interface CardSurface {
 }
 
 export function cardSurface(theme: ThemeJson | undefined): CardSurface {
+  // SHEET.LOOK.1: on a Sheet's panel every card is the same quiet solid, no frame.
+  if (isSheetTheme(theme)) return { background: sheetCard(theme), borderColor: 'transparent' };
   const rgb = hexToRgb(theme?.buttons?.fill_color ?? '');
   const tint = (a: number) => (rgb ? `rgba(${rgb.r},${rgb.g},${rgb.b},${a})` : `rgba(255,255,255,${a})`);
   // full_bleed (or an unparseable fill): white glass body so the photo reads,
@@ -251,6 +314,8 @@ export function cardSurface(theme: ThemeJson | undefined): CardSurface {
  */
 export function panelSurface(theme: ThemeJson): CSSProperties & { hairline: string } {
   const rgb = hexToRgb(theme.typography?.text_color ?? '') ?? { r: 255, g: 255, b: 255 };
+  // SHEET.LOOK.1: the Sheet's card, and thin dividers in the page's text colour.
+  if (isSheetTheme(theme)) return { background: sheetCard(theme), hairline: `rgba(${rgb.r},${rgb.g},${rgb.b},0.12)` };
   if (isFullBleedTheme(theme)) {
     return { background: cardSurface(theme).background, backdropFilter: 'blur(12px)', hairline: 'rgba(255,255,255,0.18)' };
   }

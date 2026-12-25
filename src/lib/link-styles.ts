@@ -156,6 +156,82 @@ export function orderAroundFeatured<T extends { id: string; style_json?: unknown
   return ids;
 }
 
+// ── Mixing rows and boxes in one block (SHEET.LOOK.1) ───────────────────────
+// In a Cards & buttons block a link can be a row of a grouped list, and in a
+// Grouped list block a link can be a box (a card or a button, at its own size).
+// The choice is the link's own style_json.card (LOOK_OPTIONS.itemCard):
+// 'grouped' is a row, 'buttons' is a box, anything else is what the block is.
+// Song rows and Wallet cards draw every link their own way and never read it.
+
+/** How one link is drawn where links mix. */
+export type LinkKind = 'row' | 'box';
+/** The block styles whose links mix. */
+export type MixingStyle = 'buttons' | 'grouped';
+
+export const mixesLinks = (style: LinkStyle): style is MixingStyle => style === 'buttons' || style === 'grouped';
+
+/** What the block draws a link as when the link says nothing. */
+export const ownLinkKind = (blockStyle: MixingStyle): LinkKind => (blockStyle === 'grouped' ? 'row' : 'box');
+
+/** A link's kind in a block of this style. With a plan (null included) a kind
+ *  the plan lacks is the block's own; without one it is what is saved. */
+export function linkKindOf(styleJson: unknown, blockStyle: MixingStyle, plan?: string | null): LinkKind {
+  const card: string = isObj(styleJson) ? resolveLookOption('itemCard', styleJson.card, plan) : 'same';
+  if (card === 'grouped') return 'row';
+  if (card === 'buttons') return 'box';
+  return ownLinkKind(blockStyle);
+}
+
+/** The style ONE link is drawn in: the block's, or where links mix, its own
+ *  kind's (a row is Grouped list, a box is Cards & buttons). */
+export function linkStyleOf(styleJson: unknown, blockStyle: LinkStyle, plan?: string | null): LinkStyle {
+  if (!mixesLinks(blockStyle)) return blockStyle;
+  return linkKindOf(styleJson, blockStyle, plan) === 'row' ? 'grouped' : 'buttons';
+}
+
+/** A link's style_json with its kind set and every other key kept (null when
+ *  nothing is left). The block's own kind is stored as no value at all. */
+export function writeLinkKind(styleJson: unknown, kind: LinkKind, blockStyle: MixingStyle): Obj | null {
+  const next: Obj = isObj(styleJson) ? { ...styleJson } : {};
+  if (kind === ownLinkKind(blockStyle)) delete next.card;
+  else next.card = kind === 'row' ? 'grouped' : 'buttons';
+  return Object.keys(next).length ? next : null;
+}
+
+/** A link's style_json without a row-in-a-box-block value: what a plan without
+ *  link styles draws (the block itself is Cards & buttons there). The same
+ *  object when there is nothing to remove. */
+export function withoutLinkRow<T>(styleJson: T): T | Obj | null {
+  if (!isObj(styleJson) || styleJson.card !== 'grouped') return styleJson;
+  const next: Obj = { ...styleJson };
+  delete next.card;
+  return Object.keys(next).length ? next : null;
+}
+
+/** Links that follow one another and are drawn the same way. */
+export interface LinkRun<T> { kind: LinkKind; items: T[] }
+
+/**
+ * The block's links, in order, cut into runs: neighbouring rows join into one
+ * grouped list, neighbouring boxes stay together (so two Small cards side by
+ * side still pair). A row between two boxes is a list of one.
+ */
+export function planLinkRuns<T extends { style_json?: unknown }>(items: readonly T[], blockStyle: MixingStyle, plan?: string | null): LinkRun<T>[] {
+  const runs: LinkRun<T>[] = [];
+  for (const item of items) {
+    const kind = linkKindOf(item.style_json, blockStyle, plan);
+    const last = runs[runs.length - 1];
+    if (last && last.kind === kind) last.items.push(item);
+    else runs.push({ kind, items: [item] });
+  }
+  return runs;
+}
+
+/** Whether any link is drawn as something other than what the block is. */
+export function isMixedBlock<T extends { style_json?: unknown }>(items: readonly T[], blockStyle: MixingStyle): boolean {
+  return items.some((item) => linkKindOf(item.style_json, blockStyle) !== ownLinkKind(blockStyle));
+}
+
 /** Links that open a player: the featured card shows Play for these, and an
  *  up-right arrow for anything else. Names as platformFromUrl gives them. */
 const PLAYS = new Set([

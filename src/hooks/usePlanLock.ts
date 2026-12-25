@@ -34,7 +34,7 @@ import {
 } from '@/lib/plan-gate';
 import type { LookOptionKey } from '@/lib/page-look';
 
-export type LockFeature = LockedBlockFeature | 'page2' | 'customFonts' | 'moreFonts' | 'linkAnimations' | 'moveName' | 'linkStyles' | 'posterPieces';
+export type LockFeature = LockedBlockFeature | 'page2' | 'customFonts' | 'moreFonts' | 'linkAnimations' | 'moveName' | 'linkStyles' | 'posterPieces' | 'sheetStyle';
 
 const COPY: Record<LockFeature, { title: string; hint: string }> = {
   carousel: { title: 'dashboard.carouselProTitle', hint: 'editor.planLock.carousel' },
@@ -50,6 +50,8 @@ const COPY: Record<LockFeature, { title: string; hint: string }> = {
   linkStyles: { title: 'linkStyle.proTitle', hint: 'linkStyle.proDesc' },
   // POSTER.PIECES.1 — a text block as a Moving strip, events as a Dates list (premiumThemes).
   posterPieces: { title: 'poster.proTitle', hint: 'poster.proDesc' },
+  // SHEET.LOOK.1 — the Sheet page style (premiumThemes).
+  sheetStyle: { title: 'design.sheetProTitle', hint: 'design.sheetProDesc' },
 };
 
 export function usePlanLock() {

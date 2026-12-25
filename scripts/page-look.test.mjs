@@ -20,7 +20,7 @@ import {
   twoToneColors,
   writeLookOptions,
 } from '../src/lib/page-look';
-import { ENTITLEMENTS, PLAN_ORDER } from '../src/lib/entitlements';
+import { ENTITLEMENTS, PLAN_ORDER, can } from '../src/lib/entitlements';
 import { FONT_OPTIONS } from '../src/lib/fonts';
 import { DEFAULT_THEME } from '../src/lib/theme-defaults';
 
@@ -37,6 +37,8 @@ const LINK_CARD_PRO = ['grouped', 'index', 'wallet', 'credits', 'menu'];
 const EXPECTED = {
   pageStyle:      { today: 'hero',     free: ['hero', 'full_bleed'], pro: { sheet: 'full_bleed', band: 'hero' } },
   photoTreatment: { today: 'fade',     free: ['fade', 'clean'],      pro: { shade: 'fade', twoTone: 'fade' } },
+  // SHEET.LOOK.1: how a Sheet page's panel meets the photo. The style is Pro; its edge is not.
+  sheetEdge:      { today: 'straight', free: ['straight', 'round', 'fade'], pro: {} },
   namePlacement:  { today: 'page',     free: ['page', 'below'],      pro: { photo: 'page' } },
   nameAlign:      { today: 'center',   free: ['left', 'center'],     pro: { right: 'center' } },
   nameScale:      { today: 'normal',   free: ['normal'],             pro: all(['wordmark', 'large', 'poster'], 'normal') },
@@ -266,8 +268,12 @@ ok('a moved name resolves to the default page on Free (right → center, photo �
 
 // ── 5. Page style: unbuilt styles fall back exactly as today ────────────────
 // Today's rule, copied from resolveEffectivePageStyle before TP.F0.
-const todayPageStyle = (json, id) => {
+// SHEET.LOOK.1: 'sheet' is built. A page's OWN style 'sheet' is a Sheet where
+// the plan has premium themes (and with no plan: what is saved), and Full
+// Screen where it has not. A profile-level 'sheet' is still not a style.
+const todayPageStyle = (json, id, plan) => {
   const own = json?.pages?.[id]?.style;
+  if (own === 'sheet') return plan === undefined || can(plan, 'premiumThemes') ? 'sheet' : 'full_bleed';
   if (own === 'full_bleed' || own === 'hero') return own;
   return json?.pageStyle === 'full_bleed' ? 'full_bleed' : 'hero';
 };
@@ -276,14 +282,30 @@ for (const profile of [undefined, 'hero', 'full_bleed', 'sheet', 'band', 'bogus'
     for (const id of ['page1', 'page2']) {
       const json = { ...DEFAULT_THEME, ...(profile ? { pageStyle: profile } : {}), pages: { [id]: own === undefined ? {} : { style: own } } };
       for (const plan of [undefined, ...PLANS]) {
-        assert.equal(resolveLook(json, id, plan).pageStyle, todayPageStyle(json, id),
+        assert.equal(resolveLook(json, id, plan).pageStyle, todayPageStyle(json, id, plan),
           `pageStyle profile=${profile} own=${own} ${id} plan=${String(plan)}`);
       }
     }
   }
 }
 assert.equal(resolveLook({ pages: { page1: { style: 'hero' }, page2: { style: 'full_bleed' } } }, 'page2').pageStyle, 'full_bleed', 'activePageId picks the page');
-ok('page style = today\'s resolution on every plan; stored sheet / band fall back like any unknown value');
+for (const plan of PLANS) {
+  const sheet = { ...DEFAULT_THEME, pageStyle: 'hero', pages: { page1: { style: 'sheet' } } };
+  assert.equal(resolveLook(sheet, 'page1', plan).pageStyle, can(plan, 'premiumThemes') ? 'sheet' : 'full_bleed', `a Sheet page on ${String(plan)}`);
+  assert.equal(resolveLook(sheet, 'page2', plan).pageStyle, 'hero', 'the other page keeps the profile style');
+  // The panel's edge is read whatever the plan: it is not a Pro choice.
+  for (const edge of ['straight', 'round', 'fade']) {
+    const json = { ...sheet, look: { v: 1, options: { sheetEdge: edge } } };
+    assert.equal(resolveLook(json, 'page1', plan).sheetEdge, edge, `sheetEdge ${edge} on ${String(plan)}`);
+  }
+  assert.equal(resolveLook({ ...sheet, look: { v: 1, options: { sheetEdge: 'wavy' } } }, 'page1', plan).sheetEdge, 'straight', 'an unknown edge is straight');
+}
+assert.equal(resolveLook({ pages: { page1: { style: 'sheet' } } }, 'page1').sheetEdge, 'straight', 'no record: straight');
+assert.deepEqual(writeLookOptions({}, { sheetEdge: 'straight' }), {}, "today's edge is never stored");
+assert.deepEqual(writeLookOptions({}, { sheetEdge: 'round' }), { look: { v: 1, options: { sheetEdge: 'round' } } });
+assert.deepEqual(writeLookOptions({ look: { v: 1, theme: 'hoja', options: { sheetEdge: 'fade', nameAlign: 'left' } } }, { sheetEdge: 'straight' }),
+  { look: { v: 1, theme: 'hoja', options: { nameAlign: 'left' } } }, 'back to straight removes the key and keeps the theme');
+ok('page style = today\'s resolution on every plan; a Sheet page is a Sheet with premium themes and Full Screen without; band falls back like any unknown value; the panel edge is free and straight by default');
 
 // ── 6. The saved record is never changed ────────────────────────────────────
 const frozen = deepFreeze(structuredClone(cartel));

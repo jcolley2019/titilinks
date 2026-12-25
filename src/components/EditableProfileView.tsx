@@ -63,7 +63,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { getThemeWithDefaults, applyAutoContrast, type ThemeJson, type BlockStyleConfig, type PageId, DEFAULT_BLOCK_STYLE } from '@/lib/theme-defaults';
 import { getChromeTokens, relativeLuminance, type ChromeTokens } from '@/lib/contrast';
-import { fullBleedText, GLASS_AFFORDANCE, GLASS_TILE, ACTION_ACCENT, withEffectivePageStyle, isFullBleedTheme, resolveHeroConfig } from '@/lib/surface';
+import { fullBleedText, GLASS_AFFORDANCE, GLASS_TILE, ACTION_ACCENT, withEffectivePageStyle, isFullBleedTheme, isSheetTheme, sheetQuietText, resolveHeroConfig } from '@/lib/surface';
 import { LinkButton } from '@/components/LinkButton';
 import { ThumbnailImage } from '@/components/ThumbnailImage';
 import { SmoothImage } from '@/components/SmoothImage';
@@ -87,6 +87,8 @@ import type { ClickHandler } from '@/components/blocks/types';
 import { PrimaryCtaBlock } from '@/components/blocks/PrimaryCtaBlock';
 import { LinksBlock } from '@/components/blocks/LinksBlock';
 import { ProfileAvatarContext } from '@/components/blocks/link-leading-icon';
+import { ICON_TILE_GLYPH_PX, iconTileLook, type IconTileLook } from '@/components/icon-tiles';
+import { LookThemeContext, SHEET, SheetBackdrop } from '@/components/sheet-look';
 import { SocialLinksBlock } from '@/components/blocks/SocialLinksBlock';
 import { ProductCardsBlock } from '@/components/blocks/ProductCardsBlock';
 import { FeaturedMediaBlock } from '@/components/blocks/FeaturedMediaBlock';
@@ -106,7 +108,7 @@ import { ResponsiveImg } from '@/components/ResponsiveImg';
 import { coverOverflow, scaleBox, transformUrl, type SizesBox } from '@/lib/media-url';
 import { glidePxPerSec } from '@/lib/glide';
 import type { HeaderDraft } from '@/lib/header-draft';
-import { isLookThemeWithheld, resolveLookWithDraft, twoToneColors } from '@/lib/page-look';
+import { isLookThemeWithheld, resolveLookOption, resolveLookWithDraft, twoToneColors, type LookThemeId } from '@/lib/page-look';
 import { createPortal } from 'react-dom';
 import { countSampleItems } from '@/lib/placeholder-item';
 import type { Plan } from '@/lib/entitlements';
@@ -200,6 +202,9 @@ const NAME_SCRIM_SHADOW = '0 1px 2px rgba(0,0,0,0.65), 0 0 14px rgba(0,0,0,0.55)
 // PREMIUM.TAB.1: the @handle's legibility shadow on the fallback page only
 // (see handleFallbackFx).
 const HANDLE_FALLBACK_SHADOW = '0 0 2px rgba(0,0,0,0.8), 0 1px 2px rgba(0,0,0,0.6)';
+// SHEET.LOOK.1: the dark halo under a default name and @handle on a Sheet page
+// drawn as Full Screen for a plan without the style (see sheetFallbackFx).
+const SHEET_FALLBACK_SHADOW = '0 0 2px rgba(0,0,0,0.85), 0 1px 3px rgba(0,0,0,0.7), 0 0 12px rgba(0,0,0,0.55)';
 function getNameFx(fx: any): React.CSSProperties {
   if (!fx || !fx.type || fx.type === 'none') return { textShadow: 'none' };
   if (fx.type === 'shadow') {
@@ -1303,6 +1308,7 @@ function SocialIconsCard({
   onSave,
   gapHandleIcons,
   align = 'center',
+  tiles,
 }: {
   socialItems: any[];
   chrome: ChromeTokens;
@@ -1320,6 +1326,9 @@ function SocialIconsCard({
   gapHandleIcons: number;
   // TP.F4 — look.options.iconsAlign. 'center' (the default) renders today's card.
   align?: IconsAlign;
+  // SHEET.LOOK.1 — look.options.iconsStyle 'tiles': the icons as the labelled
+  // tiles the page shows, the "+" under them. Absent renders today's card.
+  tiles?: IconTileLook;
 }) {
   const { t } = useLanguage();
   const dragStart = useRef({ y: 0, cardY: 0 });
@@ -1359,7 +1368,9 @@ function SocialIconsCard({
           // does for the public row (the old px-4 was on top of that).
           const iconNodes = socialItems.map((item) => {
             const href = safeHref(item.url);
-            const glyph = (
+            const glyph = tiles ? (
+              <><SocialSvgIcon label={item.label} size={ICON_TILE_GLYPH_PX} color={tiles.accent} /><span className="icon-tile-label">{item.label}</span></>
+            ) : (
               <SocialSvgIcon label={item.label} size={ICON_GLYPH_PX[localIconSize]} color={resolveGlyphColor(item.label, resolvedIconColor, iconBg.background)} />
             );
             // TL.SOC.3: a row with no URL yet is a legitimate saved state —
@@ -1380,12 +1391,12 @@ function SocialIconsCard({
                   title={`${item.label} — ${t('editor.socialNeedsLink')}`}
                   aria-label={`${item.label} — ${t('editor.socialNeedsLink')}`}
                   data-needs-link="true"
-                  className={cn(
+                  className={tiles ? 'icon-tile border border-dashed border-[#C9A55C]/70 opacity-60 hover:opacity-100 transition-opacity' : cn(
                     'flex items-center justify-center rounded-full border border-dashed border-[#C9A55C]/70 opacity-60 hover:opacity-100 transition-opacity',
                     ICON_CIRCLE_CLASS[localIconSize],
                     iconBg.className,
                   )}
-                  style={{ background: iconBg.background }}
+                  style={tiles ? tiles.tile : { background: iconBg.background }}
                 >
                   {glyph}
                 </button>
@@ -1397,8 +1408,8 @@ function SocialIconsCard({
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={cn('flex items-center justify-center rounded-full', ICON_CIRCLE_CLASS[localIconSize], iconBg.className)}
-                style={{ background: iconBg.background }}
+                className={tiles ? 'icon-tile' : cn('flex items-center justify-center rounded-full', ICON_CIRCLE_CLASS[localIconSize], iconBg.className)}
+                style={tiles ? tiles.tile : { background: iconBg.background }}
                 title={item.label}
               >
                 {glyph}
@@ -1419,6 +1430,15 @@ function SocialIconsCard({
               <Plus size={ICON_GLYPH_PX[localIconSize]} />
             </button>
           );
+          if (tiles) {
+            return (
+              // (The canvas card has no side padding of its own: the public header's.)
+              <div style={{ paddingInline: `var(--tiles-inset, ${HEADER_SIDE_INSET})` }}>
+                <div data-icon-tiles="" className="icon-tiles" style={tiles.grid(iconNodes.length)}>{iconNodes}</div>
+                <div className="flex justify-center" style={{ marginTop: 8 }}>{addButton}</div>
+              </div>
+            );
+          }
           return (
             <>
               <HeaderIconRow
@@ -2285,8 +2305,16 @@ export function EditableProfileView({
   // getThemeWithDefaults drops and the theme editor never drafts.
   // TL.PLAN.ENFORCE.2: a visitor surface renders the theme at the owner's tier
   // (page font + page-level animation); the edit canvas passes no plan.
-  const styledTheme = withEffectivePageStyle(contrastTheme, page.theme_json, selectedMode);
+  const savedStyleTheme = withEffectivePageStyle(contrastTheme, page.theme_json, selectedMode);
+  // SHEET.LOOK.1: the Sheet page style is Pro. At a plan without premium themes
+  // (the plan pageLook resolves at, below) a Sheet page is a Full Screen page:
+  // the same pinned photo with today's page on it. Any other style passes through.
+  const styledTheme = savedStyleTheme.pageStyle === 'sheet'
+    ? { ...savedStyleTheme, pageStyle: resolveLookOption('pageStyle', 'sheet', editMode ? planLock.lookPlan : visitorPlan) as typeof savedStyleTheme.pageStyle }
+    : savedStyleTheme;
   const theme = visitorPlan ? gateThemeForVisitor(visitorPlan, styledTheme) : styledTheme;
+  // The page renders as a Sheet: the photo pinned full-screen, the content on one panel.
+  const isSheet = isSheetTheme(theme);
   // TP.F4: the page look (theme_json.look), resolved once for the active page:
   // at the owner's plan on a visitor surface, as saved on the edit canvas. An
   // open Name & Handle hub draft (L4) is written over the saved record first,
@@ -2297,26 +2325,36 @@ export function EditableProfileView({
   // canvas shows the free look their visitors get.
   const pageLook = resolveLookWithDraft(page.theme_json, headerDraft, selectedMode, editMode ? planLock.lookPlan : visitorPlan);
   // 'below' counts only on a hero page: a full-screen page renders it as 'page'.
-  const nameBelow = pageLook.namePlacement === 'below' && !isFullBleedTheme(theme);
+  // SHEET.LOOK.1: on a Sheet the name is always on the panel, under its top edge.
+  const nameBelow = isSheet || (pageLook.namePlacement === 'below' && !isFullBleedTheme(theme));
   const nameAlign = pageLook.nameAlign;
   const nameFlex = nameAlign === 'left' ? 'flex-start' : nameAlign === 'right' ? 'flex-end' : 'center';
   // NAME.MOVE.1: 'photo' = the name is placed on the photo, nameY (0-100) up its
   // travel, and may be Large or Poster (nameScale). Only the name moves.
-  const nameMoved = pageLook.namePlacement === 'photo';
+  const nameMoved = pageLook.namePlacement === 'photo' && !isSheet;
   const handleShown = pageLook.showHandle !== 'off';
   // A moved name leaves no line for the handle to share: beside renders as under.
   // POSTER.LOOK.1 — the options the Poster look is made of. Each is today's
   // value on every other page and only branches the render when it differs.
   // The two-colour photo (hero pages only): its two colours, else null.
-  const twoTone = pageLook.photoTreatment === 'twoTone' && !isFullBleedTheme(theme) ? twoToneColors(theme) : null;
+  const twoTone = pageLook.photoTreatment === 'twoTone' && !isFullBleedTheme(theme) && !isSheet ? twoToneColors(theme) : null;
   // There the name is the tint, unless the creator picked a colour (plain white
   // is the stored default, not a pick).
-  const nameTint = (picked?: string) => (twoTone && (!picked || /^#f{3}(f{3})?$/i.test(picked)) ? twoTone.tint : picked);
+  // SHEET.LOOK.1: on a Sheet's panel the name is the page's text colour, by the same rule.
+  const nameTint = (picked?: string) => ((twoTone || isSheet) && (!picked || /^#f{3}(f{3})?$/i.test(picked))
+    ? (twoTone ? twoTone.tint : theme.typography.text_color)
+    : picked);
   const nameCaps = pageLook.lettering === 'caps';
   // The short line beside the @handle, and the icons at that row's end (the page
   // and the Visitor toggle only: on the canvas the icons card stays its own card).
   const roleText = pageLook.roleLine !== 'off' ? pageLook.roleText.trim() : '';
-  const iconsBeside = !editMode && pageLook.iconsPlacement === 'beside' && headerCardOrder.includes('__name_handle__');
+  // SHEET.LOOK.1 — iconsStyle 'tiles': the icons as labelled tiles, a block of
+  // their own under the handle (so never at the row's end), on any page style.
+  const iconTiles: IconTileLook | null = pageLook.iconsStyle === 'tiles' ? iconTileLook(theme) : null;
+  // The premium theme the page is drawn in. Sheet's own lettering ('hoja') goes
+  // with the Sheet page style: on any other style the page keeps its options only.
+  const lookTheme: LookThemeId | null = pageLook.theme === 'hoja' && !isSheet ? null : pageLook.theme;
+  const iconsBeside = !editMode && !iconTiles && pageLook.iconsPlacement === 'beside' && headerCardOrder.includes('__name_handle__');
   const [rowIconSlot, setRowIconSlot] = useState<HTMLElement | null>(null);
   // The row takes the handle's line, so beside renders as under there too.
   const handleBeside = pageLook.handlePosition === 'beside' && !nameMoved && !roleText && !iconsBeside;
@@ -2720,7 +2758,10 @@ export function EditableProfileView({
   // background instead of the sticky hero window.
   // PAGES.STYLE.1: derived from the effective theme, so Page 2 can be
   // full-bleed while Page 1 stays hero.
-  const isFullBleed = isFullBleedTheme(theme);
+  // SHEET.LOOK.1: a Sheet page pins the photo the same way, so this flag (the
+  // photo layer, the crop frame, the photo editor) is true for it as well; what
+  // differs on a Sheet is the content panel, behind `isSheet` below.
+  const isFullBleed = isFullBleedTheme(theme) || isSheet;
   // PHOTO.EDITOR.1 — what the photo editor (HeroPhotoEditor) opens on. Its frame
   // is the shape the page shows the photo in; its picture is a new pick, the
   // kept original (pencil), or — with no kept original — the page's own display
@@ -2763,7 +2804,7 @@ export function EditableProfileView({
   // applies only when NO explicit effect is set; shadow/outline still win.
   const nameFxType = (page.theme_json as any)?.typography?.text_effect?.type;
   const nameFxExplicit = !!nameFxType && nameFxType !== 'none';
-  const nameScrimFx: React.CSSProperties = heroIsLight && !nameFxExplicit && !twoTone ? { textShadow: NAME_SCRIM_SHADOW } : {};
+  const nameScrimFx: React.CSSProperties = heroIsLight && !nameFxExplicit && !twoTone && !isSheet ? { textShadow: NAME_SCRIM_SHADOW } : {};
   // PREMIUM.TAB.1 (the downgraded page): a page with a saved premium theme its
   // plan does not get is drawn as the standard hero page, where a mid-tone page
   // colour (orange) gives a white default @handle that does not read (3:1). On
@@ -2778,6 +2819,17 @@ export function EditableProfileView({
     1.05 / (relativeLuminance(theme.background?.solid_color || '#0e0c09') + 0.05) < 4.5
       ? { textShadow: HANDLE_FALLBACK_SHADOW }
       : {};
+  // SHEET.LOOK.1 (a Free owner's visitors): a Sheet page whose plan does not get
+  // the style is drawn as Full Screen, so its name sits on the photo itself and
+  // not on the panel it was laid out for. On THAT page only, a default name and a
+  // default @handle are white on a dark halo, and read on any photo (3:1 and
+  // 4.5:1). A colour the creator picked, an explicit text effect, the owner's
+  // canvas and every other Full Screen page are as they were.
+  const sheetWithheld = !editMode && savedStyleTheme.pageStyle === 'sheet' && !isSheet && !nameFxExplicit;
+  const sheetFallbackFx = (picked: string | undefined, unset: string): React.CSSProperties =>
+    sheetWithheld && (!picked || picked.toLowerCase() === unset || /^#f{3}(f{3})?$/i.test(picked))
+      ? { color: '#ffffff', textShadow: SHEET_FALLBACK_SHADOW }
+      : {};
   // Same effect for the edit-mode name card, previewing the hub's in-progress
   // draft (L4) when there is one, else the saved value.
   const editNameFx: React.CSSProperties = getNameFx(
@@ -2786,11 +2838,14 @@ export function EditableProfileView({
 
   return (
     <ProfileAvatarContext.Provider value={linkAvatarUrl}>
+    <LookThemeContext.Provider value={lookTheme}>
     <div
       className="relative max-w-[640px] mx-auto"
       data-page-font={fontEverywhere ? pageFont : undefined}
       // POSTER.LOOK.1: the Poster theme's own lettering hangs on this one attribute (index.css).
-      data-look-theme={pageLook.theme === 'cartel' ? 'cartel' : undefined}
+      // SHEET.LOOK.1: and the Sheet theme's ('hoja'); data-sheet marks a Sheet page and names its edge.
+      data-look-theme={lookTheme === 'cartel' || lookTheme === 'hoja' ? lookTheme : undefined}
+      data-sheet={isSheet ? pageLook.sheetEdge : undefined}
       style={{ fontFamily, color: theme.typography.text_color, ...(fontEverywhere ? { '--page-font': fontFamily } : {}) } as React.CSSProperties}
     >
       {/* FB.1a/FB.4a: full-bleed background — fixed to the viewport with
@@ -2853,7 +2908,7 @@ export function EditableProfileView({
           against the previewed device frame, not the desktop window. On the
           public route the var is absent, so `var(--pv-vh, 1dvh) * 50` falls back
           to `50dvh` and the computed geometry is byte-identical. */}
-      <div ref={heroContainerRef} data-testid="hero-sticky" data-hero-autofit={heroAutoFit ? 'on' : 'off'} className="relative w-full" style={{ position: 'sticky', top: stickyTop, height: 'calc(var(--pv-vh, 1dvh) * 50 + ' + HERO_EXTRA + 'px)', maxHeight: 'calc(500px + ' + HERO_EXTRA + 'px)', overflow: 'hidden', zIndex: 1 }}>
+      <div ref={heroContainerRef} data-testid="hero-sticky" data-hero-autofit={heroAutoFit ? 'on' : 'off'} className={isSheet ? 'relative w-full sheet-photo-space' : 'relative w-full'} style={{ position: 'sticky', top: stickyTop, height: 'calc(var(--pv-vh, 1dvh) * 50 + ' + HERO_EXTRA + 'px)', maxHeight: 'calc(500px + ' + HERO_EXTRA + 'px)', overflow: 'hidden', zIndex: 1 }}>
         {isFullBleed ? null : heroVideo ? (
           <HeroVideo
             src={heroVideo}
@@ -2998,8 +3053,13 @@ export function EditableProfileView({
           ['--handle-default' as string]: twoTone ? twoTone.tint : isFullBleed || !chrome.isLight
             ? 'rgba(255,255,255,1)'
             : relativeLuminance(chrome.text) > 0.5 ? '#0e0c09' : chrome.text,
+          // SHEET.LOOK.1: on a Sheet the handle sits on the panel, in the text colour's quieter tone.
+          // (--tiles-inset: the side padding the canvas gives its icon tiles, the panel's own.)
+          ...(isSheet ? { ['--handle-default' as string]: sheetQuietText(theme), ['--tiles-inset' as string]: `${SHEET.side}px` } : null),
         } as React.CSSProperties}
       >
+        {/* SHEET.LOOK.1 — the Sheet's panel paint (and its fade edge), behind the content. */}
+        {isSheet && <SheetBackdrop theme={theme} edge={pageLook.sheetEdge} />}
         {/* Gradient fade — scrolls over the sticky hero photo */}
         <div
           style={{
@@ -3029,6 +3089,8 @@ export function EditableProfileView({
             // TP.F4 'below': not lifted over the photo; it starts
             // HEADER_BELOW_TOP under the panel's top edge (padding, see the constant).
             ...(!editMode && nameBelow ? { paddingTop: HEADER_BELOW_TOP } : {}),
+            // SHEET.LOOK.1: the panel's own side padding, and the name SHEET.nameTop under its edge.
+            ...(isSheet ? { paddingLeft: SHEET.side, paddingRight: SHEET.side, ...(editMode ? null : { paddingTop: SHEET.nameTop - HEADER_NAME_TOP }) } : null),
           }}
         >
           {/* In edit mode, name/handle render as sortable cards below */}
@@ -3069,6 +3131,7 @@ export function EditableProfileView({
                     // TL.POLISH.1a: legibility scrim over a light hero only,
                     // and only when no explicit theme text_effect is set.
                     ...nameScrimFx,
+                    ...sheetFallbackFx(headerConfig.nameColor, '#ffffff'),
                     ...(nameCaps ? { textTransform: 'uppercase' } : {}),
                   }}
                 >
@@ -3085,6 +3148,7 @@ export function EditableProfileView({
                       ...nameFx,
                       ...nameScrimFx,
                       ...handleFallbackFx,
+                      ...sheetFallbackFx(headerConfig.handleColor, '#ffffff99'),
                       margin: 0,
                       // Beside: on the name's line, so the name→handle gap does not apply.
                       marginTop: handleBeside || roleText || iconsBeside ? 0 : headerSpacing.nameHandle,
@@ -3144,9 +3208,12 @@ export function EditableProfileView({
                     // the href, target, rel, and the decorative-span fallback.
                     const href = gated ? undefined : safeHref(item.url);
                     // POSTER.LOOK.1 'beside': plain glyphs in the row's colour, no circle.
-                    const boxClass = iconsBeside ? 'flex shrink-0 items-center justify-center' : cn('flex items-center justify-center rounded-full', ICON_CIRCLE_CLASS[iSize], iconBg.className);
-                    const boxStyle: React.CSSProperties = iconsBeside ? { width: ICON_GLYPH_PX[iSize] + 8, height: ICON_GLYPH_PX[iSize] + 10 } : { background: iconBg.background };
-                    const icon = <SocialSvgIcon label={item.label} size={ICON_GLYPH_PX[iSize]} color={iconsBeside ? 'currentColor' : resolveGlyphColor(item.label, resolvedIconColor, iconBg.background)} />;
+                    // SHEET.LOOK.1 'tiles': a labelled tile, the icon in the accent colour.
+                    const boxClass = iconTiles ? 'icon-tile' : iconsBeside ? 'flex shrink-0 items-center justify-center' : cn('flex items-center justify-center rounded-full', ICON_CIRCLE_CLASS[iSize], iconBg.className);
+                    const boxStyle: React.CSSProperties = iconTiles ? iconTiles.tile : iconsBeside ? { width: ICON_GLYPH_PX[iSize] + 8, height: ICON_GLYPH_PX[iSize] + 10 } : { background: iconBg.background };
+                    const icon = iconTiles
+                      ? <><SocialSvgIcon label={item.label} size={ICON_TILE_GLYPH_PX} color={iconTiles.accent} /><span className="icon-tile-label">{item.label}</span></>
+                      : <SocialSvgIcon label={item.label} size={ICON_GLYPH_PX[iSize]} color={iconsBeside ? 'currentColor' : resolveGlyphColor(item.label, resolvedIconColor, iconBg.background)} />;
 
                     // No destination and nothing to gate — stays decorative.
                     if (!gated && !href) {
@@ -3191,6 +3258,7 @@ export function EditableProfileView({
                   });
               // POSTER.LOOK.1 'beside': drawn in the slot at the end of the handle's row, not as a row of its own.
               // (The slot is as wide as its icons and sits at the row's right end; 'left' keeps an overflow measurable.)
+              if (iconTiles) return <div key={id} data-icon-tiles="" className="icon-tiles" style={{ marginTop: headerSpacing.handleIcons, ...iconTiles.grid(iconNodes.length) }}>{iconNodes}</div>;
               if (iconsBeside) return rowIconSlot && createPortal(<HeaderIconRow nodes={iconNodes} gapTop={0} align="left" />, rowIconSlot, id);
               return <HeaderIconRow nodes={iconNodes} gapTop={headerSpacing.handleIcons} align={iconsAlign} />;
             }
@@ -3253,7 +3321,9 @@ export function EditableProfileView({
                 panel's top edge, as the public header does. */}
             <div className="flex flex-col gap-[6px]" style={{ ...shadeHeaderPaint(headerSpacing.iconsContent), ...(nameBelow
               ? { position: 'relative', zIndex: 5, marginBottom: headerSpacing.iconsContent - HEADER_GAP_C, paddingTop: HEADER_BELOW_TOP }
-              : { position: 'relative', zIndex: 5, transform: `translateY(${-HEADER_OFFSET_Y}px)`, marginBottom: headerSpacing.iconsContent - HEADER_GAP_C }) }}>
+              : { position: 'relative', zIndex: 5, transform: `translateY(${-HEADER_OFFSET_Y}px)`, marginBottom: headerSpacing.iconsContent - HEADER_GAP_C }),
+              // SHEET.LOOK.1: the cards start where the public name does, inside the panel's side padding.
+              ...(isSheet ? { paddingTop: SHEET.nameTop - HEADER_NAME_TOP } : null) }}>
             {photoStep === 'idle' && (() => {
               const allItems = socialBlocks.flatMap(b => b.items);
               const seen = new Set<string>();
@@ -3303,6 +3373,7 @@ export function EditableProfileView({
                     socialItems={dedupedSocialItems}
                     gapHandleIcons={headerSpacing.handleIcons}
                     align={iconsAlign}
+                    tiles={iconTiles ?? undefined}
                     expanded={expandedHeaderCard === '__social_icons__'}
                     onToggleExpand={() => setExpandedHeaderCard(expandedHeaderCard === '__social_icons__' ? null : '__social_icons__')}
                     localIconsPaddingY={localIconsPaddingY} setLocalIconsPaddingY={setLocalIconsPaddingY}
@@ -3331,7 +3402,7 @@ export function EditableProfileView({
             {/* Block cards (sortable via DndContext). TP.F4 'below': the header is
                 not lifted, so the cards ride up by the lift's difference only —
                 today's distance from the icons. */}
-            <div className="flex flex-col gap-[6px]" style={{ marginTop: `${nameBelow ? HEADER_OFFSET_Y - CARDS_LIFT : -CARDS_LIFT}px` }}>
+            <div className="flex flex-col gap-[6px]" style={{ marginTop: `${nameBelow ? HEADER_OFFSET_Y - CARDS_LIFT : -CARDS_LIFT}px`, ...(isSheet ? { marginTop: SHEET.canvasBlocksTop } : null) }}>
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd} modifiers={[restrictToVerticalAxis, restrictToWindowEdges]}>
               <SortableContext items={allSortableItems} strategy={verticalListSortingStrategy}>
                 {allSortableItems.map((itemId) => {
@@ -3372,7 +3443,7 @@ export function EditableProfileView({
              with HEADER_OFFSET_Y - CARDS_LIFT instead of -CARDS_LIFT. */
           <div
             className="px-4 pb-20 flex flex-col gap-3"
-            style={{ marginTop: `${nameBelow ? HEADER_OFFSET_Y - CARDS_LIFT : -CARDS_LIFT}px` }}
+            style={{ marginTop: `${nameBelow ? HEADER_OFFSET_Y - CARDS_LIFT : -CARDS_LIFT}px`, ...(isSheet ? { marginTop: SHEET.blocksTop } : null) }}
           >
             {displayBlocks.length === 0 ? (
               <EmptyState textColor={theme.typography.text_color} />
@@ -3424,6 +3495,7 @@ export function EditableProfileView({
         onChange={handlePhotoSelect}
       />
     </div>
+    </LookThemeContext.Provider>
     </ProfileAvatarContext.Provider>
   );
 }

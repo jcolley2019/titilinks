@@ -16,7 +16,7 @@ import { useEventTracking } from '@/hooks/useEventTracking';
 import { useLanguage } from '@/hooks/useLanguage';
 import { AdultGateModal } from '@/components/AdultGateModal';
 import { getThemeWithDefaults, applyAutoContrast, resolveDesktopStageDeviceId, type ThemeJson } from '@/lib/theme-defaults';
-import { resolveEffectivePageStyle } from '@/lib/surface';
+import { pinsPhotoStyle, resolveEffectivePageStyle } from '@/lib/surface';
 import { PAGE_SINGLETON_TYPES } from '@/lib/default-blocks';
 import { stripSampleItems } from '@/lib/placeholder-item';
 import { gateBlocksForVisitor, visiblePageCount } from '@/lib/plan-gate';
@@ -523,7 +523,9 @@ export default function PublicProfile() {
   // PAGES.STYLE.1: the page in view renders its OWN effective style — the
   // visitor switching pages re-derives this, so a full-bleed Page 2 keeps its
   // transparent header even when Page 1 is hero.
-  const isFullBleedPage = resolveEffectivePageStyle(page?.theme_json, selectedMode) === 'full_bleed';
+  // SHEET.LOOK.1: a Sheet page pins the photo behind the header as well (and a
+  // Free owner's Sheet page IS a Full Screen page), so both take this header.
+  const isFullBleedPage = pinsPhotoStyle(resolveEffectivePageStyle(page?.theme_json, selectedMode));
   // DESK.STAGE.1: the ambient backdrop paints the page's OWN hero photo. Same
   // per-page selection the live hero uses (Page 2 mirrors Page 1 when it
   // inherits), so the blur behind the stage always matches what is on it — and
@@ -577,6 +579,7 @@ export default function PublicProfile() {
           name={page?.display_name || page?.handle || ''}
           scrollHost={scrollHost}
           isFullBleed={isFullBleedPage}
+          sheet={resolveLook(page?.theme_json, selectedMode, ownerBranding.plan).pageStyle === 'sheet'}
           onSaveContact={() => setContactSheetOpen(true)}
           showSaveContact={resolveLook(page?.theme_json, selectedMode, ownerBranding.plan).saveContact !== 'off'}
           onBack={openedByEditor ? backToEditor : undefined}

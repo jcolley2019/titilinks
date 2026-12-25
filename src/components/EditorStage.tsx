@@ -20,8 +20,8 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { EditableProfileView } from '@/components/EditableProfileView';
 import { PublicHeader } from '@/components/PublicHeader';
 import { LinkMenu } from '@/components/LinkMenu';
-import { resolveEffectivePageStyle } from '@/lib/surface';
-import { resolveLookWithDraft } from '@/lib/page-look';
+import { pinsPhotoStyle, resolveEffectivePageStyle } from '@/lib/surface';
+import { resolveLook, resolveLookWithDraft } from '@/lib/page-look';
 import { visiblePageCount } from '@/lib/plan-gate';
 import { cn } from '@/lib/utils';
 import type { Plan } from '@/lib/entitlements';
@@ -391,7 +391,8 @@ export function EditorStage({
           position="absolute"
           name={shownHeaderDraft?.displayName ?? (page.display_name || page.handle)}
           scrollHost={frameScrollEl}
-          isFullBleed={resolveEffectivePageStyle(shownPage.theme_json, selectedMode) === 'full_bleed'}
+          isFullBleed={pinsPhotoStyle(resolveEffectivePageStyle(shownPage.theme_json, selectedMode))}
+          sheet={resolveLook(shownPage.theme_json, selectedMode, shownPlan).pageStyle === 'sheet'}
           onSaveContact={isVisitor ? () => {} : undefined}
           // EDITOR.LINK.1 — the hub's "Show Save contact button" previews here
           // before Save: the draft's look over the saved one, like the canvas.

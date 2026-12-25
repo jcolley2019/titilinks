@@ -439,7 +439,7 @@ export function TemplateGallery({ pageId, onApply, modeId, activePageId, themeJs
               />
               <span className="block p-2.5">
                 <span className="flex items-center gap-1.5">
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{theme.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{t(theme.nameKey)}</span>
                   {premiumLocked && <PlanLockTag hint={t('premium.proHint')} />}
                   <ChevronRight className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
                 </span>

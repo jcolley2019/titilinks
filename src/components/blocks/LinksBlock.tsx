@@ -33,7 +33,10 @@ import { linkVisuals, useProfileAvatar } from './link-leading-icon';
 import { displayLabel } from '@/lib/link-label';
 import type { BlockStyleConfig } from '@/lib/theme-defaults';
 import { planLinkLayout, VALID_SIZES, type ItemSize } from '@/lib/link-layout';
-import { featuredLinkOf, orderAroundFeatured, resolveLinkStyle } from '@/lib/link-styles';
+import { featuredLinkOf, isMixedBlock, mixesLinks, orderAroundFeatured, planLinkRuns, resolveLinkStyle } from '@/lib/link-styles';
+import { useLookTheme } from '@/components/sheet-look';
+import { GroupedList } from './link-styles/GroupedList';
+import { MainLink } from './link-styles/MainLink';
 import { StyledLinks } from './link-styles/StyledLinks';
 import type { BlockItem, ThemedBlockProps } from './types';
 
@@ -157,6 +160,8 @@ export function LinksBlock({
   // Creator's live profile photo — lets a link opt into using the avatar as its
   // leading icon (see leadingIconFor / icon_source).
   const profileAvatar = useProfileAvatar();
+  // SHEET.LOOK.1 — the premium theme the page is drawn in (null off a page).
+  const lookTheme = useLookTheme();
 
   // Item-level drag sensors — nested inside the block-level DndContext. Handle-
   // only activation with an 8px threshold so a stationary press still taps.
@@ -233,21 +238,30 @@ export function LinksBlock({
   // it was. The style is what the title says: a plan without it has already had
   // it removed (gateBlocksForVisitor, and the editor's own preview blocks).
   const linkStyle = resolveLinkStyle(block.title);
-  if (linkStyle !== 'buttons') {
+  // SHEET.LOOK.1 — the Sheet theme's main link: in a Grouped list block, the
+  // link carrying the featured value is drawn first, as a compact card.
+  const main = linkStyle === 'grouped' && lookTheme === 'hoja' ? featuredLinkOf(block.items) : null;
+  // SHEET.LOOK.1 — rows and boxes in one block: a link can be a list row among
+  // boxes, or a box among list rows (its own style_json.card). A block where no
+  // link does, and that has no main link, takes today's paths below, untouched.
+  const runs = mixesLinks(linkStyle) ? planLinkRuns(block.items.filter((i) => i !== main), linkStyle) : [];
+  const mixed = !!main || (mixesLinks(linkStyle) && isMixedBlock(block.items, linkStyle));
+  // POSTER.PIECES.1 — Song rows' featured card is not one of the rows that
+  // are dragged: it stays where it is in the saved order. (SHEET.LOOK.1: the
+  // same for the main link.)
+  const featured = linkStyle === 'index' ? featuredLinkOf(block.items) : main;
+  const dragged = block.items.filter((i) => i !== featured).map((i) => i.id);
+  const handleRowDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIndex = dragged.indexOf(active.id as string);
+    const newIndex = dragged.indexOf(over.id as string);
+    if (oldIndex === -1 || newIndex === -1) return;
+    onItemsReorder?.(orderAroundFeatured(block.items, arrayMove(dragged, oldIndex, newIndex)));
+  };
+  if (linkStyle !== 'buttons' && !mixed) {
     const shared = { linkStyle, items: block.items, theme, onLinkClick: handleClick };
     if (!editMode) return <StyledLinks {...shared} />;
-    // POSTER.PIECES.1 — Song rows' featured card is not one of the rows that
-    // are dragged: it stays where it is in the saved order.
-    const featured = linkStyle === 'index' ? featuredLinkOf(block.items) : null;
-    const dragged = block.items.filter((i) => i !== featured).map((i) => i.id);
-    const handleRowDragEnd = (event: DragEndEvent) => {
-      const { active, over } = event;
-      if (!over || active.id === over.id) return;
-      const oldIndex = dragged.indexOf(active.id as string);
-      const newIndex = dragged.indexOf(over.id as string);
-      if (oldIndex === -1 || newIndex === -1) return;
-      onItemsReorder?.(orderAroundFeatured(block.items, arrayMove(dragged, oldIndex, newIndex)));
-    };
     return (
       <div className="space-y-3">
         <DndContext sensors={itemSensors} collisionDetection={closestCenter} onDragEnd={featured ? handleRowDragEnd : handleItemDragEnd}>
@@ -356,6 +370,45 @@ export function LinksBlock({
   // Pair consecutive Small cards into half-width rows; an unpaired Small falls
   // back to a full-width Big. Shared by both render paths so preview == live.
   const layout = planLinkLayout(block.items, resolveSize);
+
+  // SHEET.LOOK.1 — a block that mixes list rows and boxes (or has the Sheet's
+  // main link): the main link first, then each run of neighbours, a grouped
+  // list for rows and today's cards and buttons for boxes (Smalls still pair).
+  if (mixed) {
+    const sortable = (item: BlockItem, node: React.ReactNode, fixed?: boolean) => (editMode
+      ? <SortableLinkItem key={item.id} item={item} onItemEdit={onItemEdit} onItemDelete={onItemDelete} fixed={fixed}>{node}</SortableLinkItem>
+      : <Fragment key={item.id}>{node}</Fragment>);
+    const boxes = (items: BlockItem[]) => planLinkLayout(items, resolveSize).map((row) => {
+      if (row.kind === 'pair') {
+        return (
+          <div key={`${row.items[0].id}-${row.items[1].id}`} className="lb-row">
+            {sortable(row.items[0], buildLinkButton(row.items[0], 'small', 'half'))}
+            {sortable(row.items[1], buildLinkButton(row.items[1], 'small', 'half'))}
+          </div>
+        );
+      }
+      return sortable(row.item, buildLinkButton(row.item, row.kind === 'lone-small' ? 'big' : resolveSize(row.item.size), 'full'));
+    });
+    const parts = (
+      <>
+        {main && sortable(main, <MainLink item={main} theme={theme} onLinkClick={handleClick} editMode={editMode} />, true)}
+        {runs.map((run) => (run.kind === 'row'
+          ? <GroupedList key={run.items[0].id} items={run.items} theme={theme} onLinkClick={handleClick} editMode={editMode} wrap={editMode ? (item, node) => sortable(item, node) : undefined} />
+          : <Fragment key={run.items[0].id}>{boxes(run.items)}</Fragment>))}
+      </>
+    );
+    if (!editMode) return <div className="space-y-3" data-links-mixed="">{parts}</div>;
+    return (
+      <div className="space-y-3" data-links-mixed="">
+        <DndContext sensors={itemSensors} collisionDetection={closestCenter} onDragEnd={main ? handleRowDragEnd : handleItemDragEnd}>
+          <SortableContext items={dragged} strategy={rectSortingStrategy}>
+            {parts}
+          </SortableContext>
+        </DndContext>
+        {addButtons}
+      </div>
+    );
+  }
 
   // Public render: no DnD. Pairs render side-by-side; everything else full-width.
   if (!editMode) {

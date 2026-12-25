@@ -975,6 +975,110 @@
   }
   .look-footer > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
+  /* SHEET.LOOK.1 — the Sheet page style. The photo is pinned full-screen as on a
+     Full Screen page; the content is one panel that starts 45.5% of the way down
+     the small viewport and scrolls up over it.
+     (1) The room left for the photo. The box is the hero box, empty on this
+         style; the panel keeps its own 2rem pull-up, so the box is that much
+         taller and the panel's edge lands on 45.5%. --pv-vh is the previewed
+         device's height in the editor and on the desktop stage. */
+  .sheet-photo-space { height: calc(var(--pv-vh, 1svh) * 45.5 + 2rem) !important; max-height: none !important; }
+  /* (2) The panel's paint, a layer behind its content (sheet-look.tsx): the
+         page's colour, solid, where the browser has no backdrop blur; with one,
+         that colour at 84% over a blur of the photo. The fade edge is always
+         solid, under a short strip that runs from clear to the colour. */
+  .sheet-backdrop { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--sheet-solid); }
+  .sheet-backdrop[data-sheet-backdrop="round"] { border-radius: 30px 30px 0 0; }
+  @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    .sheet-backdrop:not([data-sheet-backdrop="fade"]) {
+      background: var(--sheet-tint);
+      -webkit-backdrop-filter: blur(30px) saturate(1.7);
+      backdrop-filter: blur(30px) saturate(1.7);
+    }
+  }
+  /* The "Made with" footer on the panel: the panel's own text colour (its
+     wordmark is drawn for a dark page). */
+  [data-sheet] footer a span[style] { color: inherit !important; }
+  .sheet-fade { position: absolute; left: 0; right: 0; top: -32px; height: 32px; z-index: -1; pointer-events: none; }
+
+  /* (3) The social icons as labelled tiles (iconsStyle 'tiles', any page style):
+         equal columns, four at most, a fifth icon starts a second row. Colours
+         come from icon-tiles.ts. */
+  .icon-tiles {
+    display: grid; grid-template-columns: repeat(var(--tiles, 4), minmax(0, 1fr)); gap: 8px;
+    align-self: stretch; width: 100%;
+  }
+  .icon-tile {
+    display: flex; flex-direction: column; align-items: center;
+    min-width: 0; height: 60px; padding: 10px 4px 0; border-radius: 13px;
+  }
+  .icon-tile > svg { flex: none; }
+  .icon-tile-label {
+    max-width: 100%; margin-top: 7px;
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    font-size: 11.5px; line-height: 14px; font-weight: 500;
+  }
+
+  /* (4) The Sheet theme's lettering. The page wrapper carries
+         data-look-theme="hoja" when the page's look resolves to that theme and
+         the page is a Sheet; that one attribute is the hook.
+         The name and its handle sit 4px inside the cards' edge. A name and a
+         handle at the sizes every page starts with (28 and 14) are drawn at the
+         theme's (29 and 15); a size the creator picked is kept. The handle's
+         padding sets the theme's gaps around the per-page spacing. */
+  [data-look-theme="hoja"] [data-name-scrim] { padding-inline: 4px; }
+  [data-look-theme="hoja"] [data-name-card] { padding-inline: 20px !important; }
+  [data-look-theme="hoja"] :is([data-name-scrim] h1, [data-name-card] input)[style*="font-size: 28px"] { font-size: 29px !important; }
+  [data-look-theme="hoja"] :is([data-name-scrim], [data-name-card]) p[style*="font-size: 14px"] { font-size: 15px !important; }
+  [data-look-theme="hoja"] [data-name-scrim] h1 { line-height: 32px; }
+  [data-look-theme="hoja"] [data-name-scrim] p { padding: 7px 0 5px; line-height: 20px; }
+
+  /* The main link (MainLink.tsx): a compact card, the first thing in a Grouped
+     list block. */
+  .main-link {
+    display: flex; align-items: center; gap: 12px;
+    min-height: 84px; padding: 10px 12px 10px 10px; border-radius: 15px;
+  }
+  .main-link-picture {
+    position: relative; display: block; flex: none; overflow: hidden;
+    width: 64px; height: 64px; border-radius: 11px;
+  }
+  .main-link-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+  .main-link-text:first-child { padding-left: 4px; }
+  .main-link-title { font-size: 17px; line-height: 22px; --line: 22px; font-weight: 600; }
+  .main-link-subtitle {
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    margin-top: 1px; font-size: 13.5px; line-height: 18px;
+  }
+  .main-link-label {
+    flex: none; max-width: 40%; height: 30px; padding: 0 16px; border-radius: 9999px;
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    font-size: 14.5px; line-height: 30px; font-weight: 700;
+  }
+
+  /* The grouped list: rows of 50, a 30px tile, the title at 17. */
+  .sheet-tile {
+    position: relative; display: grid; place-items: center; flex: none; align-self: center; overflow: hidden;
+    width: 30px; height: 30px; margin-right: 12px; border-radius: 8px;
+  }
+  .sheet-tile > img { width: 100%; height: 100%; object-fit: cover; }
+  .sheet-tile > svg { width: 17px; height: 17px; }
+  [data-look-theme="hoja"] [data-link-style="grouped"] { border-radius: 15px; }
+  [data-look-theme="hoja"] [data-link-row] { min-height: 50px; padding-block: 10px; }
+  [data-look-theme="hoja"] [data-link-style="grouped"] [data-link-title] { font-size: 17px; line-height: 22px; --line: 22px; font-weight: 400; }
+  [data-look-theme="hoja"] [data-link-style="grouped"] [data-link-label] { font-size: 15px; opacity: 0.66; }
+
+  /* Cards and buttons keep their shapes, with the theme's corners. (A ticket or
+     a cut corner is a shape of its own.) */
+  [data-look-theme="hoja"] .lb-velvet:not([class*="lb-shape-"]) { border-radius: 15px !important; }
+
+  /* A block's heading: small quiet capitals. */
+  [data-look-theme="hoja"] section h3 {
+    padding-inline: 10px;
+    font-size: 13px; line-height: 18px; font-weight: 400;
+    letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.66;
+  }
+
   /* FONTS.MENU.1a — the page font everywhere. EditableProfileView puts
      data-page-font and --page-font on the page wrapper only when
      pageFontEverywhere() says so. The card's three font tokens are re-pointed ON

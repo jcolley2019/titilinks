@@ -79,10 +79,10 @@ export function usePremiumAction({ pageId, activePageId, theme, example, onAppli
         theme,
         example,
         planRead: { status, plan },
-        autoSnapshotName: t('snapshots.autoBeforeTemplate').replace('{name}', theme.name),
+        autoSnapshotName: t('snapshots.autoBeforeTemplate').replace('{name}', t(theme.nameKey)),
       });
       if (result.status === 'applied') {
-        toast.success(t('premium.appliedToast').replace('{name}', theme.name));
+        toast.success(t('premium.appliedToast').replace('{name}', t(theme.nameKey)));
         onApplied();
       } else if (result.status === 'failed') {
         console.error('[premium] apply failed:', result.error);
@@ -169,7 +169,7 @@ export function PremiumThemeScreen({
         data-testid="premium-large-picture"
         data-example={selected.id}
         src={premiumPicture(theme.id, selected.id, language)}
-        alt={`${theme.name}: ${t(selected.nameKey)}`}
+        alt={`${t(theme.nameKey)}: ${t(selected.nameKey)}`}
         width={218}
         height={392}
         className="mx-auto block h-[392px] w-[218px] flex-none rounded-[18px] object-cover object-top"
@@ -264,7 +264,7 @@ export function PremiumTryOnBar({ pageId, activePageId, theme, example, framed =
     >
       <p className="mb-2.5 text-center text-[13px] leading-snug text-white/60">
         {before}
-        <span className="font-semibold text-white">{theme.name}</span>
+        <span className="font-semibold text-white">{t(theme.nameKey)}</span>
         {after}
       </p>
       <div className="flex gap-3">

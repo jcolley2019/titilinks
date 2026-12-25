@@ -20,14 +20,16 @@ import { LinkAnchor, featuredColors, linkTexts, type LinkClick } from './shared'
 
 const PICTURE_PX = 72;
 
-/** The link's picture in its square box, framed as the creator framed it. */
-function Picture({ item }: { item: BlockItem }) {
+/** The link's picture in its square box, framed as the creator framed it.
+ *  SHEET.LOOK.1: the Sheet's main link draws the same picture at its own size
+ *  (`px`, with the box's size and corners in `className`). */
+export function Picture({ item, px = PICTURE_PX, className }: { item: BlockItem; px?: number; className?: string }) {
   if (!item.image_url) return null;
   const fit = resolvePictureFit(item.style_json, 1);
   return (
     <span
       data-featured-picture={fit.mode}
-      className="relative block h-[72px] w-[72px] shrink-0 overflow-hidden"
+      className={className ?? 'relative block h-[72px] w-[72px] shrink-0 overflow-hidden'}
       style={fit.mode === 'fit' && fit.bg ? { background: fit.bg } : undefined}
     >
       {fit.mode === 'crop' ? (
@@ -36,14 +38,14 @@ function Picture({ item }: { item: BlockItem }) {
           src={item.image_url}
           alt=""
           className="absolute object-cover"
-          cssWidth={Math.round(PICTURE_PX * fit.zoom)}
-          sizes={{ px: Math.round(PICTURE_PX * fit.zoom) }}
+          cssWidth={Math.round(px * fit.zoom)}
+          sizes={{ px: Math.round(px * fit.zoom) }}
           style={fit.style}
         />
       ) : fit.mode === 'fit' ? (
-        <ResponsiveImg src={item.image_url} alt="" className="absolute inset-0 h-full w-full object-contain" cssWidth={PICTURE_PX} sizes={{ px: PICTURE_PX }} />
+        <ResponsiveImg src={item.image_url} alt="" className="absolute inset-0 h-full w-full object-contain" cssWidth={px} sizes={{ px: px }} />
       ) : (
-        <ResponsiveImg src={item.image_url} alt="" className="absolute inset-0 h-full w-full object-cover" cssWidth={PICTURE_PX} sizes={{ px: PICTURE_PX }} aspect={1} />
+        <ResponsiveImg src={item.image_url} alt="" className="absolute inset-0 h-full w-full object-cover" cssWidth={px} sizes={{ px: px }} aspect={1} />
       )}
     </span>
   );

@@ -91,4 +91,7 @@ export const NAME_LAYER: { readonly [S in PageStyle]: 3 | 4 } = {
   hero: 4,
   // On a see-through panel; name and cards slide up over the pinned photo.
   full_bleed: 4,
+  // SHEET.LOOK.1: on the panel, under its top edge; the panel travels up over
+  // the pinned photo.
+  sheet: 4,
 };

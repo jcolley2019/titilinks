@@ -759,7 +759,10 @@ for (const style of STYLES) {
     expect(fits, 'the preview fits its box').toBe(true);
 
     // Hidden: size, pair, picture tools, Show title, animations.
-    await expect(p.getByText('Link Cards', { exact: true })).toHaveCount(0);
+    // (SHEET.LOOK.1: a Grouped list's link shows the size choice, with List selected — a row can become a box.)
+    await expect(p.getByText('Link Cards', { exact: true })).toHaveCount(style === 'grouped' ? 1 : 0);
+    await expect(p.getByTestId('link-size-list')).toHaveCount(style === 'grouped' ? 1 : 0);
+    if (style === 'grouped') await expect(p.getByTestId('link-size-list')).toHaveAttribute('aria-pressed', 'true');
     await expect(p.getByTestId('link-show-title')).toHaveCount(0);
     await expect(p.getByTestId('link-picture-adjust')).toHaveCount(0);
     await expect(p.getByTestId('animations-section')).toHaveCount(0);

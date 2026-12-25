@@ -60,6 +60,8 @@ export type LookThemeId = (typeof LOOK_THEMES)[number];
 
 const PAGE_STYLES = ['hero', 'full_bleed', 'sheet', 'band'] as const satisfies readonly StoredPageStyle[];
 const PHOTO_TREATMENTS = ['fade', 'clean', 'shade', 'twoTone'] as const;
+// SHEET.LOOK.1 — how a Sheet page's panel meets the photo.
+const SHEET_EDGES = ['straight', 'round', 'fade'] as const;
 // 'photo' (NAME.MOVE.1): the name is placed on the photo and travels with the
 // page — it still lives in the scrolling content; nothing is pinned.
 const NAME_PLACEMENTS = ['page', 'below', 'photo'] as const;
@@ -86,6 +88,9 @@ const PRODUCT_LAYOUTS = ['full', 'filmstrip', 'grid', 'mosaic'] as const;
 export interface LookValues {
   pageStyle: StoredPageStyle;
   photoTreatment: (typeof PHOTO_TREATMENTS)[number];
+  /** SHEET.LOOK.1 — the top edge of a Sheet page's panel: a straight line,
+   *  round corners, or a short fade into the photo. Read only on a Sheet page. */
+  sheetEdge: (typeof SHEET_EDGES)[number];
   namePlacement: (typeof NAME_PLACEMENTS)[number];
   nameAlign: (typeof NAME_ALIGNS)[number];
   /** NAME.MOVE.1 — a string holding an integer '0'..'100': how far up its
@@ -179,6 +184,10 @@ export const LOOK_OPTIONS: { readonly [K in LookOptionKey]: LookOptionDef } = {
   photoTreatment: {
     home: { at: 'look' }, choices: PHOTO_TREATMENTS, today: 'fade', pro: ['shade', 'twoTone'],
     panel: 'Pages', brick: 'F2, F8',
+  },
+  sheetEdge: {
+    home: { at: 'look' }, choices: SHEET_EDGES, today: 'straight', pro: [],
+    panel: 'Pages', brick: 'SHEET.LOOK.1',
   },
   namePlacement: {
     home: { at: 'look' }, choices: NAME_PLACEMENTS, today: 'page', pro: ['photo'],
@@ -287,7 +296,7 @@ export const LOOK_OPTIONS: { readonly [K in LookOptionKey]: LookOptionDef } = {
  *  pageStyle, look or typography). The rest live on a block or a link and
  *  resolve through resolveLookOption. */
 export const PAGE_LOOK_KEYS = [
-  'pageStyle', 'photoTreatment', 'namePlacement', 'nameAlign', 'nameY', 'nameScale', 'lettering',
+  'pageStyle', 'photoTreatment', 'sheetEdge', 'namePlacement', 'nameAlign', 'nameY', 'nameScale', 'lettering',
   'roleLine', 'roleText', 'showHandle', 'handlePosition', 'saveContact', 'taglineSize', 'followButton', 'statusPill',
   'nameFont', 'iconsStyle', 'iconsAlign', 'iconsPlacement', 'dockedLink', 'emailField',
   'mediaFrame',
@@ -357,8 +366,9 @@ export function resolveLookOption<K extends LookOptionKey>(
  * `themeJson`.
  *
  * The page style is resolveEffectivePageStyle's answer, so a stored style it
- * does not render yet ('sheet', 'band') keeps falling back exactly as it does
- * today, on every plan.
+ * does not render yet ('band') keeps falling back exactly as it does today, on
+ * every plan. SHEET.LOOK.1: 'sheet' is rendered, and it is Pro — a plan without
+ * premiumThemes gets 'full_bleed', the same pinned photo with today's page on it.
  */
 export function resolveLook(themeJson: unknown, activePageId: PageId, plan?: string | null): ResolvedLook {
   const raw = isObj(themeJson) ? themeJson : {};
