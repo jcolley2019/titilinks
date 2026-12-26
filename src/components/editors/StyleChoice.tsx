@@ -1,6 +1,6 @@
-// POSTER.PIECES.1 — "Style": two looks of one block, side by side, at the top of
-// its editor (Text | Moving strip, Cards | Dates list). A look the plan lacks
-// carries a small lock; the caller decides what a tap on it does.
+// POSTER.PIECES.1 — "Style": the looks of one block, two to a row, at the top of
+// its editor (Text | Moving strip; Cards | Dates list | Ticket stubs). A look
+// the plan lacks carries a small lock; the caller decides what a tap on it does.
 
 import { Lock } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -9,6 +9,8 @@ export interface StyleOption<T extends string> {
   value: T;
   label: string;
   locked?: boolean;
+  /** This look's own locked sentence, where it is not the group's. */
+  lockHint?: string;
 }
 
 export function StyleChoice<T extends string>({
@@ -40,7 +42,7 @@ export function StyleChoice<T extends string>({
               type="button"
               data-testid={`${testId}-${option.value}`}
               aria-pressed={active}
-              title={option.locked ? lockHint : undefined}
+              title={option.locked ? option.lockHint ?? lockHint : undefined}
               onClick={() => onChoose(option.value)}
               className={cn(
                 'flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 text-sm font-medium transition-colors',

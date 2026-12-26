@@ -8,19 +8,23 @@
 import assert from 'node:assert/strict';
 import {
   LINK_STYLES,
+  STACK_COLORS,
   featuredLinkOf,
+  hasOwnColor,
   isFeaturedCard,
   isMixedBlock,
   linkKindOf,
   linkPlays,
   linkStyleOf,
   longestWord,
+  mainLinkOf,
   mixesLinks,
   orderAroundFeatured,
   planLinkRuns,
   readLinkFields,
   resolveLinkStyle,
   rowNumberOf,
+  stackColorOf,
   withoutLinkRow,
   writeFeaturedCard,
   writeLinkFields,
@@ -341,6 +345,45 @@ ok('without premiumThemes a links block loses `display`, for visitors and on the
   }
   assert.equal(J(mixedBlock), mixedFrozen, 'what is saved is never rewritten');
   ok('without premiumThemes a list row among boxes is a box again, for visitors and on the canvas; the saved link is untouched');
+}
+
+// ── TICKET.LOOK.1: the stack of passes ──────────────────────────────────────
+{
+  // The four stack colours of each example, written out from the brief.
+  const STACKS = {
+    coach: ['#2459F5', '#FF5A3C', '#F2F2F4', '#1C1C1E'],
+    musician: ['#FF4B33', '#F2F2F4', '#7A5CFF', '#1C1C1E'],
+    shop: ['#E9B44C', '#C8553D', '#FFFFFF', '#0A0A0A'],
+    creator: ['#F2F2F4', '#FF7A59', '#5B8DEF', '#1C1C1E'],
+  };
+  assert.deepEqual(JSON.parse(J(STACK_COLORS)), STACKS);
+  const plain = { id: 'p', bg_color: null, style_json: null };
+  // By position: the first tucked card takes the first colour, and the fifth starts again.
+  for (const [palette, colors] of Object.entries(STACKS)) {
+    assert.deepEqual([0, 1, 2, 3, 4, 5, 9].map((k) => stackColorOf(plain, palette, k)), [...colors, colors[0], colors[1], colors[1]], `${palette}: by position`);
+  }
+  // A link's own colour wins: a background colour, or a gradient.
+  const coloured = { id: 'c', bg_color: '#123456', style_json: null };
+  const graded = { id: 'g', bg_color: null, style_json: { bg_gradient: { from: '#111111', to: '#222222' }, fields: [] } };
+  assert.equal(hasOwnColor(plain), false);
+  assert.equal(hasOwnColor({ id: 'e', bg_color: '', style_json: { fields: [] } }), false);
+  assert.equal(hasOwnColor(coloured), true);
+  assert.equal(hasOwnColor(graded), true);
+  for (const item of [coloured, graded]) for (const k of [0, 1, 2, 3]) assert.equal(stackColorOf(item, 'coach', k), null, 'its own colour is kept');
+  // No palette, or one that names no example: null, which is today's card (the button colour).
+  for (const palette of [null, undefined, '', 'amarillo', 'toString', 'constructor', 7]) {
+    assert.equal(stackColorOf(plain, palette, 0), null, `palette ${String(palette)}: today's colour`);
+  }
+  for (const position of [-1, 1.5, NaN, undefined, '1']) assert.equal(stackColorOf(plain, 'coach', position), null);
+  ok('stack colours: by position, starting again after the fourth; a link\'s own colour wins; no palette is today\'s card');
+
+  // The main link: the featured one wherever it is, else the first; an empty block has none.
+  const items = [{ id: '1', style_json: null }, { id: '2', style_json: { card: 'featured' } }, { id: '3', style_json: { card: 'featured' } }];
+  assert.equal(mainLinkOf(items).id, '2');
+  assert.equal(mainLinkOf(items.slice(0, 1)).id, '1');
+  assert.equal(mainLinkOf([{ id: '9', style_json: { card: 'buttons' } }, { id: '8' }]).id, '9');
+  assert.equal(mainLinkOf([]), null);
+  ok('the main link of a stack is the featured link, else the first');
 }
 
 console.log(`\n${passed} link-style checks passed`);

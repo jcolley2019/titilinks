@@ -487,8 +487,9 @@ export function writeLookOptions(themeJson: unknown, patch: LookOptionsPatch | n
 
 /**
  * The record a premium theme writes when it is applied
- * (src/lib/premium-themes.ts): `{ v: 1, theme, options }`. Returns a NEW
- * theme_json; `themeJson` is never mutated.
+ * (src/lib/premium-themes.ts): `{ v: 1, theme, options }`, and `palette` for a
+ * theme that remembers which of its examples was applied (TICKET.LOOK.1).
+ * Returns a NEW theme_json; `themeJson` is never mutated.
  *
  * The options are REPLACED, not merged: whatever look the page carried before
  * (options and palette) is gone, and `options` goes through writeLookOptions'
@@ -496,11 +497,17 @@ export function writeLookOptions(themeJson: unknown, patch: LookOptionsPatch | n
  * allows; a value equal to today's is not stored. Every other theme_json key
  * is carried over untouched.
  */
-export function writeLookTheme(themeJson: unknown, theme: LookThemeId, options: LookOptionsPatch | null | undefined): Obj {
+export function writeLookTheme(
+  themeJson: unknown,
+  theme: LookThemeId,
+  options: LookOptionsPatch | null | undefined,
+  palette?: string | null,
+): Obj {
   const { look: _replaced, ...rest } = isObj(themeJson) ? themeJson : {};
   const written = writeLookOptions(rest, options);
   const record = isObj(written.look) ? written.look : null;
-  return { ...written, look: { v: LOOK_VERSION, theme, options: record && isObj(record.options) ? record.options : {} } };
+  const named = typeof palette === 'string' && palette.trim() ? { palette: palette.trim() } : {};
+  return { ...written, look: { v: LOOK_VERSION, theme, ...named, options: record && isObj(record.options) ? record.options : {} } };
 }
 
 /**

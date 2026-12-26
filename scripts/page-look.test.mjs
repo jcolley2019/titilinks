@@ -19,6 +19,7 @@ import {
   resolveLookWithDraft,
   twoToneColors,
   writeLookOptions,
+  writeLookTheme,
 } from '../src/lib/page-look';
 import { ENTITLEMENTS, PLAN_ORDER, can } from '../src/lib/entitlements';
 import { FONT_OPTIONS } from '../src/lib/fonts';
@@ -525,6 +526,34 @@ ok('isLookOptionLocked locks exactly what a visitor is served the free value of,
   assert.equal(resolveLookWithDraft(null, { nameFont: 'anton' }, 'page1').nameFont, 'anton', 'no theme_json at all');
   assert.equal(resolveLookWithDraft(fonted, { look: { nameAlign: 'left' }, nameFont: 'anton' }, 'page1').nameAlign, 'left', 'beside a look draft');
   ok('resolveLookWithDraft resolves a draft and a saved value through one path');
+}
+
+// ── TICKET.LOOK.1: a theme's example, kept as the record's palette ──────────
+{
+  const saved = { a: 1, look: { v: 1, theme: 'hoja', palette: 'old', options: { sheetEdge: 'round', roleText: 'Mexico City' } } };
+  const frozen = JSON.stringify(saved);
+  const ticket = writeLookTheme(saved, 'pase', { iconsStyle: 'outlined', iconsAlign: 'left', roleText: 'Mexico City' }, 'coach');
+  assert.deepEqual(ticket, { a: 1, look: { v: 1, theme: 'pase', palette: 'coach', options: { iconsStyle: 'outlined', iconsAlign: 'left', roleText: 'Mexico City' } } });
+  assert.deepEqual(Object.keys(ticket.look), ['v', 'theme', 'palette', 'options'], 'the record reads theme, palette, options');
+  // Read back: the palette on every plan, the theme and the Pro options only with premium themes.
+  const pro = resolveLook(ticket, 'page1', 'pro');
+  assert.deepEqual([pro.theme, pro.palette, pro.iconsStyle, pro.iconsAlign], ['pase', 'coach', 'outlined', 'left']);
+  const free = resolveLook(ticket, 'page1', 'free');
+  assert.deepEqual([free.theme, free.palette, free.iconsStyle, free.iconsAlign], [null, 'coach', 'plain', 'left']);
+  // No palette given: none is written, and the one that was there is gone with the old record.
+  assert.deepEqual(writeLookTheme(saved, 'cartel', { lettering: 'caps' }).look, { v: 1, theme: 'cartel', options: { lettering: 'caps' } });
+  assert.deepEqual(writeLookTheme(saved, 'pase', null, '  shop  ').look, { v: 1, theme: 'pase', palette: 'shop', options: {} }, 'a palette is trimmed');
+  for (const none of [null, undefined, '', ' ']) assert.ok(!('palette' in writeLookTheme(saved, 'pase', null, none).look));
+  assert.equal(JSON.stringify(saved), frozen, 'what is saved is not mutated');
+  // The two looks this theme brings are Pro choices of options that draw on any page style.
+  for (const [key, value, today] of [['iconsStyle', 'outlined', 'plain'], ['eventsDisplay', 'stub', 'cards']]) {
+    assert.equal(isLookProValue(key, value), true);
+    assert.equal(resolveLookOption(key, value, 'pro'), value);
+    assert.equal(resolveLookOption(key, value, 'free'), today);
+    assert.equal(isLookOptionLocked('free', key, value), true);
+    assert.equal(isLookOptionLocked('pro', key, value), false);
+  }
+  ok("writeLookTheme keeps a theme's example as the palette; outlined icons and ticket stubs are Pro choices");
 }
 
 console.log('\nAll ' + passed + ' checks passed.');

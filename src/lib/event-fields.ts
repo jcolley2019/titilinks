@@ -358,8 +358,9 @@ export function eventCapViolation(
 // beside the Dates list's title (POSTER.LOOK.1; absent = the count), and `heading`, the Dates
 // list's own title. These are the only reader and writer of both keys.
 
-/** The looks that are built, in the order the editor shows them. */
-export const EVENTS_DISPLAYS = ['cards', 'ledger'] as const;
+/** The looks that are built, in the order the editor shows them. 'stub'
+ *  (TICKET.LOOK.1) is Ticket stubs: one stub per date. */
+export const EVENTS_DISPLAYS = ['cards', 'ledger', 'stub'] as const;
 export type EventsDisplay = (typeof EVENTS_DISPLAYS)[number];
 
 export const EVENTS_HEADING_MAX = 30;
@@ -369,12 +370,13 @@ const configOf = (config: unknown): Record<string, unknown> =>
   config && typeof config === 'object' && !Array.isArray(config) ? (config as Record<string, unknown>) : {};
 
 /**
- * How the events block is drawn, from its parsed config. Absent, unknown and
- * not-yet-built values (`stub`) are 'cards'. With a plan (null included) the
- * Dates list is 'cards' on a plan without it; without one it is what is saved.
+ * How the events block is drawn, from its parsed config. Absent and unknown
+ * values are 'cards'. With a plan (null included) the Dates list and Ticket
+ * stubs are 'cards' on a plan without them; without one it is what is saved.
  */
 export function eventsDisplayOf(config: unknown, plan?: string | null): EventsDisplay {
-  return resolveLookOption('eventsDisplay', configOf(config).display, plan) === 'ledger' ? 'ledger' : 'cards';
+  const value: string = resolveLookOption('eventsDisplay', configOf(config).display, plan);
+  return (EVENTS_DISPLAYS as readonly string[]).includes(value) ? (value as EventsDisplay) : 'cards';
 }
 
 /** The creator's own heading for the Dates list: trimmed, 30 characters at

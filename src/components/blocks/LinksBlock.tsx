@@ -248,8 +248,9 @@ export function LinksBlock({
   const mixed = !!main || (mixesLinks(linkStyle) && isMixedBlock(block.items, linkStyle));
   // POSTER.PIECES.1 — Song rows' featured card is not one of the rows that
   // are dragged: it stays where it is in the saved order. (SHEET.LOOK.1: the
-  // same for the main link.)
-  const featured = linkStyle === 'index' ? featuredLinkOf(block.items) : main;
+  // same for the main link. TICKET.LOOK.1: and for the featured link of a
+  // Wallet cards block on a Ticket page, the open card on top of the stack.)
+  const featured = linkStyle === 'index' || (linkStyle === 'wallet' && lookTheme === 'pase') ? featuredLinkOf(block.items) : main;
   const dragged = block.items.filter((i) => i !== featured).map((i) => i.id);
   const handleRowDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;

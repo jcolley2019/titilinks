@@ -34,7 +34,7 @@ const BLOCKS_FOR_SWITCH = [
 // ── The registry ────────────────────────────────────────────────────────────
 const POSTER = premiumThemeById('cartel');
 assert.ok(POSTER, "the theme 'cartel' is in the registry");
-assert.deepEqual(PREMIUM_THEMES.map((theme) => theme.id), ['cartel', 'hoja'], 'two themes: Poster, then Sheet');
+assert.deepEqual(PREMIUM_THEMES.map((theme) => theme.id), ['cartel', 'hoja', 'pase'], 'three themes: Poster, Sheet, then Ticket');
 assert.equal(POSTER.name, 'Poster');
 assert.equal(POSTER.nameKey, 'premium.cartel.name');
 // SHEET.LOOK.1 — the second theme.
@@ -43,7 +43,13 @@ assert.ok(SHEET, "the theme 'hoja' is in the registry");
 assert.equal(SHEET.name, 'Sheet');
 assert.equal(SHEET.nameKey, 'premium.hoja.name');
 assert.equal(SHEET.descKey, 'premium.hoja.desc');
-assert.equal(premiumThemeById('pase'), undefined);
+// TICKET.LOOK.1 — the third theme.
+const TICKET = premiumThemeById('pase');
+assert.ok(TICKET, "the theme 'pase' is in the registry");
+assert.equal(TICKET.name, 'Ticket');
+assert.equal(TICKET.nameKey, 'premium.pase.name');
+assert.equal(TICKET.descKey, 'premium.pase.desc');
+assert.equal(premiumThemeById('creditos'), undefined);
 assert.equal(premiumThemeById(undefined), undefined);
 const PAIRS = {
   musician: ['#FFD60A', '#0A0A0A'],
@@ -251,6 +257,127 @@ for (const [id, [tint, ink, accent, onAccent]] of Object.entries(TRIPLES)) {
   ok('switching: Sheet over Poster, Poster over Sheet, a free Layout and a free Style over Sheet each resolve to one whole page');
 }
 
+// ── Ticket (TICKET.LOOK.1): the built theme_json, by value, per example ─────
+// Page, text, accent, the colour on the accent, and the four stack colours.
+const TICKETS = {
+  coach: ['#000000', '#FFFFFF', '#D8FF3D', '#0A0A0A', ['#2459F5', '#FF5A3C', '#F2F2F4', '#1C1C1E']],
+  musician: ['#000000', '#FFFFFF', '#FFD60A', '#0A0A0A', ['#FF4B33', '#F2F2F4', '#7A5CFF', '#1C1C1E']],
+  shop: ['#F4F1EA', '#0A0A0A', '#17362B', '#FFFFFF', ['#E9B44C', '#C8553D', '#FFFFFF', '#0A0A0A']],
+  creator: ['#000000', '#FFFFFF', '#FFC9DC', '#0A0A0A', ['#F2F2F4', '#FF7A59', '#5B8DEF', '#1C1C1E']],
+};
+const TICKET_OPTIONS = { namePlacement: 'photo', nameAlign: 'left', nameScale: 'poster', lettering: 'caps', iconsStyle: 'outlined', iconsAlign: 'left' };
+assert.deepEqual(TICKET.examples.map((e) => e.id), ['coach', 'musician', 'shop', 'creator']);
+assert.deepEqual([TICKET.pageStyle, TICKET.linkStyle, TICKET.eventsDisplay, TICKET.font, TICKET.nameFont], ['hero', 'wallet', 'stub', 'space', 'archivo']);
+assert.equal(premiumExampleById(TICKET, 'athlete').id, 'coach');
+for (const [id, [tint, ink, accent, onAccent, stack]] of Object.entries(TICKETS)) {
+  const example = premiumExampleById(TICKET, id);
+  assert.deepEqual({ id: example.id, tint: example.tint, ink: example.ink, accent: example.accent, onAccent: example.onAccent, stack: [...example.stack] }, { id, tint, ink, accent, onAccent, stack });
+  const before = clone(RAW);
+  const built = buildPremiumThemeJson(RAW, TICKET, example, 'page1');
+  assert.deepEqual(RAW, before, `ticket ${id}: the raw theme_json is not mutated`);
+  // The example is remembered by its id; the short line stays in the record; nothing else of the old look does.
+  assert.deepEqual(built.look, { v: 1, theme: 'pase', palette: id, options: { ...TICKET_OPTIONS, roleText: 'Mexico City' } }, `ticket ${id}: look`);
+  assert.deepEqual(built.typography, {
+    font: 'space', text_color: ink, included_font: 'serif', display_font: 'archivo', text_effect: { type: 'shadow' }, font_everywhere: true,
+  }, `ticket ${id}: typography`);
+  assert.deepEqual(built.background, {
+    type: 'solid', solid_color: tint, gradient_css: '', image_url: '', overlay_color: '#000000', overlay_opacity: 0.5, source: null,
+  }, `ticket ${id}: background`);
+  assert.deepEqual(built.buttons, {
+    shape: 'pill', fill_color: accent, text_color: onAccent, border_enabled: true, border_color: '#C9A55C', shadow_enabled: true, density: 'normal', variant: 'glass', animation: 'pulse',
+  }, `ticket ${id}: buttons`);
+  assert.deepEqual(built.pages, {
+    enabled: true, page1: { label: 'Main', style: 'hero' }, page2: { label: 'Shop', heroInherit: true, style: 'full_bleed' },
+  }, `ticket ${id}: the active page is hero, the other page keeps its style`);
+  for (const key of UNTOUCHED) assert.deepEqual(built[key], RAW[key], `ticket ${id}: ${key} is left exactly as it is`);
+  assert.deepEqual(Object.keys(built).sort(), Object.keys(RAW).sort(), `ticket ${id}: no key is added or dropped`);
+  // What the page resolves to: with premium themes, and without (today's page).
+  const pro = resolveLook(built, 'page1', 'pro');
+  assert.deepEqual([pro.theme, pro.palette, pro.pageStyle, pro.namePlacement, pro.nameAlign, pro.nameScale, pro.lettering, pro.iconsStyle, pro.iconsAlign, pro.roleLine, pro.nameFont],
+    ['pase', id, 'hero', 'photo', 'left', 'poster', 'caps', 'outlined', 'left', 'off', 'archivo'], `ticket ${id}: resolved on Pro`);
+  assert.equal(pro.roleText, 'Mexico City', 'the short line stays saved, and is not shown (roleLine off)');
+  for (const plan of ['free', null]) {
+    const free = resolveLook(built, 'page1', plan);
+    assert.deepEqual([free.theme, free.pageStyle, free.namePlacement, free.nameScale, free.lettering, free.iconsStyle],
+      [null, 'hero', 'page', 'normal', 'normal', 'plain'], `ticket ${id}: resolved on ${String(plan)}`);
+  }
+  ok(`Ticket built theme_json by value: ${id} (${tint} / ${ink} / ${accent}, ${onAccent} on it; palette "${id}"); untouched keys stay`);
+}
+{
+  const bare = buildPremiumThemeJson({ pageStyle: 'full_bleed' }, TICKET, premiumExampleById(TICKET, 'shop'), 'page2');
+  assert.deepEqual(bare.look, { v: 1, theme: 'pase', palette: 'shop', options: TICKET_OPTIONS }, 'no short line saved: none is invented');
+  assert.deepEqual(bare.pages, { page2: { style: 'hero' } });
+  assert.equal(bare.pageStyle, 'full_bleed', 'the profile default is not touched');
+  assert.deepEqual(bare.buttons, { fill_color: '#17362B', text_color: '#FFFFFF' });
+  assert.deepEqual(bare.typography, { font: 'space', display_font: 'archivo', font_everywhere: true, text_color: '#0A0A0A' });
+  // The blocks: every links block is Wallet cards, every events block Ticket stubs; nothing else is touched.
+  const worn = wearPremiumBlocks(TICKET, BLOCKS_FOR_SWITCH);
+  assert.deepEqual(worn.map((b) => (b.type === 'links' || b.type === 'events' ? JSON.parse(b.title).display : b.title)),
+    ['wallet', 'stub', 'wallet', BLOCKS_FOR_SWITCH[3].title]);
+  assert.deepEqual(JSON.parse(worn[1].title), { heading: 'Tour', display: 'stub' }, 'the events block keeps its heading');
+  assert.deepEqual(JSON.parse(worn[2].title), { display: 'wallet', heading: 'Passes' });
+  assert.equal(worn[2], BLOCKS_FOR_SWITCH[2], 'a block that already has the look is the same object');
+  assert.equal(worn[3], BLOCKS_FOR_SWITCH[3], 'a text block is the same object');
+  assert.equal(worn[0].items, BLOCKS_FOR_SWITCH[0].items, 'items (a featured link among them) are the same array');
+  assert.deepEqual(premiumBlockChanges(TICKET, worn), [], 'applying Ticket twice changes nothing more');
+  ok('Ticket on a bare page: the active page only, Space Grotesk for the page and Archivo Black for the name; wallet cards and ticket stubs');
+}
+
+// ── Switching among the three themes (TICKET.LOOK.1) ────────────────────────
+{
+  const poster = buildPremiumThemeJson(RAW, POSTER, premiumExampleById(POSTER, 'musician'), 'page1');
+  const sheet = buildPremiumThemeJson(RAW, SHEET, premiumExampleById(SHEET, 'creator'), 'page1');
+  const ticket = buildPremiumThemeJson(RAW, TICKET, premiumExampleById(TICKET, 'coach'), 'page1');
+
+  // Ticket over Poster and over Sheet: Ticket whole, nothing of the other left.
+  assert.deepEqual(buildPremiumThemeJson(poster, TICKET, premiumExampleById(TICKET, 'coach'), 'page1'), ticket, 'Ticket over Poster = Ticket over the page it started from');
+  const rounded = { ...sheet, look: { ...sheet.look, options: { ...sheet.look.options, sheetEdge: 'round' } } };
+  assert.deepEqual(buildPremiumThemeJson(rounded, TICKET, premiumExampleById(TICKET, 'coach'), 'page1'), ticket, 'Ticket over Sheet = Ticket over the page it started from');
+  const tos = resolveLook(buildPremiumThemeJson(rounded, TICKET, premiumExampleById(TICKET, 'coach'), 'page1'), 'page1', 'pro');
+  assert.deepEqual([tos.theme, tos.pageStyle, tos.iconsStyle, tos.sheetEdge, tos.photoTreatment, tos.iconsPlacement], ['pase', 'hero', 'outlined', 'straight', 'fade', 'under']);
+
+  // Poster and Sheet over Ticket: the example is forgotten with the rest of Ticket's look.
+  const posterOverTicket = buildPremiumThemeJson(ticket, POSTER, premiumExampleById(POSTER, 'musician'), 'page1');
+  assert.deepEqual(posterOverTicket, poster, 'Poster over Ticket = Poster over the page it started from');
+  assert.ok(!('palette' in posterOverTicket.look), 'no palette is left');
+  const sheetOverTicket = buildPremiumThemeJson(ticket, SHEET, premiumExampleById(SHEET, 'creator'), 'page1');
+  assert.deepEqual(sheetOverTicket, sheet, 'Sheet over Ticket = Sheet over the page it started from');
+  const sot = resolveLook(sheetOverTicket, 'page1', 'pro');
+  assert.deepEqual([sot.theme, sot.palette, sot.pageStyle, sot.namePlacement, sot.nameScale, sot.lettering, sot.iconsStyle, sot.iconsAlign, sot.nameFont],
+    ['hoja', null, 'sheet', 'page', 'normal', 'normal', 'tiles', 'center', 'system']);
+  // Another example of Ticket over Ticket: the new example's colours and its id.
+  const again = buildPremiumThemeJson(ticket, TICKET, premiumExampleById(TICKET, 'shop'), 'page1');
+  assert.deepEqual(again, buildPremiumThemeJson(RAW, TICKET, premiumExampleById(TICKET, 'shop'), 'page1'));
+  assert.equal(again.look.palette, 'shop');
+
+  // The blocks follow each theme. Poster: Song rows and the Dates list. Sheet: grouped lists, the dates as they were.
+  const ticketBlocks = wearPremiumBlocks(TICKET, BLOCKS_FOR_SWITCH);
+  const posterBlocks = wearPremiumBlocks(POSTER, ticketBlocks);
+  assert.deepEqual(posterBlocks, wearPremiumBlocks(POSTER, BLOCKS_FOR_SWITCH), 'Poster over Ticket wears what Poster wears');
+  assert.deepEqual(wearPremiumBlocks(TICKET, posterBlocks), ticketBlocks, 'and Ticket over that is Ticket again');
+  const sheetBlocks = wearPremiumBlocks(SHEET, ticketBlocks);
+  assert.deepEqual(sheetBlocks.filter((b) => b.type === 'links').map((b) => JSON.parse(b.title).display), ['grouped', 'grouped']);
+  assert.deepEqual(sheetBlocks.filter((b) => b.type === 'events').map((b) => JSON.parse(b.title).display), ['stub'], 'Sheet leaves the dates as ticket stubs (a look of any page style)');
+  assert.deepEqual(wearPremiumBlocks(TICKET, sheetBlocks), ticketBlocks, 'Ticket over Sheet is Ticket again');
+
+  // A free Layout over Ticket (clearLook): no record, so no theme and no palette; a hero page with today's name and icons.
+  const layout = clearLook(ticket);
+  assert.ok(!('look' in layout));
+  const lay = resolveLook(layout, 'page1', 'pro');
+  assert.deepEqual([lay.theme, lay.palette, lay.pageStyle, lay.namePlacement, lay.nameScale, lay.lettering, lay.iconsStyle, lay.iconsAlign],
+    [null, null, 'hero', 'page', 'normal', 'normal', 'plain', 'center']);
+
+  // A free Style over Ticket (clearLookTheme): the name goes; the options stay, and the example with them.
+  const style = clearLookTheme(ticket);
+  assert.deepEqual(style.look, { v: 1, palette: 'coach', options: { ...TICKET_OPTIONS, roleText: 'Mexico City' } });
+  const sty = resolveLook(style, 'page1', 'pro');
+  assert.deepEqual([sty.theme, sty.pageStyle, sty.namePlacement, sty.nameScale, sty.lettering, sty.iconsStyle, sty.iconsAlign, sty.roleLine],
+    [null, 'hero', 'photo', 'poster', 'caps', 'outlined', 'left', 'off']);
+  const styFree = resolveLook(style, 'page1', 'free');
+  assert.deepEqual([styFree.theme, styFree.namePlacement, styFree.iconsStyle], [null, 'page', 'plain']);
+  ok('switching: Ticket over Poster and Sheet, Poster and Sheet over Ticket, a free Layout and a free Style over Ticket each resolve to one whole page');
+}
+
 // ── The look writers (src/lib/page-look.ts) ─────────────────────────────────
 {
   const src = { a: 1, look: { v: 1, theme: 'hoja', palette: 'x', options: { nameY: '10' } } };
@@ -258,6 +385,11 @@ for (const [id, [tint, ink, accent, onAccent]] of Object.entries(TRIPLES)) {
   assert.deepEqual(writeLookTheme(src, 'cartel', { lettering: 'caps', nameAlign: 'center', bogus: 'x', lettering2: 'y' }),
     { a: 1, look: { v: 1, theme: 'cartel', options: { lettering: 'caps' } } });
   assert.deepEqual(writeLookTheme(null, 'cartel', null), { look: { v: 1, theme: 'cartel', options: {} } });
+  // TICKET.LOOK.1 — a theme that remembers its example names it; the old one never survives.
+  assert.deepEqual(writeLookTheme(src, 'pase', { iconsStyle: 'outlined' }, 'coach'), { a: 1, look: { v: 1, theme: 'pase', palette: 'coach', options: { iconsStyle: 'outlined' } } });
+  for (const none of [undefined, null, '', '   ']) {
+    assert.deepEqual(writeLookTheme(src, 'pase', null, none), { a: 1, look: { v: 1, theme: 'pase', options: {} } }, `palette ${JSON.stringify(none)}: none is written`);
+  }
   assert.deepEqual(src, before);
   // A free Layout: no record at all.
   assert.deepEqual(clearLook(src), { a: 1 });

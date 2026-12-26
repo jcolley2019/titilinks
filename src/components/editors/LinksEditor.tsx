@@ -491,6 +491,7 @@ function LinkDetailPanel({
   pageAnimation,
   linkStyle: blockLinkStyle,
   sheetTheme,
+  ticketTheme,
   pageTheme,
   numberOf,
 }: {
@@ -514,6 +515,9 @@ function LinkDetailPanel({
   /** SHEET.LOOK.1: the page wears the Sheet theme at the owner's plan (a
    *  Grouped list block can then have a main link). */
   sheetTheme?: boolean;
+  /** TICKET.LOOK.1: the page wears the Ticket theme at the owner's plan (a
+   *  Wallet cards block's featured link is then the open card on top). */
+  ticketTheme?: boolean;
   /** The page's own theme — what a styled link takes its colours from. */
   pageTheme: ThemeJson;
   /** A link's place in the block, from 1 (the next free one for a new link). */
@@ -580,9 +584,12 @@ function LinkDetailPanel({
   const isIndex = linkStyle === 'index';
   // SHEET.LOOK.1 — on a Sheet-theme page a Grouped list block has the same
   // choice: its featured link is the main link, the compact card drawn first.
-  const canFeature = isIndex || (blockLinkStyle === 'grouped' && isGrouped && !!sheetTheme);
+  // TICKET.LOOK.1 — and on a Ticket-theme page a Wallet cards block: its
+  // featured link is the open card on top of the stack. Nothing else about the
+  // link's fields changes there (a wallet card already has them).
+  const canFeature = isIndex || (blockLinkStyle === 'grouped' && isGrouped && !!sheetTheme) || (blockLinkStyle === 'wallet' && isWallet && !!ticketTheme);
   const isFeatured = canFeature && isFeaturedCard(active.style_json);
-  const isMain = isFeatured && !isIndex;
+  const isMain = isFeatured && isGrouped;
 
   // Per-slot unfurl bookkeeping so each card auto-fills independently. lastUrl
   // marks the existing URL as already-seen; titleEdited/imageEdited freeze a
@@ -1569,7 +1576,7 @@ function LinkDetailPanel({
               the title, so it loses "on the right". */}
           {styled && (
             <div className="space-y-1">
-              <Label className="text-sm">{isFeatured && !isMain ? t('poster.label') : t('linkStyle.rightLabel')}</Label>
+              <Label className="text-sm">{isFeatured && isIndex ? t('poster.label') : t('linkStyle.rightLabel')}</Label>
               <ClearableInput
                 data-testid="link-right-label"
                 value={active.badge || ''}
@@ -1596,8 +1603,8 @@ function LinkDetailPanel({
               />
             </div>
           )}
-          {isFeatured && subtitleField}
-          {isFeatured && (
+          {isFeatured && !isWallet && subtitleField}
+          {isFeatured && !isWallet && (
             <div className="space-y-1">
               <Label className="text-sm">{t('poster.picture')}</Label>
               {/* The existing uploader. No framing tool here: a new picture fills
@@ -2143,6 +2150,11 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
   // list block's featured link is then its main link.
   const pageLook = resolveLook(themeJson, activePageId, lookPlan);
   const sheetTheme = pageLook.theme === 'hoja' && pageLook.pageStyle === 'sheet';
+  // TICKET.LOOK.1 — the page wears the Ticket theme: a Wallet cards block's
+  // featured link is then the open card on top of the stack.
+  const ticketTheme = pageLook.theme === 'pase' && pageLook.pageStyle !== 'sheet';
+  /** This block draws one featured link apart from the rest. */
+  const featuresLink = linkStyle === 'index' || (linkStyle === 'grouped' && sheetTheme) || (linkStyle === 'wallet' && ticketTheme);
   /** SHEET.LOOK.1 — the style ONE link is drawn in (its own, where links mix). */
   const styleOf = (item: { style_json?: unknown } | null | undefined) => linkStyleOf(item?.style_json, linkStyle, lookPlan);
   const [loading, setLoading] = useState(true);
@@ -2323,7 +2335,7 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
 
     // POSTER.PIECES.1: featured, in a block that is drawn as Song rows.
     // SHEET.LOOK.1: and the main link of a Grouped list block on a Sheet-theme page.
-    const featuredHere = (linkStyle === 'index' || (linkStyle === 'grouped' && sheetTheme)) && isFeaturedCard(item.style_json);
+    const featuredHere = featuresLink && isFeaturedCard(item.style_json);
     setSaving(true);
     try {
       // TL.LINKS.ADD.1 — both writes return the row, so the open panel adopts
@@ -2348,7 +2360,8 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
         // written, not even as the default an unset size loads as.
         // POSTER.PIECES.1: the featured card does show the picture, so there it is.
         // SHEET.LOOK.1: where rows and boxes mix, by the link's own style.
-        if (styleOf(item) !== 'buttons') { delete payload.size; if (!featuredHere) delete payload.image_url; }
+        // TICKET.LOOK.1: a wallet card shows no picture, featured or not.
+        if (styleOf(item) !== 'buttons') { delete payload.size; if (!featuredHere || linkStyle === 'wallet') delete payload.image_url; }
         const { data, error } = await supabase
           .from('block_items')
           .update(payload)
@@ -2514,6 +2527,7 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
           initialActiveSlot={solo ? 'a' : editingInitialSlot}
           linkStyle={linkStyle}
           sheetTheme={sheetTheme}
+          ticketTheme={ticketTheme}
           pageTheme={withEffectivePageStyle(getThemeWithDefaults(themeJson), themeJson, activePageId)}
           numberOf={numberOf}
           isNew={isNewItem}
@@ -2529,7 +2543,7 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
             ? (primary, partner) => (partner ? saveSmallPair(primary, partner) : saveSingleItem(primary))
             : (primary) => {
                 // POSTER.PIECES.1: one featured link per block, here too.
-                const single = (list: LinkItem[]) => ((linkStyle === 'index' || (linkStyle === 'grouped' && sheetTheme)) && isFeaturedCard(primary.style_json)
+                const single = (list: LinkItem[]) => (featuresLink && isFeaturedCard(primary.style_json)
                   ? list.map((i) => (i.id !== primary.id && isFeaturedCard(i.style_json) ? { ...i, style_json: writeFeaturedCard(i.style_json, false) } : i))
                   : list);
                 if (isNewItem) {

@@ -60,6 +60,7 @@ import {
   sortEvents,
 } from '@/lib/event-fields';
 import { DatesList } from './DatesList';
+import { TicketStubs } from './TicketStubs';
 
 export function EventsBlock({ block, onOutboundClick, theme, editMode }: ThemedBlockProps) {
   const { t, language } = useLanguage();
@@ -131,7 +132,22 @@ export function EventsBlock({ block, onOutboundClick, theme, editMode }: ThemedB
   // a plan without it has already had it removed (gateBlocksForVisitor, and the
   // editor's own canvas blocks).
   const config = parseEventsBlockConfig(block.title);
-  if (eventsDisplayOf(config) === 'ledger') {
+  const display = eventsDisplayOf(config);
+  // TICKET.LOOK.1 — Ticket stubs: the same events again, one stub per date.
+  if (display === 'stub') {
+    return (
+      <TicketStubs
+        block={block}
+        items={visible}
+        heading={eventsHeadingOf(config)}
+        label={eventsLabelOf(config)}
+        theme={theme}
+        nowKey={nowKey}
+        onOutboundClick={onOutboundClick}
+      />
+    );
+  }
+  if (display === 'ledger') {
     return (
       <DatesList
         block={block}

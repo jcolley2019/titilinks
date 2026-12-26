@@ -89,6 +89,7 @@ import { LinksBlock } from '@/components/blocks/LinksBlock';
 import { ProfileAvatarContext } from '@/components/blocks/link-leading-icon';
 import { ICON_TILE_GLYPH_PX, iconTileLook, type IconTileLook } from '@/components/icon-tiles';
 import { LookThemeContext, SHEET, SheetBackdrop } from '@/components/sheet-look';
+import { ICON_OUTLINE_CLASS, ICON_OUTLINE_GLYPH_PX, LookPaletteContext, TICKET, iconOutlineLook, ticketHandleColor, ticketHandleHalo, type IconOutlineLook } from '@/components/ticket-look';
 import { SocialLinksBlock } from '@/components/blocks/SocialLinksBlock';
 import { ProductCardsBlock } from '@/components/blocks/ProductCardsBlock';
 import { FeaturedMediaBlock } from '@/components/blocks/FeaturedMediaBlock';
@@ -1101,6 +1102,8 @@ const NAME_GEOMETRY: NameGeometry = {
   // the column (48 wide, 12 from the edge) reaches into the name's box.
   camera: [68, 180, 36],
 };
+// TICKET.LOOK.1 — the Ticket theme sets its header TICKET.lift px higher (CSS, index.css).
+const TICKET_NAME_GEOMETRY: NameGeometry = { ...NAME_GEOMETRY, aboveHeroEnd: NAME_GEOMETRY.aboveHeroEnd + TICKET.lift };
 
 // MEDIA.PHOTO.1 — the boxes the hero paints into, for srcset/sizes (visitor path).
 // The page column is the default device preset wide (402px); the hero fills it. The
@@ -1309,6 +1312,7 @@ function SocialIconsCard({
   gapHandleIcons,
   align = 'center',
   tiles,
+  outline,
 }: {
   socialItems: any[];
   chrome: ChromeTokens;
@@ -1329,6 +1333,9 @@ function SocialIconsCard({
   // SHEET.LOOK.1 — look.options.iconsStyle 'tiles': the icons as the labelled
   // tiles the page shows, the "+" under them. Absent renders today's card.
   tiles?: IconTileLook;
+  // TICKET.LOOK.1 — look.options.iconsStyle 'outlined': the icons as the ringed
+  // circles the page shows. Absent renders today's card.
+  outline?: IconOutlineLook;
 }) {
   const { t } = useLanguage();
   const dragStart = useRef({ y: 0, cardY: 0 });
@@ -1370,6 +1377,8 @@ function SocialIconsCard({
             const href = safeHref(item.url);
             const glyph = tiles ? (
               <><SocialSvgIcon label={item.label} size={ICON_TILE_GLYPH_PX} color={tiles.accent} /><span className="icon-tile-label">{item.label}</span></>
+            ) : outline ? (
+              <SocialSvgIcon label={item.label} size={ICON_OUTLINE_GLYPH_PX} color={outline.glyph} />
             ) : (
               <SocialSvgIcon label={item.label} size={ICON_GLYPH_PX[localIconSize]} color={resolveGlyphColor(item.label, resolvedIconColor, iconBg.background)} />
             );
@@ -1393,10 +1402,10 @@ function SocialIconsCard({
                   data-needs-link="true"
                   className={tiles ? 'icon-tile border border-dashed border-[#C9A55C]/70 opacity-60 hover:opacity-100 transition-opacity' : cn(
                     'flex items-center justify-center rounded-full border border-dashed border-[#C9A55C]/70 opacity-60 hover:opacity-100 transition-opacity',
-                    ICON_CIRCLE_CLASS[localIconSize],
-                    iconBg.className,
+                    outline ? 'h-[38px] w-[38px] shrink-0' : ICON_CIRCLE_CLASS[localIconSize],
+                    !outline && iconBg.className,
                   )}
-                  style={tiles ? tiles.tile : { background: iconBg.background }}
+                  style={tiles ? tiles.tile : outline ? { color: outline.glyph } : { background: iconBg.background }}
                 >
                   {glyph}
                 </button>
@@ -1408,8 +1417,8 @@ function SocialIconsCard({
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={tiles ? 'icon-tile' : cn('flex items-center justify-center rounded-full', ICON_CIRCLE_CLASS[localIconSize], iconBg.className)}
-                style={tiles ? tiles.tile : { background: iconBg.background }}
+                className={tiles ? 'icon-tile' : outline ? ICON_OUTLINE_CLASS : cn('flex items-center justify-center rounded-full', ICON_CIRCLE_CLASS[localIconSize], iconBg.className)}
+                style={tiles ? tiles.tile : outline ? outline.box : { background: iconBg.background }}
                 title={item.label}
               >
                 {glyph}
@@ -1424,10 +1433,10 @@ function SocialIconsCard({
               aria-label={t('editor.editSocial')}
               title={t('editor.editSocial')}
               data-testid="icon-row-add"
-              className={cn('flex items-center justify-center rounded-full border border-dashed border-white/30 text-white/50 hover:text-white/80 hover:border-white/50 transition-colors', ICON_CIRCLE_CLASS[localIconSize])}
+              className={cn('flex items-center justify-center rounded-full border border-dashed border-white/30 text-white/50 hover:text-white/80 hover:border-white/50 transition-colors', outline ? 'h-[38px] w-[38px] shrink-0' : ICON_CIRCLE_CLASS[localIconSize])}
               style={{ background: chrome.iconBg }}
             >
-              <Plus size={ICON_GLYPH_PX[localIconSize]} />
+              <Plus size={outline ? ICON_OUTLINE_GLYPH_PX : ICON_GLYPH_PX[localIconSize]} />
             </button>
           );
           if (tiles) {
@@ -2351,9 +2360,13 @@ export function EditableProfileView({
   // SHEET.LOOK.1 — iconsStyle 'tiles': the icons as labelled tiles, a block of
   // their own under the handle (so never at the row's end), on any page style.
   const iconTiles: IconTileLook | null = pageLook.iconsStyle === 'tiles' ? iconTileLook(theme) : null;
+  // TICKET.LOOK.1 — iconsStyle 'outlined': each icon in a ringed circle, on any page style.
+  const iconOutline: IconOutlineLook | null = pageLook.iconsStyle === 'outlined' ? iconOutlineLook(theme) : null;
   // The premium theme the page is drawn in. Sheet's own lettering ('hoja') goes
   // with the Sheet page style: on any other style the page keeps its options only.
-  const lookTheme: LookThemeId | null = pageLook.theme === 'hoja' && !isSheet ? null : pageLook.theme;
+  // TICKET.LOOK.1: and Ticket's ('pase') with every style but Sheet.
+  const lookTheme: LookThemeId | null = (pageLook.theme === 'hoja' && !isSheet) || (pageLook.theme === 'pase' && isSheet) ? null : pageLook.theme;
+  const isTicket = lookTheme === 'pase';
   const iconsBeside = !editMode && !iconTiles && pageLook.iconsPlacement === 'beside' && headerCardOrder.includes('__name_handle__');
   const [rowIconSlot, setRowIconSlot] = useState<HTMLElement | null>(null);
   // The row takes the handle's line, so beside renders as under there too.
@@ -2586,7 +2599,7 @@ export function EditableProfileView({
     font: nameFontFamily,
     scale: pageLook.nameScale,
     side: nameAlign,
-    geo: NAME_GEOMETRY,
+    geo: isTicket ? TICKET_NAME_GEOMETRY : NAME_GEOMETRY,
     shadow: twoTone ? 'none' : NAME_SCRIM_SHADOW, // no legibility shadow on ink
     caps: nameCaps,
     theme: pageLook.theme,
@@ -2826,8 +2839,16 @@ export function EditableProfileView({
   // 4.5:1). A colour the creator picked, an explicit text effect, the owner's
   // canvas and every other Full Screen page are as they were.
   const sheetWithheld = !editMode && savedStyleTheme.pageStyle === 'sheet' && !isSheet && !nameFxExplicit;
-  const sheetFallbackFx = (picked: string | undefined, unset: string): React.CSSProperties =>
-    sheetWithheld && (!picked || picked.toLowerCase() === unset || /^#f{3}(f{3})?$/i.test(picked))
+  // TICKET.LOOK.1 (a Free owner's visitors): a Ticket page whose plan does not
+  // get the theme is the standard hero page, the name back over the photo's
+  // lower edge. The theme's pale page (Shop) and bright photo (Creator) leave a
+  // default white name there under 3:1, so that page's NAME takes the same
+  // halo (its @handle sits on the page colour and already reads).
+  const ticketLapsed = isLookThemeWithheld(page.theme_json, editMode ? planLock.lookPlan : visitorPlan) &&
+    resolveLookWithDraft(page.theme_json, null, selectedMode).theme === 'pase';
+  const ticketWithheld = !editMode && !nameFxExplicit && ticketLapsed;
+  const sheetFallbackFx = (picked: string | undefined, unset: string, isName = false): React.CSSProperties =>
+    (sheetWithheld || (isName && ticketWithheld)) && (!picked || picked.toLowerCase() === unset || /^#f{3}(f{3})?$/i.test(picked))
       ? { color: '#ffffff', textShadow: SHEET_FALLBACK_SHADOW }
       : {};
   // Same effect for the edit-mode name card, previewing the hub's in-progress
@@ -2839,12 +2860,15 @@ export function EditableProfileView({
   return (
     <ProfileAvatarContext.Provider value={linkAvatarUrl}>
     <LookThemeContext.Provider value={lookTheme}>
+    <LookPaletteContext.Provider value={lookTheme ? pageLook.palette : null}>
     <div
       className="relative max-w-[640px] mx-auto"
       data-page-font={fontEverywhere ? pageFont : undefined}
       // POSTER.LOOK.1: the Poster theme's own lettering hangs on this one attribute (index.css).
       // SHEET.LOOK.1: and the Sheet theme's ('hoja'); data-sheet marks a Sheet page and names its edge.
-      data-look-theme={lookTheme === 'cartel' || lookTheme === 'hoja' ? lookTheme : undefined}
+      data-look-theme={lookTheme === 'cartel' || lookTheme === 'hoja' || lookTheme === 'pase' ? lookTheme : undefined}
+      // TICKET.LOOK.1: a Ticket page whose plan does not get the theme (index.css keeps its buttons' words readable).
+      data-look-withheld={ticketLapsed ? 'pase' : undefined}
       data-sheet={isSheet ? pageLook.sheetEdge : undefined}
       style={{ fontFamily, color: theme.typography.text_color, ...(fontEverywhere ? { '--page-font': fontFamily } : {}) } as React.CSSProperties}
     >
@@ -3056,6 +3080,8 @@ export function EditableProfileView({
           // SHEET.LOOK.1: on a Sheet the handle sits on the panel, in the text colour's quieter tone.
           // (--tiles-inset: the side padding the canvas gives its icon tiles, the panel's own.)
           ...(isSheet ? { ['--handle-default' as string]: sheetQuietText(theme), ['--tiles-inset' as string]: `${SHEET.side}px` } : null),
+          // TICKET.LOOK.1: under the Ticket theme, the page's text colour at 86%.
+          ...(isTicket ? { ['--handle-default' as string]: ticketHandleColor(theme), ['--handle-halo' as string]: ticketHandleHalo(theme) } : null),
         } as React.CSSProperties}
       >
         {/* SHEET.LOOK.1 — the Sheet's panel paint (and its fade edge), behind the content. */}
@@ -3131,7 +3157,7 @@ export function EditableProfileView({
                     // TL.POLISH.1a: legibility scrim over a light hero only,
                     // and only when no explicit theme text_effect is set.
                     ...nameScrimFx,
-                    ...sheetFallbackFx(headerConfig.nameColor, '#ffffff'),
+                    ...sheetFallbackFx(headerConfig.nameColor, '#ffffff', true),
                     ...(nameCaps ? { textTransform: 'uppercase' } : {}),
                   }}
                 >
@@ -3209,11 +3235,13 @@ export function EditableProfileView({
                     const href = gated ? undefined : safeHref(item.url);
                     // POSTER.LOOK.1 'beside': plain glyphs in the row's colour, no circle.
                     // SHEET.LOOK.1 'tiles': a labelled tile, the icon in the accent colour.
-                    const boxClass = iconTiles ? 'icon-tile' : iconsBeside ? 'flex shrink-0 items-center justify-center' : cn('flex items-center justify-center rounded-full', ICON_CIRCLE_CLASS[iSize], iconBg.className);
-                    const boxStyle: React.CSSProperties = iconTiles ? iconTiles.tile : iconsBeside ? { width: ICON_GLYPH_PX[iSize] + 8, height: ICON_GLYPH_PX[iSize] + 10 } : { background: iconBg.background };
+                    // TICKET.LOOK.1 'outlined': a ringed circle, the glyph in the page's text colour.
+                    const ringed = !iconTiles && !iconsBeside ? iconOutline : null;
+                    const boxClass = iconTiles ? 'icon-tile' : iconsBeside ? 'flex shrink-0 items-center justify-center' : ringed ? ICON_OUTLINE_CLASS : cn('flex items-center justify-center rounded-full', ICON_CIRCLE_CLASS[iSize], iconBg.className);
+                    const boxStyle: React.CSSProperties = iconTiles ? iconTiles.tile : iconsBeside ? { width: ICON_GLYPH_PX[iSize] + 8, height: ICON_GLYPH_PX[iSize] + 10 } : ringed ? ringed.box : { background: iconBg.background };
                     const icon = iconTiles
                       ? <><SocialSvgIcon label={item.label} size={ICON_TILE_GLYPH_PX} color={iconTiles.accent} /><span className="icon-tile-label">{item.label}</span></>
-                      : <SocialSvgIcon label={item.label} size={ICON_GLYPH_PX[iSize]} color={iconsBeside ? 'currentColor' : resolveGlyphColor(item.label, resolvedIconColor, iconBg.background)} />;
+                      : <SocialSvgIcon label={item.label} size={ringed ? ICON_OUTLINE_GLYPH_PX : ICON_GLYPH_PX[iSize]} color={iconsBeside ? 'currentColor' : ringed ? ringed.glyph : resolveGlyphColor(item.label, resolvedIconColor, iconBg.background)} />;
 
                     // No destination and nothing to gate — stays decorative.
                     if (!gated && !href) {
@@ -3374,6 +3402,7 @@ export function EditableProfileView({
                     gapHandleIcons={headerSpacing.handleIcons}
                     align={iconsAlign}
                     tiles={iconTiles ?? undefined}
+                    outline={iconTiles ? undefined : iconOutline ?? undefined}
                     expanded={expandedHeaderCard === '__social_icons__'}
                     onToggleExpand={() => setExpandedHeaderCard(expandedHeaderCard === '__social_icons__' ? null : '__social_icons__')}
                     localIconsPaddingY={localIconsPaddingY} setLocalIconsPaddingY={setLocalIconsPaddingY}
@@ -3495,6 +3524,7 @@ export function EditableProfileView({
         onChange={handlePhotoSelect}
       />
     </div>
+    </LookPaletteContext.Provider>
     </LookThemeContext.Provider>
     </ProfileAvatarContext.Provider>
   );

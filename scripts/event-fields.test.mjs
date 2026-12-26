@@ -306,17 +306,22 @@ const ok = (m) => { passed++; console.log(`ok ${m}`); };
 // ── 17. The block's look: Cards or Dates list (POSTER.PIECES.1) ──────────────
 {
   const of = (title, plan) => eventsDisplayOf(parseEventsBlockConfig(title), ...(plan === undefined ? [] : [plan]));
-  // Absent, plain, unknown and not-yet-built values are the cards.
-  for (const title of [null, '', 'Events', '{}', '{"display":"cards"}', '{"display":"stub"}', '{"display":"nonsense"}', '{"display":7}', '[1]']) {
+  // Absent, plain and unknown values are the cards.
+  for (const title of [null, '', 'Events', '{}', '{"display":"cards"}', '{"display":"nonsense"}', '{"display":7}', '[1]']) {
     assert.equal(of(title), 'cards', `"${title}" should read as cards`);
   }
   assert.equal(of('{"display":"ledger"}'), 'ledger');
+  // TICKET.LOOK.1 — Ticket stubs: built, and Pro like the Dates list.
+  assert.equal(of('{"display":"stub"}'), 'stub');
+  assert.equal(of('{"display":"stub"}', 'pro'), 'stub');
+  assert.equal(of('{"display":"stub"}', 'free'), 'cards');
+  assert.equal(of('{"display":"stub"}', null), 'cards', 'an unknown plan is Free');
   // The plan rule: what is saved for the owner's canvas (no plan passed), the cards on a plan without it.
   assert.equal(of('{"display":"ledger"}', 'pro'), 'ledger');
   assert.equal(of('{"display":"ledger"}', 'business'), 'ledger');
   assert.equal(of('{"display":"ledger"}', 'free'), 'cards');
   assert.equal(of('{"display":"ledger"}', null), 'cards', 'an unknown plan is Free');
-  ok('eventsDisplayOf: only "ledger" is the Dates list, and only on a plan with it');
+  ok('eventsDisplayOf: "ledger" is the Dates list and "stub" is Ticket stubs, each only on a plan with it');
 
   assert.equal(eventsHeadingOf(parseEventsBlockConfig('{"heading":"  On the road "}')), 'On the road');
   assert.equal(eventsHeadingOf(parseEventsBlockConfig('{"heading":7}')), '');
@@ -334,8 +339,10 @@ const ok = (m) => { passed++; console.log(`ok ${m}`); };
   assert.equal(JSON.stringify(saved), frozen, 'the saved config is not mutated');
   // Cards removes `display`; an empty heading removes `heading`.
   assert.deepEqual(withEventsLook({ ...saved, display: 'ledger', heading: 'Tour' }, { display: 'cards', heading: '  ' }), saved);
-  // A part left out stays exactly as saved, even a value that is not built yet.
+  // A part left out stays exactly as saved, even a value this module does not know.
   assert.deepEqual(withEventsLook({ display: 'stub', heading: 'Tour' }, { heading: 'New' }), { display: 'stub', heading: 'New' });
+  assert.deepEqual(withEventsLook({ display: 'later', heading: 'Tour' }, { heading: 'New' }), { display: 'later', heading: 'New' });
+  assert.deepEqual(withEventsLook({ heading: 'Tour' }, { display: 'stub' }), { heading: 'Tour', display: 'stub' });
   assert.deepEqual(withEventsLook({ display: 'ledger', heading: 'Tour' }, { display: 'cards' }), { heading: 'Tour' },
     'switching to Cards keeps the heading saved');
   assert.deepEqual(withEventsLook({ display: 'ledger' }, {}), { display: 'ledger' });

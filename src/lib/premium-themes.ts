@@ -9,9 +9,9 @@
 // render time, so a later change to a theme's defaults can never restyle a live
 // page behind its owner's back.
 //
-// Two themes today: 'cartel', shown as "Poster", and (SHEET.LOOK.1) 'hoja',
-// shown as "Sheet". The other four are entries to add to PREMIUM_THEMES;
-// nothing else in this file names a theme.
+// Three themes today: 'cartel', shown as "Poster", (SHEET.LOOK.1) 'hoja', shown
+// as "Sheet", and (TICKET.LOOK.1) 'pase', shown as "Ticket". The other three
+// are entries to add to PREMIUM_THEMES; nothing else in this file names a theme.
 //
 // The two builders are pure, and the Preview (Editor.tsx's try-on) hands their
 // result straight to the visitor view, so a preview is exactly what Apply saves.
@@ -23,7 +23,7 @@
 
 import { can } from '@/lib/entitlements';
 import { parseEventsBlockConfig, withEventsLook, type EventsDisplay } from '@/lib/event-fields';
-import { writeLinkStyle, type LinkStyle } from '@/lib/link-styles';
+import { STACK_COLORS, writeLinkStyle, type LinkStyle } from '@/lib/link-styles';
 import { resolveLook, writeLookTheme, type LookOptionsPatch, type LookThemeId } from '@/lib/page-look';
 import type { PageId, PageStyle } from '@/lib/theme-defaults';
 
@@ -44,6 +44,9 @@ export interface PremiumExample {
    *  Absent: the buttons are the ink with the tint on them. */
   accent?: string;
   onAccent?: string;
+  /** TICKET.LOOK.1 — the four colours of the example's stack of passes
+   *  (STACK_COLORS in link-styles.ts, which the page reads by the example's id). */
+  stack?: readonly string[];
 }
 
 export interface PremiumTheme {
@@ -59,6 +62,10 @@ export interface PremiumTheme {
   options: LookOptionsPatch;
   /** The page font and the name's font (a catalog key). */
   font: string;
+  /** The name's font where it is not the page font (TICKET.LOOK.1). */
+  nameFont?: string;
+  /** TICKET.LOOK.1 — the applied example's id is kept as theme_json.look.palette. */
+  remembersExample?: boolean;
   /** The ACTIVE page's style. */
   pageStyle: PageStyle;
   /** How every links block of the page is drawn, and every events block
@@ -121,6 +128,37 @@ export const PREMIUM_THEMES: readonly PremiumTheme[] = [
       { id: 'musician', nameKey: 'premium.example.musician', tint: '#0A0A0A', ink: '#FFFFFF', accent: '#FFD60A', onAccent: '#0A0A0A' },
     ],
   },
+  // TICKET.LOOK.1 — Ticket: a big name in capitals on the photo, outlined icons
+  // at the left, the links as a stack of coloured passes, the dates as ticket
+  // stubs. A hero page; the example applied is remembered (look.palette), and
+  // the stack takes its four colours from it. A short line the creator typed
+  // stays in the record and is not shown.
+  {
+    id: 'pase',
+    name: 'Ticket',
+    nameKey: 'premium.pase.name',
+    descKey: 'premium.pase.desc',
+    options: {
+      namePlacement: 'photo',
+      nameAlign: 'left',
+      nameScale: 'poster',
+      lettering: 'caps',
+      iconsStyle: 'outlined',
+      iconsAlign: 'left',
+    },
+    font: 'space',
+    nameFont: 'archivo',
+    pageStyle: 'hero',
+    linkStyle: 'wallet',
+    eventsDisplay: 'stub',
+    remembersExample: true,
+    examples: [
+      { id: 'coach', nameKey: 'premium.example.coach', tint: '#000000', ink: '#FFFFFF', accent: '#D8FF3D', onAccent: '#0A0A0A', stack: STACK_COLORS.coach },
+      { id: 'musician', nameKey: 'premium.example.musician', tint: '#000000', ink: '#FFFFFF', accent: '#FFD60A', onAccent: '#0A0A0A', stack: STACK_COLORS.musician },
+      { id: 'shop', nameKey: 'premium.example.shop', tint: '#F4F1EA', ink: '#0A0A0A', accent: '#17362B', onAccent: '#FFFFFF', stack: STACK_COLORS.shop },
+      { id: 'creator', nameKey: 'premium.example.creator', tint: '#000000', ink: '#FFFFFF', accent: '#FFC9DC', onAccent: '#0A0A0A', stack: STACK_COLORS.creator },
+    ],
+  },
 ];
 
 /** A theme and one of its examples, by id: what a creator has picked on a
@@ -148,9 +186,11 @@ export function premiumExampleById(theme: PremiumTheme, id: unknown): PremiumExa
  *
  *   • look       = { v: 1, theme, options } — the theme's options REPLACE the
  *                  saved ones; only a short line the creator already typed
- *                  (roleText) is kept. One is never invented.
- *   • typography — font and display_font = the theme's font, font_everywhere
- *                  true, text_color = ink. Every other key stays.
+ *                  (roleText) is kept. One is never invented. A theme that
+ *                  remembers its example adds `palette`, the example's id.
+ *   • typography — font = the theme's font, display_font = its name font
+ *                  (the same font unless the theme names another),
+ *                  font_everywhere true, text_color = ink. Every other key stays.
  *   • background — solid, the tint; the gradient, the image and the image's
  *                  source are cleared to what the Design editor's own designs
  *                  store ('' / '' / null).
@@ -192,13 +232,18 @@ export function buildPremiumThemeJson(
     typography: {
       ...(isObj(saved.typography) ? saved.typography : {}),
       font: theme.font,
-      display_font: theme.font,
+      display_font: theme.nameFont ?? theme.font,
       font_everywhere: true,
       text_color: example.ink,
     },
     pages: { ...pages, [activePageId]: { ...activePage, style: theme.pageStyle } },
   };
-  return writeLookTheme(next, theme.id, { ...theme.options, ...(roleText ? { roleText } : {}) });
+  return writeLookTheme(
+    next,
+    theme.id,
+    { ...theme.options, ...(roleText ? { roleText } : {}) },
+    theme.remembersExample ? example.id : null,
+  );
 }
 
 /** The block fields the builders below read. */

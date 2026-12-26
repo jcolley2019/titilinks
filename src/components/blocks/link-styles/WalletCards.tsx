@@ -24,7 +24,7 @@ function scrollerOf(el: HTMLElement): Element {
 /** Keeps `el` at `top` on screen while the card above it closes: the page is
  *  scrolled back by what the card has moved, every frame. The visitor's own
  *  scroll ends it. */
-function holdInPlace(el: HTMLElement, top: number): () => void {
+export function holdInPlace(el: HTMLElement, top: number): () => void {
   const scroller = scrollerOf(el);
   const until = performance.now() + HOLD_MS;
   let frame = 0;

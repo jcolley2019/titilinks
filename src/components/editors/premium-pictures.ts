@@ -23,6 +23,15 @@ import sheetShopEn from '@/assets/premium/sheet-shop-en.webp';
 import sheetShopEs from '@/assets/premium/sheet-shop-es.webp';
 import sheetMusicianEn from '@/assets/premium/sheet-musician-en.webp';
 import sheetMusicianEs from '@/assets/premium/sheet-musician-es.webp';
+// TICKET.LOOK.1 — the Ticket theme's four examples.
+import ticketCoachEn from '@/assets/premium/ticket-coach-en.webp';
+import ticketCoachEs from '@/assets/premium/ticket-coach-es.webp';
+import ticketMusicianEn from '@/assets/premium/ticket-musician-en.webp';
+import ticketMusicianEs from '@/assets/premium/ticket-musician-es.webp';
+import ticketShopEn from '@/assets/premium/ticket-shop-en.webp';
+import ticketShopEs from '@/assets/premium/ticket-shop-es.webp';
+import ticketCreatorEn from '@/assets/premium/ticket-creator-en.webp';
+import ticketCreatorEs from '@/assets/premium/ticket-creator-es.webp';
 
 /** `<theme id>/<example id>` → the picture in English and in Spanish. */
 const PICTURES: Record<string, { en: string; es: string }> = {
@@ -34,6 +43,10 @@ const PICTURES: Record<string, { en: string; es: string }> = {
   'hoja/coach': { en: sheetCoachEn, es: sheetCoachEs },
   'hoja/shop': { en: sheetShopEn, es: sheetShopEs },
   'hoja/musician': { en: sheetMusicianEn, es: sheetMusicianEs },
+  'pase/coach': { en: ticketCoachEn, es: ticketCoachEs },
+  'pase/musician': { en: ticketMusicianEn, es: ticketMusicianEs },
+  'pase/shop': { en: ticketShopEn, es: ticketShopEs },
+  'pase/creator': { en: ticketCreatorEn, es: ticketCreatorEs },
 };
 
 /** An example's picture in the viewer's language; undefined when none was made. */

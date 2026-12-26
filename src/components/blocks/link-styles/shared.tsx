@@ -131,20 +131,21 @@ function readableOn(fills: string[]): string {
 }
 
 /** The card's fill: a gradient's two stops, else one colour. Same gradient,
- *  same defaults, as a button's (LinksBlock). */
-function cardFill(item: BlockItem, theme: ThemeJson): { stops: [string, string] | null; solid: string } {
+ *  same defaults, as a button's (LinksBlock). `fill` (TICKET.LOOK.1) stands in
+ *  for the button colour when the link has no colour of its own. */
+function cardFill(item: BlockItem, theme: ThemeJson, fill?: string | null): { stops: [string, string] | null; solid: string } {
   const sj = item.style_json && typeof item.style_json === 'object' && !Array.isArray(item.style_json)
     ? (item.style_json as Record<string, unknown>)
     : null;
   const grad = sj?.bg_gradient as { from?: string; to?: string } | undefined;
   return {
     stops: grad ? [grad.from || '#C9A55C', grad.to || '#5B3FA0'] : null,
-    solid: item.bg_color || theme.buttons.fill_color,
+    solid: item.bg_color || fill || theme.buttons.fill_color,
   };
 }
 
-export function cardColors(item: BlockItem, theme: ThemeJson): CardColors {
-  const { stops, solid } = cardFill(item, theme);
+export function cardColors(item: BlockItem, theme: ThemeJson, fill?: string | null): CardColors {
+  const { stops, solid } = cardFill(item, theme, fill);
   const measurable = (stops ?? [solid]).filter(isHex);
   return {
     background: stops ? `linear-gradient(135deg, ${stops[0]}, ${stops[1]})` : solid,

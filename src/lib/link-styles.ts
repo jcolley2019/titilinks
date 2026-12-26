@@ -232,6 +232,50 @@ export function isMixedBlock<T extends { style_json?: unknown }>(items: readonly
   return items.some((item) => linkKindOf(item.style_json, blockStyle) !== ownLinkKind(blockStyle));
 }
 
+// ── The Ticket stack (TICKET.LOOK.1) ────────────────────────────────────────
+// Under the Ticket theme a Wallet cards block is a stack of passes: the main
+// link open on top in the button colour, every other link tucked under it. A
+// tucked card without a colour of its own takes one of the four stack colours
+// of the example the theme was applied in, by its place in the stack. The
+// example is theme_json.look.palette (its id); the colours are these.
+
+/** The four stack colours of each Ticket example, in order. */
+export const STACK_COLORS: Readonly<Record<string, readonly [string, string, string, string]>> = {
+  coach: ['#2459F5', '#FF5A3C', '#F2F2F4', '#1C1C1E'],
+  musician: ['#FF4B33', '#F2F2F4', '#7A5CFF', '#1C1C1E'],
+  shop: ['#E9B44C', '#C8553D', '#FFFFFF', '#0A0A0A'],
+  creator: ['#F2F2F4', '#FF7A59', '#5B8DEF', '#1C1C1E'],
+};
+
+/** The stack's main link: the first that carries the featured value, else the
+ *  first link. Null for an empty block. */
+export function mainLinkOf<T extends { style_json?: unknown }>(items: readonly T[]): T | null {
+  return featuredLinkOf(items) ?? items[0] ?? null;
+}
+
+/** Whether a link has a colour of its own: a background colour or a gradient. */
+export function hasOwnColor(item: { bg_color?: string | null; style_json?: unknown }): boolean {
+  return !!item.bg_color || (isObj(item.style_json) && isObj(item.style_json.bg_gradient));
+}
+
+/**
+ * The stack colour of the tucked card at `position` (0 = the first card under
+ * the main one): the palette's colours in order, starting again after the
+ * fourth. Null — the card is drawn as today, in its own colour or the button
+ * colour — when the link has a colour of its own, when there is no palette, and
+ * for a palette this table does not know.
+ */
+export function stackColorOf(
+  item: { bg_color?: string | null; style_json?: unknown },
+  palette: string | null | undefined,
+  position: number,
+): string | null {
+  if (hasOwnColor(item)) return null;
+  const colors = typeof palette === 'string' && Object.prototype.hasOwnProperty.call(STACK_COLORS, palette) ? STACK_COLORS[palette] : null;
+  if (!colors || !Number.isInteger(position) || position < 0) return null;
+  return colors[position % colors.length];
+}
+
 /** Links that open a player: the featured card shows Play for these, and an
  *  up-right arrow for anything else. Names as platformFromUrl gives them. */
 const PLAYS = new Set([

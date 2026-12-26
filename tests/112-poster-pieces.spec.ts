@@ -789,7 +789,8 @@ test('Dates list: the page font reaches it, a one-weight font is never faked bol
     return cards(page).evaluate((el) => el.outerHTML);
   };
   const today = await html('Events', 'pro');
-  for (const display of ['cards', 'stub', 'nonsense']) expect(await html({ display, heading: 'x' }, 'pro'), display).toBe(today);
+  // ('stub' is Ticket stubs since TICKET.LOOK.1: spec 116.)
+  for (const display of ['cards', 'nonsense']) expect(await html({ display, heading: 'x' }, 'pro'), display).toBe(today);
   expect(await html({ display: 'ledger', heading: 'Mine' }, 'free'), 'Free visitors get the cards').toBe(await html('Events', 'free'));
 });
 

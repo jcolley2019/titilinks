@@ -1079,6 +1079,205 @@
     letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.66;
   }
 
+  /* TICKET.LOOK.1 — the Ticket look.
+     (1) The social icons as outlined circles (iconsStyle 'outlined', any page
+         style): 38px, a 1px ring, 9px apart. Colours come from ticket-look.tsx.
+         (The moving row spaces its icons with an inline margin: the same 9px.) */
+  .icon-outlined {
+    display: flex; flex: none; align-items: center; justify-content: center;
+    box-sizing: border-box; width: 38px; height: 38px;
+    border: 1px solid; border-radius: 9999px;
+  }
+  [data-icon-row]:has(> .icon-outlined) { gap: 9px; }
+  [data-icon-row] > .icon-outlined[style*="margin-right"] { margin-right: 9px !important; }
+
+  /* (2) The stack of passes (link-styles/PassStack): Wallet cards on a Ticket
+         page. The main card is open; each tucked card shows a 58px strip and
+         runs on 22px under the next one, which casts a shadow on it. A card
+         that follows an open one starts 10px under it instead. --pass-edge is a
+         hairline for a card close to the page's own colour. */
+  .pass-stack { --pass-title: var(--ticket-title, inherit); --pass-title-weight: var(--ticket-title-weight, 800); }
+  section > .pass-stack { margin-inline: -4px; }
+  .pass {
+    position: relative; box-sizing: border-box;
+    padding: 15px 18px 16px; border-radius: 20px;
+    box-shadow: inset 0 0 0 1px var(--pass-edge, transparent);
+  }
+  .pass-main, .pass[data-pass="open"] { padding-bottom: 18px; }
+  .pass-tucked { box-shadow: 0 -10px 22px rgba(0, 0, 0, 0.4), inset 0 0 0 1px var(--pass-edge, transparent); }
+  .pass-under { margin-top: 10px; }
+  .pass-covered { padding-bottom: 37px; margin-bottom: -22px; }
+  .pass-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    width: 100%; height: 28px; text-align: left; color: inherit;
+  }
+  /* A tucked card's whole strip takes the tap. */
+  button.pass-top {
+    box-sizing: border-box; width: calc(100% + 36px); height: 58px;
+    margin: -15px -18px; padding: 15px 18px; border-radius: 20px;
+  }
+  .pass-title {
+    min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    font-family: var(--pass-title); font-weight: var(--pass-title-weight);
+    font-size: 15.5px; line-height: 28px; letter-spacing: 0.01em; text-transform: uppercase;
+  }
+  .pass-label {
+    flex: none; max-width: 46%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    font-size: 15px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  .pass-main .pass-label { font-size: 13px; letter-spacing: 0.02em; }
+  .pass-headline {
+    margin: 16px 0 18px;
+    font-family: var(--pass-title); font-weight: var(--pass-title-weight);
+    font-size: 33px; line-height: 1; --line: 33px; letter-spacing: -0.02em;
+  }
+  .pass-tucked .pass-headline { font-size: 27px; --line: 27px; }
+  /* (Room for the tails of a line that is exactly as tall as its letters.) */
+  .pass-headline > .two-lines { --tail: 7px; }
+  .pass-fields {
+    display: grid; grid-template-columns: repeat(var(--fields, 3), minmax(0, auto));
+    justify-content: space-between; gap: 10px;
+  }
+  .pass-field { display: block; min-width: 0; }
+  .pass-field-label, .pass-field-value { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .pass-field-label { font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.11em; text-transform: uppercase; opacity: 0.74; }
+  .pass-field-value { margin-top: 1px; font-size: 17px; line-height: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .pass-fold { --lift: 0px; }
+  .pass-fold .pass-fields:first-child { margin-top: 16px; }
+  /* The last card's details, shown closed too: under the strip, or under its headline. */
+  .pass-last-fields { margin-top: 38px; transition: margin-top 250ms ease; }
+  .pass[data-pass="open"] .pass-last-fields { margin-top: 16px; }
+  .pass[data-pass="open"] .pass-last-fields.pass-after-headline { margin-top: 0; }
+  .pass-button {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    box-sizing: border-box; height: 48px; margin-top: 18px; padding-inline: 18px; border-radius: 24px;
+    font-size: 15.5px; font-weight: 600;
+  }
+  @media (prefers-reduced-motion: reduce) { .pass-last-fields { transition: none; } }
+
+  /* (3) Ticket stubs (blocks/TicketStubs; eventsDisplay 'stub', any page style).
+         One row: [weekday over day | title, time and place | button]. */
+  .ticket-stubs { --stub-title: var(--ticket-title, inherit); --stub-title-weight: var(--ticket-title-weight, 800); }
+  section > .ticket-stubs { margin-inline: -4px; }
+  .stubs-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 6px 17px; }
+  .ticket-stubs .stubs-heading {
+    flex: 1 1 auto; min-width: 0;
+    font-family: var(--stub-title); font-weight: var(--stub-title-weight);
+    font-size: 22px; line-height: 26px; --line: 26px; letter-spacing: -0.005em; text-transform: uppercase;
+  }
+  .stubs-count {
+    flex: none; max-width: 50%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    font-size: 14px; line-height: 20px; font-weight: 500; opacity: 0.86;
+  }
+  .stubs-rows { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .stub {
+    display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; align-items: center;
+    box-sizing: border-box; height: 78px; padding-right: 14px; border-radius: 16px; overflow: hidden;
+  }
+  .stub-date {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    box-sizing: border-box; height: 100%; border-right: 2px dashed;
+  }
+  .stub-weekday {
+    font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--stub-quiet);
+  }
+  .stub-day {
+    font-family: var(--stub-title); font-weight: var(--stub-title-weight);
+    font-size: 26px; line-height: 1.05; font-variant-numeric: tabular-nums;
+  }
+  .stub-text { min-width: 0; padding: 0 12px 0 14px; }
+  .stub-title, .stub-place { margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .stub-title { font-size: 16px; line-height: 21px; font-weight: 600; letter-spacing: -0.01em; }
+  .stub-place { margin-top: 1px; font-size: 13.5px; line-height: 18px; color: var(--stub-quiet); }
+  .stub-button {
+    display: flex; align-items: center; justify-content: center;
+    box-sizing: border-box; max-width: 112px; height: 34px; padding: 0 14px;
+    border: 1px solid; border-radius: 17px; color: inherit;
+    font-size: 13.5px; font-weight: 600;
+  }
+  .stub-button-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .stub-words { max-width: 112px; padding: 0 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13.5px; font-weight: 600; opacity: 0.7; }
+
+  /* (4) The Ticket theme's lettering and spacing. The page wrapper carries
+         data-look-theme="pase" when the page's look resolves to that theme at
+         the owner's plan, on every page style but Sheet. Archivo Black for the
+         name, the card titles and the section titles; the page font (Space
+         Grotesk, as applied) for the rest. */
+  [data-look-theme="pase"] { --ticket-title: 'Archivo Black', 'Arial Black', sans-serif; --ticket-title-weight: 400; }
+  /* One left edge: the name, the @handle and the icons start where the blocks
+     do (1rem), not at the header's own 1.5rem. */
+  [data-look-theme="pase"] [data-name-scrim] { margin-inline: -0.5rem; }
+  /* (The canvas's name card is the page's whole width: its own side padding, not a margin past the edge.) */
+  [data-look-theme="pase"] [data-name-card] { padding-inline: 1rem !important; }
+  /* (The icons end 20px above the first block, 6px closer than the header's own gap.) */
+  [data-look-theme="pase"] [data-icon-row] { margin-inline: -0.5rem; margin-bottom: -6px; }
+  /* The name, the @handle and the icons sit 46px above today's spot, and the
+     blocks follow them up (TICKET.lift in ticket-look.tsx is this number: the
+     moved name's own geometry counts it). The photo, its fade and the scroll
+     are untouched: only what is drawn over them moves. */
+  [data-look-theme="pase"] [data-name-scrim] > :first-child { margin-top: -46px; }
+  [data-look-theme="pase"] [data-name-card] { margin-top: -46px; }
+  [data-look-theme="pase"] [data-name-moved] { letter-spacing: -0.015em; }
+  /* TICKET.LOOK.1a — the shade. The photo fades into the page's colour behind
+     the name: one layer of the content panel (the element after the photo's
+     box), over the lower part of the photo and today's fade, under the name,
+     the @handle and the icons. It is the panel's own paint (background:
+     inherit) behind a ramp: clear at 38% of the photo's height, 80% at 68%,
+     whole at 96%. --photo is the photo box's height as EditableProfileView
+     sizes it; the panel starts 2rem above the box's end, and the layer stops
+     there, where the panel's own colour takes over. It scrolls with the panel,
+     so the name, the @handle and the icons keep it behind them. A full-screen
+     page has no panel paint, so no shade. */
+  [data-look-theme="pase"] > [data-testid="hero-sticky"] + div::before {
+    --photo: min(calc(var(--pv-vh, 1dvh) * 50 + 60px), 560px);
+    content: ''; position: absolute; left: 0; right: 0; z-index: 2;
+    top: calc(2rem - 0.62 * var(--photo)); height: calc(0.62 * var(--photo) - 2rem);
+    background: inherit;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.8) calc(0.3 * var(--photo)), #000 calc(0.58 * var(--photo)));
+    mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.8) calc(0.3 * var(--photo)), #000 calc(0.58 * var(--photo)));
+    pointer-events: none;
+  }
+  /* On the shade a default name is the page's text colour (plain white is the
+     stored default, not a pick; a colour the creator picked is inline and
+     stays), and the photo's legibility shadow has nothing left to do: the
+     name loses it, and the @handle takes its halo instead. */
+  [data-look-theme="pase"] > [data-testid="hero-sticky"] + div:not([style*="background: transparent"])
+    :is([data-name-moved], [data-name-scrim] > h1, [data-name-card] input)[style*="; color: rgb(255, 255, 255)"] {
+    color: inherit !important;
+  }
+  [data-look-theme="pase"] > [data-testid="hero-sticky"] + div:not([style*="background: transparent"])
+    :is([data-name-moved], [data-name-scrim] > h1)[style*="rgba(0, 0, 0, 0.65) 0px 1px 2px"] {
+    text-shadow: none !important;
+  }
+  [data-look-theme="pase"] > [data-testid="hero-sticky"] + div:not([style*="background: transparent"])
+    [data-name-scrim] p[style*="rgba(0, 0, 0, 0.65) 0px 1px 2px"] {
+    text-shadow: var(--handle-halo, none) !important;
+  }
+  /* A Ticket page whose plan does not get the theme (a Free owner's visitors):
+     today's buttons, in the theme's bright button colour. Their words take the
+     button's own saved text colour (today's medium button draws them pale). */
+  [data-look-withheld="pase"] .lb-velvet.lb-size-medium :is(.lb-title, .lb-subtitle, .lb-meta) { color: inherit; }
+  [data-look-withheld="pase"] .lb-velvet.lb-size-medium .lb-subtitle { opacity: 0.74; }
+  [data-look-withheld="pase"] .lb-velvet.lb-size-medium .lb-meta { border-color: currentColor; background: none; opacity: 0.74; }
+  /* The @handle: the page font, 8px under the name and 14px above the icons
+     (the header's own two gaps are added to these). */
+  [data-look-theme="pase"] :is([data-name-scrim], [data-name-card]) p {
+    padding: 10px 0 8px;
+    font-family: var(--page-font, inherit) !important; line-height: 18.5px;
+  }
+  [data-look-theme="pase"] :is([data-name-scrim], [data-name-card]) p[style*="font-size: 14px"] { font-size: 14.5px !important; font-weight: 500; }
+  /* It sits above the fade, on the shade: a halo in the page's colour for what
+     of the photo still shows through, unless the creator's Effects or the
+     legibility shadow already gave it one. */
+  [data-look-theme="pase"] :is([data-name-scrim], [data-name-card]) p[style*="text-shadow: none"] { text-shadow: var(--handle-halo, none) !important; }
+  [data-look-theme="pase"] section :is(h2, h3):not(.stubs-heading) {
+    font-family: var(--ticket-title); font-weight: 400;
+    letter-spacing: -0.005em; text-transform: uppercase;
+  }
+  /* The dates start 36px under the stack. */
+  [data-look-theme="pase"] section > .ticket-stubs { padding-top: 24px; }
+
   /* FONTS.MENU.1a — the page font everywhere. EditableProfileView puts
      data-page-font and --page-font on the page wrapper only when
      pageFontEverywhere() says so. The card's three font tokens are re-pointed ON

@@ -24,13 +24,10 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { PNG } from 'pngjs';
-import { test, expect, type Page, type Route } from './fixtures';
-import { TEST_HANDLE } from './helpers/auth';
+import { test, expect, type Page } from './fixtures';
+import { FIXTURE, PHOTO, clone, STORED_HEADER, lookHarness, panel, toast, panelSettled, sized, contrastOf, type Row, type FixtureBlock } from './helpers/look-harness';
 import { buildPremiumThemeJson, premiumExampleById, premiumThemeById } from '../src/lib/premium-themes';
 
-type Row = Record<string, any>;
-interface FixtureBlock { type: string; title?: unknown; items?: Row[] }
 interface Pin {
   blocks: FixtureBlock[];
   /** The owner's plan as the editor reads it: an answer, no answer yet, or a failed read. */
@@ -47,19 +44,11 @@ interface Pin {
   theme?: Row;
 }
 
-const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-const FIXTURE = 'https://fixture.titilinks.test';
-const PHOTO = `${FIXTURE}/photo.webp`;
 // A dark photo (a blue-grey room) and a light one (a pale studio floor behind the name).
 const PHOTOS = {
   dark: fs.readFileSync(path.resolve(process.cwd(), 'src/assets/demo-media.webp')),
   light: fs.readFileSync(path.resolve(process.cwd(), 'src/assets/demo-photo-1.webp')),
 };
-const MODE = '00000000-0000-4000-8000-0000000000a1';
-const STAMP = { created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' };
-const NOW = new Date('2026-03-01T12:00:00Z');
-const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 const POSTER = premiumThemeById('cartel')!;
 
 // The four examples, written out: [tint, ink] as the browser reports them.
@@ -79,10 +68,6 @@ const OPTIONS = {
 
 /** What the app stores for a page nobody has styled: the Design editor's defaults
  *  and the Name hub's stored defaults (a white name, the #ffffff99 handle). */
-const STORED_HEADER = {
-  nameSize: 28, handleSize: 14, nameColor: '#ffffff', handleColor: '#ffffff99', nameOffset: 0,
-  iconsOffset: 0, namePadTop: 0, namePadBottom: 0, iconsPaddingY: 8, iconSize: 'medium', nameHandleGap: 2,
-};
 /** The page before any premium theme: dark, gold buttons, a short line and a look of its own. */
 function savedTheme(raw: unknown, pin: Pin) {
   if (pin.theme) return clone(pin.theme);
@@ -109,174 +94,7 @@ function savedTheme(raw: unknown, pin: Pin) {
   }
   return built;
 }
-async function rewriteRows(route: Route, fn: (row: Row) => Row) {
-  const res = await route.fetch();
-  const body = await res.json();
-  const one = (r: any) => (r && typeof r === 'object' && 'theme_json' in r ? fn(r) : r);
-  await route.fulfill({ response: res, body: JSON.stringify(Array.isArray(body) ? body.map(one) : one(body)) });
-}
-
-/** One captured save, in the order the browser sent them. */
-interface Sent { method: string; table: string; id: string | null; body: any }
-interface World { blocks: Row[]; items: Row[]; sent: Sent[] }
-
-/** Answers the page's modes, blocks and items, and takes their writes. */
-async function serve(page: Page, pin: Pin): Promise<World> {
-  // The editor adds any default block a page lacks; hidden ones keep it from trying.
-  const missing = ['primary_cta', 'product_cards', 'social_links', 'links', 'gallery'].filter((type) => !pin.blocks.some((b) => b.type === type));
-  const all = [...pin.blocks, ...missing.map((type): FixtureBlock => ({ type }))];
-  const world: World = { sent: [], items: [], blocks: all.map((b, i) => ({
-    id: uuid(100 * (i + 1)), mode_id: MODE, type: b.type, is_enabled: i < pin.blocks.length, order_index: i, ...STAMP,
-    title: b.title == null || typeof b.title === 'string' ? b.title ?? null : JSON.stringify(b.title),
-  })) };
-  world.items = pin.blocks.flatMap((b, i) => (b.items ?? []).map((item, k) => ({
-    id: uuid(100 * (i + 1) + k + 1), block_id: world.blocks[i].id, order_index: k, label: '', subtitle: null, url: `${FIXTURE}/${i}-${k}`,
-    image_url: null, size: null, badge: null, bg_color: null, title_color: null, style_json: null, is_adult: false, cta_label: null,
-    price: null, compare_at_price: null, currency: null, starts_at: null, ends_at: null, archived_at: null, ...STAMP, ...item,
-  })));
-  await page.route(`${FIXTURE}/**`, (route) => (route.request().url().endsWith('/photo.webp')
-    ? route.fulfill({ contentType: 'image/webp', headers: { 'access-control-allow-origin': '*' }, body: PHOTOS[pin.photo ?? 'dark'] })
-    : route.fulfill({ contentType: 'text/html', body: '<title>destination</title>' })));
-  await page.route((u) => u.pathname === '/rest/v1/modes', (route) => {
-    if (route.request().method() === 'GET') return route.fulfill({ json: [{ id: MODE, page_id: MODE, type: 'page1', sticky_cta_enabled: false, ...STAMP }] });
-    world.sent.push({ method: route.request().method(), table: 'modes', id: null, body: route.request().postDataJSON() });
-    return route.fulfill({ status: 204, body: '' });
-  });
-  for (const table of ['blocks', 'block_items'] as const) {
-    await page.route((u) => u.pathname === `/rest/v1/${table}`, (route) => {
-      const req = route.request();
-      const rows = table === 'blocks' ? world.blocks : world.items;
-      const query = new URL(req.url()).searchParams;
-      // (is_enabled is the public page's filter: a hidden block is not served to it.)
-      const wants = (row: Row) => ['id', 'type', 'block_id', 'mode_id', 'is_enabled'].every((key) => !query.get(key) || !(key in row) || query.get(key)!.includes(String(row[key])));
-      const single = /pgrst\.object/.test(req.headers().accept ?? '');
-      if (!MUTATING.has(req.method())) {
-        const found = rows.filter(wants).sort((a, b) => a.order_index - b.order_index);
-        return route.fulfill({ json: single ? found[0] : found });
-      }
-      const body = req.method() === 'DELETE' ? null : req.postDataJSON();
-      world.sent.push({ method: req.method(), table, id: query.get('id')?.replace(/^eq\./, '') ?? null, body });
-      let touched: Row[] = [];
-      if (req.method() === 'PATCH') { touched = rows.filter(wants); touched.forEach((row) => Object.assign(row, body)); }
-      if (req.method() === 'POST') {
-        touched = [body].flat().map((row: Row, i: number) => ({ id: uuid(9000 + rows.length + i), ...STAMP, ...row }));
-        rows.push(...touched);
-      }
-      if (req.method() === 'DELETE') rows.splice(0, rows.length, ...rows.filter((row) => !wants(row)));
-      return route.fulfill({ status: req.method() === 'POST' ? 201 : 200, json: single ? touched[0] : touched });
-    });
-  }
-  return world;
-}
-
-const settled = (page: Page) =>
-  page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
-async function prepare(page: Page, pin: Pin) {
-  await page.unrouteAll({ behavior: 'ignoreErrors' });
-  await page.clock.setFixedTime(NOW);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.addInitScript((l) => localStorage.setItem('titilinks-language', l), pin.lang ?? 'en');
-}
-const rowsOf = (row: Row, theme: unknown) => ({
-  ...row,
-  ...('display_name' in row ? { display_name: 'Your Name' } : {}),
-  ...('handle' in row ? { handle: 'username' } : {}),
-  ...('avatar_url' in row ? { avatar_url: PHOTO } : {}),
-  ...('avatar_original_url' in row ? { avatar_original_url: null } : {}),
-  theme_json: theme,
-});
-
-/** The public page, read pinned. Every mutation is aborted. */
-async function openPublic(page: Page, pin: Pin) {
-  await prepare(page, pin);
-  await page.route('**/*.supabase.co/**', async (route) => {
-    const req = route.request();
-    if (!MUTATING.has(req.method()) || req.url().includes('/rest/v1/rpc/get_public_')) return route.fallback();
-    return route.abort('blockedbyclient');
-  });
-  await page.route('**/rest/v1/rpc/track_event*', (route) => route.fulfill({ status: 204, body: '' }));
-  const plan = pin.plan === 'free' ? 'free' : 'pro';
-  await page.route('**/rest/v1/rpc/get_public_page_branding*', (route) => route.fulfill({ json: [{ plan, show_badge: true, referral_code: null }] }));
-  await page.route('**/rest/v1/rpc/get_public_page_plan*', (route) => route.fulfill({ json: plan }));
-  await page.route('**/rest/v1/pages_public*', async (route) => {
-    if (route.request().method() !== 'GET' || !route.request().url().includes('handle=eq.')) return route.fallback();
-    return rewriteRows(route, (row) => rowsOf(row, savedTheme(row.theme_json, pin)));
-  });
-  await serve(page, pin);
-  await page.goto(`/${TEST_HANDLE}`);
-  await expect(page.locator('[data-name-scrim] h1, [data-name-moved]').first()).toBeVisible({ timeout: 30_000 });
-  const wanted = pin.blocks.filter((b) => b.type !== 'social_links').length;
-  await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('section')].filter((s) => s.getBoundingClientRect().height > 0).length), { timeout: 20_000 })
-    .toBeGreaterThanOrEqual(wanted);
-  await page.evaluate(() => Promise.race([
-    Promise.all([...document.images].filter((i) => i.getBoundingClientRect().width > 0 && !i.complete).map((i) => new Promise((r) => { i.onload = i.onerror = r; }))),
-    new Promise((r) => setTimeout(r, 6000)),
-  ]));
-  await settled(page);
-  await page.waitForTimeout(900);
-}
-
-interface Canvas extends World {
-  /** The theme the page had when the editor first read it. */
-  raw: () => Row;
-  /** EVERY mutating request the browser sent to the backend, mocked or not, in order. */
-  wire: string[];
-  /** How many times the owner's plan was asked for. */
-  planReads: () => number;
-  checkouts: () => number;
-}
-async function openCanvas(page: Page, pin: Pin, query = ''): Promise<Canvas> {
-  let theme: any;
-  let raw: any;
-  let planReads = 0;
-  let checkouts = 0;
-  const wire: string[] = [];
-  await prepare(page, pin);
-  page.on('request', (req) => {
-    const url = new URL(req.url());
-    if (!MUTATING.has(req.method()) || !/\.supabase\.co$/.test(url.hostname) || url.pathname.startsWith('/auth/v1/token')) return;
-    wire.push(`${req.method()} ${url.pathname}`);
-  });
-  await page.route('**/functions/v1/create-checkout-session*', (route) => { checkouts += 1; return route.abort('blockedbyclient'); });
-  await page.route('**/rest/v1/rpc/set_my_language*', (route) => route.fulfill({ status: 204, body: '' }));
-  await page.route('**/rest/v1/profiles*', async (route) => {
-    const req = route.request();
-    if (req.method() !== 'GET' || !/select=plan(\b|&|$)/.test(req.url())) return route.fallback();
-    planReads += 1;
-    if (pin.plan === 'loading') return; // never answered: the read stays in flight
-    if (pin.plan === 'error') return route.fulfill({ status: 500, json: { message: 'the plan read failed' } });
-    return route.fulfill({ json: { plan: pin.plan === 'free' ? 'free' : 'pro', show_badge: true, referral_code: null } });
-  });
-  await page.route((url) => url.pathname === '/rest/v1/pages', async (route) => {
-    const req = route.request();
-    if (req.method() !== 'GET') {
-      const body = req.postDataJSON();
-      world.sent.push({ method: req.method(), table: 'pages', id: new URL(req.url()).searchParams.get('id')?.replace(/^eq\./, '') ?? null, body });
-      if (body?.theme_json) theme = body.theme_json;
-      return route.fulfill({ status: 204, body: '' });
-    }
-    return rewriteRows(route, (row) => {
-      if (!theme) { theme = savedTheme(row.theme_json, pin); raw = clone(theme); }
-      return rowsOf(row, theme);
-    });
-  });
-  const world = await serve(page, pin);
-  // The snapshot store: captured in the same list, so the order across tables is one order.
-  await page.route('**/rest/v1/profile_snapshots*', (route) => {
-    const req = route.request();
-    if (req.method() === 'HEAD') return route.fulfill({ status: 200, headers: { 'content-range': '*/0' }, body: '' });
-    if (req.method() === 'GET') return route.fulfill({ json: [] });
-    const body = req.method() === 'DELETE' ? null : req.postDataJSON();
-    world.sent.push({ method: req.method(), table: 'profile_snapshots', id: null, body });
-    const row = { id: uuid(7001), ...STAMP, ...(body ?? {}) };
-    return route.fulfill({ status: req.method() === 'POST' ? 201 : 200, json: /pgrst\.object/.test(req.headers().accept ?? '') ? row : [row] });
-  });
-  await page.goto(`/dashboard/editor${query}`);
-  await expect(page.locator('input[placeholder^="@"], [data-name-moved]').filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
-  await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => {});
-  await settled(page);
-  return Object.assign(world, { wire, raw: () => raw, planReads: () => planReads, checkouts: () => checkouts });
-}
+const { openPublic, openCanvas } = lookHarness<Pin>({ savedTheme, photo: (pin) => PHOTOS[pin.photo ?? 'dark'] });
 
 // ── The page ────────────────────────────────────────────────────────────────
 const blocks = (): FixtureBlock[] => [
@@ -296,14 +114,7 @@ const blocks = (): FixtureBlock[] => [
 const page0 = (more: Partial<Pin> = {}): Pin => ({ blocks: blocks(), ...more });
 
 // ── Reading the screen ──────────────────────────────────────────────────────
-const panel = (page: Page) => page.locator('.fixed.top-16');
-const toast = (page: Page) => page.locator('[data-sonner-toast]');
-const panelSettled = async (page: Page) => {
-  await expect(panel(page)).toBeVisible();
-  await expect.poll(() => panel(page).evaluate((el) => getComputedStyle(el).transform)).toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
-};
 const phone = (page: Page, width: number) => page.setViewportSize({ width, height: width === 360 ? 780 : width === 430 ? 932 : 844 });
-const sized = (page: Page, width: number) => (width === 1440 ? page.setViewportSize({ width, height: 900 }) : phone(page, width));
 const bar = (page: Page) => page.getByTestId('premium-tryon-bar').filter({ visible: true });
 const action = (page: Page, where: ReturnType<typeof panel>) => where.getByTestId('premium-action');
 
@@ -430,49 +241,6 @@ const screen = (page: Page) => panel(page).evaluate((root) => {
   };
 });
 
-const lum = ([r, g, b]: number[]) => {
-  const f = (v: number) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
-  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-};
-const ratio = (a: number[], b: number[]) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
-/**
- * A text's contrast against the pixels behind it, measured from two screenshots:
- * the page as it is, and the page with that text's glyphs left unfilled (its
- * shadow, and everything under it, still painted). A glyph pixel is one the fill
- * took to the text's whole colour; each is compared with the pixel behind it.
- * Returns the WORST such pixel, the 5th-percentile one, and how many were measured.
- */
-async function contrastOf(page: Page, selector: string) {
-  const el = page.locator(selector).filter({ visible: true }).first();
-  const info = await el.evaluate((n) => {
-    const range = document.createRange();
-    range.selectNodeContents(n);
-    const r = range.getBoundingClientRect();
-    return { x: r.left, y: r.top, w: r.width, h: r.height, color: getComputedStyle(n).color };
-  });
-  const shot = async () => PNG.sync.read(await page.screenshot({ scale: 'css', animations: 'disabled', caret: 'hide' }));
-  const filled = await shot();
-  await el.evaluate((n) => { (n as HTMLElement).style.setProperty('-webkit-text-fill-color', 'transparent', 'important'); });
-  const behind = await shot();
-  await el.evaluate((n) => { (n as HTMLElement).style.removeProperty('-webkit-text-fill-color'); });
-  const [tr, tg, tb, ta = 1] = info.color.match(/[\d.]+/g)!.map(Number);
-  const ratios: number[] = [];
-  for (let y = Math.max(0, Math.floor(info.y)); y < Math.min(filled.height, Math.ceil(info.y + info.h)); y++) {
-    for (let x = Math.max(0, Math.floor(info.x)); x < Math.min(filled.width, Math.ceil(info.x + info.w)); x++) {
-      const i = (y * filled.width + x) * 4;
-      const A = [filled.data[i], filled.data[i + 1], filled.data[i + 2]];
-      const B = [behind.data[i], behind.data[i + 1], behind.data[i + 2]];
-      const whole = [tr, tg, tb].map((c, k) => c * ta + B[k] * (1 - ta));
-      if (!A.every((v, k) => Math.abs(v - whole[k]) <= 6)) continue;
-      // A pixel the fill did not change is a glyph pixel only if the text has the background's own colour.
-      if (A.every((v, k) => v === B[k]) && ratio([tr, tg, tb], B) > 1.05) continue;
-      ratios.push(ratio(A, B));
-    }
-  }
-  ratios.sort((a, b) => a - b);
-  return { color: info.color, pixels: ratios.length, worst: +(ratios[0] ?? 0).toFixed(2), p05: +(ratios[Math.floor(ratios.length * 0.05)] ?? 0).toFixed(2) };
-}
-
 test.describe.configure({ timeout: 180_000 });
 test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
 
@@ -499,7 +267,7 @@ for (const lang of ['en', 'es'] as const) {
       expect(tabs.map((tab) => tab.text)).toEqual([...W.tabs]);
       expect(tabs.every((tab) => tab.sameControl && !tab.pill && Math.abs(tab.height - tabs[0].height) < 0.5 && Math.abs(tab.top - tabs[0].top) < 0.5)).toBe(true);
 
-      // 3.2 Its body: no category chips, two cards a row at every width; Poster, then Sheet (SHEET.LOOK.1).
+      // 3.2 Its body: no category chips, two cards a row at every width; Poster, Sheet (SHEET.LOOK.1), then Ticket (TICKET.LOOK.1).
       await panel(page).getByTestId('gallery-tab-premium').click();
       const grid = panel(page).getByTestId('premium-grid');
       await expect(grid).toBeVisible();
@@ -508,7 +276,7 @@ for (const lang of ['en', 'es'] as const) {
         columns: getComputedStyle(el).gridTemplateColumns.split(' ').length, cards: el.children.length,
         before: el.previousElementSibling?.querySelector('[data-testid^="gallery-tab-"]') ? 'tabs' : el.previousElementSibling?.tagName,
       }));
-      expect(body).toEqual({ columns: 2, cards: 2, before: 'tabs' });
+      expect(body).toEqual({ columns: 2, cards: 3, before: 'tabs' });
 
       // 3.3 The card: ONE button — the Musician picture in the viewer's language (9:16), "Poster",
       // a chevron at the end of the same row, one truncated line. No pill on Pro, no Apply of its own.
@@ -1045,7 +813,7 @@ const solid = (hex: string) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i
 
 for (const lang of ['en', 'es'] as const) {
   for (const width of [360, 390, 1440]) {
-    test(`${lang} ${width}: the Premium tab shows two cards — Poster, then Sheet — and the Sheet screen has its four examples`, async ({ page }) => {
+    test(`${lang} ${width}: the Premium tab shows three cards — Poster and Sheet in the first row, Ticket under Poster — and the Sheet screen has its four examples`, async ({ page }) => {
       const W = WORDS[lang];
       const S = SHEET_WORDS[lang];
       await sized(page, width);
@@ -1055,11 +823,14 @@ for (const lang of ['en', 'es'] as const) {
       await panel(page).getByTestId('gallery-tab-premium').click();
       const grid = panel(page).getByTestId('premium-grid');
       await expect(grid).toBeVisible();
-      // Two cards in one row, Poster first, the same size.
-      const cards = await grid.evaluate((el) => [...el.children].map((c) => { const r = c.getBoundingClientRect(); return { id: c.getAttribute('data-testid'), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), right: r.right, grid: el.getBoundingClientRect().right }; }));
-      expect(cards.map((c) => c.id)).toEqual(['premium-card-cartel', 'premium-card-hoja']);
+      // Two cards a row, Poster first, all the same size; the third starts the second row.
+      const cards = await grid.evaluate((el) => [...el.children].map((c) => { const r = c.getBoundingClientRect(); return { id: c.getAttribute('data-testid'), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), left: r.left, right: r.right, grid: el.getBoundingClientRect().right }; }));
+      expect(cards.map((c) => c.id)).toEqual(['premium-card-cartel', 'premium-card-hoja', 'premium-card-pase']);
       expect([cards[0].top, cards[0].width, cards[0].height]).toEqual([cards[1].top, cards[1].width, cards[1].height]);
       expect(cards[1].right).toBeLessThanOrEqual(cards[1].grid + 0.5);
+      expect([cards[2].width, cards[2].height]).toEqual([cards[0].width, cards[0].height]);
+      expect(cards[2].top).toBeGreaterThanOrEqual(cards[0].top + cards[0].height);
+      expect(Math.abs(cards[2].left - cards[0].left)).toBeLessThanOrEqual(0.5);
 
       // The Sheet card: the Creator picture in the viewer's language, its name, a chevron, one line.
       const card = panel(page).getByTestId('premium-card-hoja');
@@ -1098,7 +869,7 @@ for (const lang of ['en', 'es'] as const) {
         expect(s.large.src).toMatch(new RegExp(`sheet-${id}-${lang}[-.\\w]*\\.webp`));
         expect(s.examples.filter((e) => e.pressed === 'true').map((e) => e.id)).toEqual([id]);
       }
-      // Back: the gallery, on the Premium tab, both cards still there. Looking sent nothing.
+      // Back: the gallery, on the Premium tab, the cards still there. Looking sent nothing.
       await panel(page).getByTestId('premium-screen-back').click();
       await expect(panel(page).getByTestId('premium-card-hoja')).toBeVisible();
       await expect(panel(page).getByTestId('premium-card-cartel')).toBeVisible();
@@ -1190,6 +961,208 @@ test('Sheet on a Free plan: the card and the screen open, the action is Upgrade,
   await panel(page).getByTestId('premium-preview').click();
   await expect(bar(page)).toBeVisible();
   await expect.poll(async () => (await sheetView(page)).theme, { timeout: 15_000 }).toBe('hoja');
+  expect(canvas.sent).toEqual([]);
+  expect(canvas.checkouts()).toBe(0);
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+// TICKET.LOOK.1 — the third card: Ticket. The same tab, screen, try-on and Apply.
+// ════════════════════════════════════════════════════════════════════════════
+const TICKET = premiumThemeById('pase')!;
+// Page, text, accent, the text on the accent, and the first stack colour, as the brief gives them.
+const TICKETS = {
+  coach: ['#000000', '#FFFFFF', '#D8FF3D', '#0A0A0A', '#2459F5'],
+  musician: ['#000000', '#FFFFFF', '#FFD60A', '#0A0A0A', '#FF4B33'],
+  shop: ['#F4F1EA', '#0A0A0A', '#17362B', '#FFFFFF', '#E9B44C'],
+  creator: ['#000000', '#FFFFFF', '#FFC9DC', '#0A0A0A', '#F2F2F4'],
+} as const;
+type TicketId = keyof typeof TICKETS;
+const TICKET_IDS = Object.keys(TICKETS) as TicketId[];
+const TICKET_WORDS = {
+  en: {
+    name: 'Ticket', desc: 'Links as a stack of passes', names: { coach: 'Coach', musician: 'Musician', shop: 'Shop', creator: 'Creator' },
+    trying: 'Trying Ticket on your page. Nothing is saved yet.', applied: 'Ticket applied — backup saved in Snapshots', backup: 'Before template: Ticket',
+  },
+  es: {
+    name: 'Pase', desc: 'Tus enlaces como una pila de pases', names: { coach: 'Coach', musician: 'Músico', shop: 'Tienda', creator: 'Creadora' },
+    trying: 'Probando Pase en tu página. Aún no se guarda nada.', applied: 'Se aplicó Pase — copia de seguridad guardada en Instantáneas', backup: 'Antes de la plantilla: Pase',
+  },
+} as const;
+async function openTicket(page: Page, lang: Lang) {
+  await openGallery(page, lang);
+  await panel(page).getByTestId('gallery-tab-premium').click();
+  await panel(page).getByTestId('premium-card-pase').click();
+  await expect(panel(page).getByTestId('premium-theme-screen')).toBeVisible();
+  await expect.poll(() => panel(page).getByTestId('premium-large-picture').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(480);
+  await panelSettled(page);
+}
+/** The page as a Ticket: read from the canvas or the visitor view, never from the hub's panel. */
+const ticketView = (page: Page) => page.evaluate(() => {
+  const shown = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)].filter((n) => n.getBoundingClientRect().width > 0 && !n.closest('.fixed.top-16'));
+  const name = shown('[data-name-moved]')[0];
+  const stack = shown('.pass-stack')[0];
+  const passes = shown('.pass');
+  const ring = shown('.icon-outlined')[0];
+  return {
+    theme: shown('[data-look-theme]')[0]?.getAttribute('data-look-theme') ?? null,
+    name: name ? { color: getComputedStyle(name).color, align: getComputedStyle(name).textAlign, family: getComputedStyle(name).fontFamily, caps: getComputedStyle(name).textTransform } : null,
+    outlined: shown('a.icon-outlined, button.icon-outlined, .icon-outlined').filter((n) => n.querySelector('svg, img')).length, ring: ring ? getComputedStyle(ring).borderTopColor : null,
+    palette: stack?.getAttribute('data-pass-stack') ?? null, passes: passes.map((n) => getComputedStyle(n).backgroundColor),
+    button: shown('.pass-main .pass-button')[0] ? [getComputedStyle(shown('.pass-main .pass-button')[0]).backgroundColor, getComputedStyle(shown('.pass-main .pass-button')[0]).color] : null,
+    wallets: shown('[data-link-style="wallet"]').length, numbered: shown('[data-link-style="index"]').length, lists: shown('[data-link-style="grouped"]').length,
+    stubs: shown('[data-stub]').length, cut: shown('.stub-date')[0] ? getComputedStyle(shown('.stub-date')[0]).borderRightColor : null,
+    events: shown('[data-testid="events-block"]').length,
+    editing: shown('input[placeholder^="@"]').length > 0,
+    sideScroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  };
+});
+const dye = (hex: string, alpha: number) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')}, ${alpha})`;
+
+for (const [lang, width] of [['en', 390], ['en', 1440], ['es', 360]] as const) {
+  test(`${lang} ${width}: the Ticket card — its picture, name and line — and the Ticket screen with its four examples`, async ({ page }) => {
+    const W = WORDS[lang];
+    const T = TICKET_WORDS[lang];
+    await sized(page, width);
+    const canvas = await openCanvas(page, page0({ lang }));
+    const mark = canvas.wire.length;
+    await openGallery(page, lang);
+    await panel(page).getByTestId('gallery-tab-premium').click();
+    // The Ticket card: the Coach picture in the viewer's language, its name, a chevron, one line that is not cut.
+    const card = panel(page).getByTestId('premium-card-pase');
+    await card.scrollIntoViewIfNeeded();
+    await expect.poll(() => card.locator('img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(480);
+    const c = await card.evaluate((el) => {
+      const img = el.querySelector('img')!;
+      const [row, line] = [...el.querySelectorAll(':scope > span > span')] as HTMLElement[];
+      const r = el.getBoundingClientRect();
+      const box = el.closest('.fixed.top-16')!.getBoundingClientRect();
+      return { tag: el.tagName, src: img.currentSrc || img.src, natural: [img.naturalWidth, img.naturalHeight], name: row.querySelector('span')!.textContent, chevronLast: row.lastElementChild === row.querySelector('svg'), pill: !!el.querySelector('[data-testid="plan-lock-tag"]'), line: line.textContent, inside: r.left >= box.left - 0.5 && r.right <= box.right + 0.5 };
+    });
+    expect(c.src).toMatch(new RegExp(`ticket-coach-${lang}[-.\\w]*\\.webp`));
+    expect(c).toMatchObject({ tag: 'BUTTON', natural: [480, 854], name: T.name, chevronLast: true, pill: false, line: T.desc, inside: true });
+
+    // The Ticket screen: its name, Coach large on opening, the four examples in one row.
+    await card.click();
+    await expect(panel(page).getByTestId('premium-theme-screen')).toBeVisible();
+    await expect.poll(() => panel(page).locator('[data-testid^="premium-example-"] img').evaluateAll((imgs) => imgs.every((img) => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth === 480))).toBe(true);
+    let s = await screen(page);
+    expect(s.title).toBe(T.name);
+    expect(s.large.example).toBe('coach');
+    expect(s.large.src).toMatch(new RegExp(`ticket-coach-${lang}[-.\\w]*\\.webp`));
+    expect([s.large.box.width, s.large.box.height]).toEqual([218, 392]);
+    expect(s.examples.map((e) => e.id)).toEqual(TICKET_IDS);
+    expect(s.examples.map((e) => e.name)).toEqual(TICKET_IDS.map((id) => T.names[id]));
+    expect(new Set(s.examples.map((e) => Math.round(e.box.top)))).toHaveProperty('size', 1);
+    expect(s.examples.every((e) => !e.cut)).toBe(true);
+    expect(s.examples.map((e) => e.src.match(/ticket-(\w+)-(en|es)/)?.slice(1, 3))).toEqual(TICKET_IDS.map((id) => [id, lang]));
+    expect(s.overflow).toBeLessThanOrEqual(0);
+    expect(s.widest).toBeLessThanOrEqual(s.panel.right + 0.5);
+    expect(s.preview).toBe(W.preview);
+    expect(s.action).toMatchObject({ text: W.apply, kind: 'apply', disabled: false, lock: false });
+    // Each example: selected, and large.
+    for (const id of ['musician', 'shop', 'creator'] as const) {
+      await panel(page).getByTestId(`premium-example-${id}`).click();
+      await expect(panel(page).getByTestId('premium-large-picture')).toHaveAttribute('data-example', id);
+      s = await screen(page);
+      expect(s.large.src).toMatch(new RegExp(`ticket-${id}-${lang}[-.\\w]*\\.webp`));
+      expect(s.examples.filter((e) => e.pressed === 'true').map((e) => e.id)).toEqual([id]);
+    }
+    // Back: the gallery, on the Premium tab, the three cards still there. Looking sent nothing.
+    await panel(page).getByTestId('premium-screen-back').click();
+    for (const id of ['cartel', 'hoja', 'pase']) await expect(panel(page).getByTestId(`premium-card-${id}`)).toHaveCount(1);
+    expect(canvas.wire.slice(mark)).toEqual([]);
+    expect(canvas.sent).toEqual([]);
+  });
+}
+
+for (const lang of ['en', 'es'] as const) {
+  test(`${lang}: Ticket — Preview puts it on the creator's own page and sends nothing; Apply saves the backup, ONE theme write, then the links block and the events block`, async ({ page }) => {
+    const T = TICKET_WORDS[lang];
+    const [bgHex, textHex, accentHex, onAccentHex, firstHex] = TICKETS.shop;
+    await sized(page, lang === 'en' ? 390 : 1440);
+    const canvas = await openCanvas(page, page0({ lang }));
+    const mark = canvas.wire.length;
+    expect(await ticketView(page)).toMatchObject({ theme: null, name: null, outlined: 0, passes: [], stubs: 0, editing: true });
+
+    await openTicket(page, lang);
+    await panel(page).getByTestId('premium-example-shop').click();
+    await panel(page).getByTestId('premium-preview').click();
+    await expect(panel(page)).toHaveCount(0, { timeout: 15_000 });
+    await expect(bar(page)).toBeVisible();
+    // The visitor view of the creator's own page as a Ticket in the example's colours:
+    // the name on the photo, ringed icons, the stack of passes, the dates as stubs.
+    await expect.poll(async () => (await ticketView(page)).theme, { timeout: 15_000 }).toBe('pase');
+    await expect.poll(async () => (await ticketView(page)).stubs).toBe(2);
+    const tried = await ticketView(page);
+    expect(tried).toMatchObject({
+      editing: false, outlined: 4, ring: dye(textHex, 0.34), palette: 'shop', passes: [css(accentHex), css(firstHex), css(TICKET.examples[2].stack![1])],
+      button: [css(onAccentHex), css(accentHex)], wallets: 1, numbered: 0, lists: 0, events: 1, cut: css(bgHex),
+    });
+    expect(tried.name).toMatchObject({ align: 'left', caps: 'uppercase' });
+    expect(tried.name!.family).toMatch(/Archivo Black/);
+    await expect(bar(page)).toContainText(T.trying);
+    expect(canvas.wire.slice(mark)).toEqual([]);
+    expect(canvas.sent).toEqual([]);
+
+    // Apply, from the bar.
+    await bar(page).getByTestId('premium-action').click();
+    await expect(toast(page).filter({ hasText: T.applied })).toBeVisible({ timeout: 20_000 });
+    await expect(bar(page)).toHaveCount(0);
+    await expect.poll(async () => { const v = await ticketView(page); return [v.theme, v.editing]; }, { timeout: 20_000 }).toEqual(['pase', true]);
+    // The order, across every table: the backup, ONE theme write, then the two block titles.
+    expect(canvas.sent.map((s) => `${s.method} ${s.table}`)).toEqual(['POST profile_snapshots', 'PATCH pages', 'PATCH blocks', 'PATCH blocks']);
+    expect(canvas.wire.slice(mark)).toEqual(['POST /rest/v1/profile_snapshots', 'PATCH /rest/v1/pages', 'PATCH /rest/v1/blocks', 'PATCH /rest/v1/blocks']);
+    const [snapshot, themeWrite, ...titles] = canvas.sent;
+    const raw = canvas.raw();
+    expect(snapshot.body).toMatchObject({ name: T.backup, kind: 'auto' });
+    expect(snapshot.body.payload.theme_json).toEqual(raw);
+    // The theme, by value: what the registry builds, and written out.
+    const written = themeWrite.body.theme_json;
+    expect(Object.keys(themeWrite.body)).toEqual(['theme_json']);
+    expect(written).toEqual(buildPremiumThemeJson(raw, TICKET, premiumExampleById(TICKET, 'shop'), 'page1'));
+    // (The example is remembered by its id. The short line is kept and not shown.)
+    expect(written.look).toEqual({ v: 1, theme: 'pase', palette: 'shop', options: { namePlacement: 'photo', nameAlign: 'left', nameScale: 'poster', lettering: 'caps', iconsStyle: 'outlined', iconsAlign: 'left', roleText: 'Your City' } });
+    expect(written.typography).toEqual({ font: 'space', text_color: textHex, display_font: 'archivo', font_everywhere: true });
+    expect(written.background).toEqual({ ...raw.background, type: 'solid', solid_color: bgHex, gradient_css: '', image_url: '', source: null });
+    expect(written.buttons).toEqual({ ...raw.buttons, fill_color: accentHex, text_color: onAccentHex });
+    expect(written.pages).toEqual({ ...raw.pages, page1: { ...raw.pages.page1, style: 'hero' } });
+    const rest = (t: Row) => Object.fromEntries(Object.entries(t).filter(([k]) => !['look', 'typography', 'background', 'buttons', 'pages'].includes(k)));
+    expect(rest(written)).toEqual(rest(raw));
+    const links = canvas.blocks.find((b) => b.type === 'links' && b.is_enabled)!;
+    const events = canvas.blocks.find((b) => b.type === 'events' && b.is_enabled)!;
+    expect(Object.fromEntries(titles.map((t) => [t.id, t.body]))).toEqual({
+      [links.id]: { title: JSON.stringify({ heading: 'My links', display: 'wallet' }) },
+      [events.id]: { title: JSON.stringify({ cleanupDays: 30, display: 'stub' }) },
+    });
+    expect(canvas.checkouts()).toBe(0);
+
+    // What Apply sent, read back by a visitor: the Ticket page in the example's colours.
+    const blocksNow = blocks().map((b) => ({ ...b, title: canvas.blocks.find((row) => row.type === b.type)!.title }));
+    await sized(page, 390);
+    await openPublic(page, { blocks: blocksNow, theme: written, plan: 'pro' });
+    expect(await ticketView(page)).toMatchObject({ theme: 'pase', outlined: 4, palette: 'shop', passes: [css(accentHex), css(firstHex), css(TICKET.examples[2].stack![1])], stubs: 2, cut: css(bgHex), sideScroll: 0 });
+    // …and by a Free owner's visitor: today's hero page, no theme, no stack, no stubs.
+    await openPublic(page, { blocks: blocksNow, theme: written, plan: 'free' });
+    expect(await ticketView(page)).toMatchObject({ theme: null, name: null, outlined: 0, passes: [], wallets: 0, stubs: 0, events: 1, sideScroll: 0 });
+  });
+}
+
+test('Ticket on a Free plan: the card and the screen open, the action is Upgrade, and nothing is saved', async ({ page }) => {
+  await sized(page, 390);
+  const canvas = await openCanvas(page, page0({ plan: 'free' }));
+  await openGallery(page, 'en');
+  await panel(page).getByTestId('gallery-tab-premium').click();
+  await expect(panel(page).getByTestId('premium-card-pase').getByTestId('plan-lock-tag')).toHaveCount(1);
+  await panel(page).getByTestId('premium-card-pase').click();
+  await expect(panel(page).getByTestId('premium-theme-screen')).toBeVisible();
+  const s = await screen(page);
+  expect(s.title).toBe('Ticket');
+  expect(s.action).toMatchObject({ text: WORDS.en.upgrade, kind: 'upgrade' });
+  // The try-on is free to look at: the creator's own page as a Ticket.
+  await panel(page).getByTestId('premium-preview').click();
+  await expect(bar(page)).toBeVisible();
+  await expect.poll(async () => (await ticketView(page)).theme, { timeout: 15_000 }).toBe('pase');
+  expect((await ticketView(page)).passes).toHaveLength(3);
   expect(canvas.sent).toEqual([]);
   expect(canvas.checkouts()).toBe(0);
 });

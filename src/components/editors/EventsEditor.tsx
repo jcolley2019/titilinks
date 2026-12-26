@@ -302,6 +302,11 @@ export function EventsEditor({ blockId, open, onOpenChange, onSave, panelMode, o
   // and written exactly like the heading.
   const [label, setLabel] = useState('');
   const listLocked = planLock.lookLocked('eventsDisplay', 'ledger');
+  // TICKET.LOOK.1 — Ticket stubs, locked like the Dates list.
+  const stubsLocked = planLock.lookLocked('eventsDisplay', 'stub');
+  /** A look the plan lacks and the block is not already saved with: its upsell. */
+  const lockedLook = (look: EventsDisplay) =>
+    look === savedLook.display ? null : look === 'ledger' && listLocked ? 'posterPieces' as const : look === 'stub' && stubsLocked ? 'ticketStubs' as const : null;
   /** The parts of the look that differ from what is saved: all Save writes. */
   const lookChange = {
     ...(display !== savedLook.display ? { display } : {}),
@@ -311,8 +316,9 @@ export function EventsEditor({ blockId, open, onOpenChange, onSave, panelMode, o
   const lookChanged = Object.keys(lookChange).length > 0;
   const chooseDisplay = (next: EventsDisplay) => {
     if (next === display) return;
-    // Locked: the upsell, and nothing changes. A saved Dates list can be picked again.
-    if (next === 'ledger' && listLocked && savedLook.display !== 'ledger') { planLock.upsell('posterPieces'); return; }
+    // Locked: the upsell, and nothing changes. A saved Dates list (or Ticket stubs) can be picked again.
+    const locked = lockedLook(next);
+    if (locked) { planLock.upsell(locked); return; }
     setDisplay(next);
   };
   // TL.EDIT.DIRTY.1 — Save is live only when the draft differs from what was
@@ -582,8 +588,9 @@ export function EventsEditor({ blockId, open, onOpenChange, onSave, panelMode, o
   const handleSave = async () => {
     // POSTER.PIECES.1 — checked again here: a pick made before the plan was
     // known may be locked.
-    if (display === 'ledger' && listLocked && savedLook.display !== 'ledger') {
-      planLock.upsell('posterPieces');
+    const locked = lockedLook(display);
+    if (locked) {
+      planLock.upsell(locked);
       setDisplay('cards');
       return;
     }
@@ -749,12 +756,13 @@ export function EventsEditor({ blockId, open, onOpenChange, onSave, panelMode, o
                 options={[
                   { value: 'cards', label: t('poster.cards') },
                   { value: 'ledger', label: t('poster.datesList'), locked: listLocked },
+                  { value: 'stub', label: t('ticket.stubs'), locked: stubsLocked, lockHint: planLock.hint('ticketStubs') },
                 ]}
               />
-              {display === 'ledger' && activeDrafts.some((ev) => ev.posterUrl || ev.posterFile) && (
+              {display !== 'cards' && activeDrafts.some((ev) => ev.posterUrl || ev.posterFile) && (
                 <p data-testid="events-style-posters" className="text-[11px] leading-snug text-white/45">{t('poster.noPosters')}</p>
               )}
-              {display === 'ledger' && (
+              {display !== 'cards' && (
                 <div className="space-y-1">
                   <label htmlFor="events-heading" className="text-xs text-white/60">{t('blockEditor.heading')}</label>
                   <input
@@ -767,7 +775,7 @@ export function EventsEditor({ blockId, open, onOpenChange, onSave, panelMode, o
                   />
                 </div>
               )}
-              {display === 'ledger' && (
+              {display !== 'cards' && (
                 <div className="space-y-1">
                   <label htmlFor="events-label" className="text-xs text-white/60">{t('poster.smallLabel')}</label>
                   <input

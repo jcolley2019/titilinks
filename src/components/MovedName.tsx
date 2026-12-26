@@ -40,6 +40,10 @@
 // under the first carries an accent, which needs the room. Without those two
 // props every size here is what it was.
 //
+// TICKET.LOOK.1. In the Ticket theme (`theme` 'pase') a Poster name is a
+// smaller block: at most PASE_MAX of the box width (47 px on a 390 page), and
+// in capitals its lines are 0.94 apart with no room for tails under the last.
+//
 // LEGIBILITY. The default name gets the legibility shadow when the band of the
 // photo behind the default spot is light. A moved name asks the same question
 // of the photo WHERE IT SITS (nameSpotRect), on the edit canvas too. The photo
@@ -79,6 +83,8 @@ const POSTER_MAX = '24cqw';
 const CARTEL_MAX = '40cqw';
 const CAPS_LINE = 0.78;
 const CAPS_FOOT = 0.09;
+const PASE_MAX = '13.13cqw';
+const PASE_LINE = 0.94;
 
 /** Poster lines: one word per line; more than three words are balanced into
  *  three lines (the split whose longest line is shortest). */
@@ -168,10 +174,11 @@ export default function MovedName({ text, font, y: storedY, scale, side, nameSiz
   const measured = lines ? lines.join('\n') : scale === 'large' ? text.trim().split(/\s+/).join('\n') : '';
   const ratio = useWidthRatio(caps ? measured.toUpperCase() : measured, font);
   const fit = ratio ? `calc(100cqw / ${(ratio * FIT_MARGIN).toFixed(4)})` : null;
-  const posterMax = theme === 'cartel' ? CARTEL_MAX : POSTER_MAX;
+  const posterMax = theme === 'cartel' ? CARTEL_MAX : theme === 'pase' ? PASE_MAX : POSTER_MAX;
   const tight = theme === 'cartel' && !!caps && !!lines && !lines.slice(1).some((line) => /[^\x00-\x7f]/.test(line));
-  const posterLine = tight ? CAPS_LINE : POSTER_LINE;
-  const posterFoot = tight ? CAPS_FOOT : POSTER_FOOT;
+  const ticket = theme === 'pase' && !!caps && !!lines;
+  const posterLine = tight ? CAPS_LINE : ticket ? PASE_LINE : POSTER_LINE;
+  const posterFoot = tight ? CAPS_FOOT : ticket ? 0 : POSTER_FOOT;
   const size: CSSProperties = lines
     ? {
         fontSize: `min(${fit ?? posterMax}, ${posterMax}, calc((${nameSize * 1.5}px - ${limit}) / ${(lines.length * posterLine + posterFoot).toFixed(2)}))`,
