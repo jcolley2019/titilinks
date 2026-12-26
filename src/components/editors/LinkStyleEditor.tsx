@@ -32,6 +32,7 @@ const LABEL_KEYS: Record<LinkStyle, string> = {
   index: 'linkStyle.index',
   wallet: 'linkStyle.wallet',
   grouped: 'linkStyle.grouped',
+  credits: 'linkStyle.credits',
 };
 
 const GOLD = 'bg-[#C9A55C]';
@@ -74,6 +75,17 @@ const ART: Record<LinkStyle, ReactNode> = {
           </span>
         ))}
       </span>
+    </span>
+  ),
+  // CREDITS.LOOK.1 — a small label at the left, its value beside it.
+  credits: (
+    <span className="flex h-full flex-col justify-center gap-[13px]">
+      {[['w-[62%]', 'w-[70%]'], ['w-[88%]', 'w-[52%]'], ['w-[48%]', 'w-[82%]']].map(([role, value]) => (
+        <span key={role} className="flex items-center gap-[7px]">
+          <span className="flex w-[34%] shrink-0 justify-end"><span className={cn('h-[4px] rounded-full', role, GOLD)} /></span>
+          <span className="min-w-0 flex-1"><span className={cn('block h-[8px] rounded-[2px] bg-white', value)} /></span>
+        </span>
+      ))}
     </span>
   ),
 };

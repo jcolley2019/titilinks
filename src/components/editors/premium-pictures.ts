@@ -32,6 +32,14 @@ import ticketShopEn from '@/assets/premium/ticket-shop-en.webp';
 import ticketShopEs from '@/assets/premium/ticket-shop-es.webp';
 import ticketCreatorEn from '@/assets/premium/ticket-creator-en.webp';
 import ticketCreatorEs from '@/assets/premium/ticket-creator-es.webp';
+import creditsActorEn from '@/assets/premium/credits-actor-en.webp';
+import creditsActorEs from '@/assets/premium/credits-actor-es.webp';
+import creditsMusicianEn from '@/assets/premium/credits-musician-en.webp';
+import creditsMusicianEs from '@/assets/premium/credits-musician-es.webp';
+import creditsFilmmakerEn from '@/assets/premium/credits-filmmaker-en.webp';
+import creditsFilmmakerEs from '@/assets/premium/credits-filmmaker-es.webp';
+import creditsCreatorEn from '@/assets/premium/credits-creator-en.webp';
+import creditsCreatorEs from '@/assets/premium/credits-creator-es.webp';
 
 /** `<theme id>/<example id>` → the picture in English and in Spanish. */
 const PICTURES: Record<string, { en: string; es: string }> = {
@@ -47,6 +55,10 @@ const PICTURES: Record<string, { en: string; es: string }> = {
   'pase/musician': { en: ticketMusicianEn, es: ticketMusicianEs },
   'pase/shop': { en: ticketShopEn, es: ticketShopEs },
   'pase/creator': { en: ticketCreatorEn, es: ticketCreatorEs },
+  'creditos/actor': { en: creditsActorEn, es: creditsActorEs },
+  'creditos/musician': { en: creditsMusicianEn, es: creditsMusicianEs },
+  'creditos/filmmaker': { en: creditsFilmmakerEn, es: creditsFilmmakerEs },
+  'creditos/creator': { en: creditsCreatorEn, es: creditsCreatorEs },
 };
 
 /** An example's picture in the viewer's language; undefined when none was made. */

@@ -1576,7 +1576,8 @@ function LinkDetailPanel({
               the title, so it loses "on the right". */}
           {styled && (
             <div className="space-y-1">
-              <Label className="text-sm">{isFeatured && isIndex ? t('poster.label') : t('linkStyle.rightLabel')}</Label>
+              {/* CREDITS.LOOK.1 — in Credits it is the small label at the left of the row. */}
+              <Label className="text-sm">{linkStyle === 'credits' ? t('credits.smallLabel') : isFeatured && isIndex ? t('poster.label') : t('linkStyle.rightLabel')}</Label>
               <ClearableInput
                 data-testid="link-right-label"
                 value={active.badge || ''}

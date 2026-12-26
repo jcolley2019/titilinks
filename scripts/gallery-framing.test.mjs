@@ -15,6 +15,7 @@ import {
   resolveGalleryCrop,
   resolveGalleryGeometry,
   resolveGalleryMediaStyle,
+  resolveStillMediaStyle,
   GALLERY_MIN_ZOOM,
 } from '../src/lib/gallery-framing';
 
@@ -305,6 +306,27 @@ const geo = (crop) => resolveGalleryGeometry({ crop });
   near(square.widthPct, 125, 'and overflows horizontally');
   near(square.leftPct, -12.5, 'panned by the stored x');
   ok('4:5 poster windows resolve exactly (box-aspect-agnostic percentages)');
+}
+
+// ── CREDITS.LOOK.1: a wide still around the same stored framing ─────────────
+{
+  const ASPECT = 250 / 105;
+  assert.equal(resolveStillMediaStyle(null, ASPECT), null, 'no crop: null (the caller cover-fits the photo)');
+  assert.equal(resolveStillMediaStyle({}, ASPECT), null);
+  // A square window in the middle of the photo: the tile shows its full width
+  // and the middle 105/250 of its height.
+  const mid = resolveStillMediaStyle({ crop: { x: 25, y: 25, w: 50, h: 50 } }, ASPECT);
+  near(parseFloat(mid.width), 200, 'the window is as wide as the tile');
+  near(parseFloat(mid.left), -50, 'panned by the stored x');
+  near(parseFloat(mid.height), 200 * ASPECT, 'heights are in units of the tile, which is 250/105 wide');
+  // The photo's centre (50% of its height) sits at the tile's centre.
+  near(parseFloat(mid.top) + parseFloat(mid.height) / 2, 50, 'the window is centred in the tile', 1e-6);
+  assert.equal(mid.objectFit, 'fill');
+  // A window at the photo's top edge: the tile never shows past the photo.
+  const top = resolveStillMediaStyle({ crop: { x: 0, y: 0, w: 100, h: 100 } }, ASPECT);
+  near(parseFloat(top.width), 100, 'the whole width');
+  assert.ok(parseFloat(top.top) <= 0 && parseFloat(top.top) + parseFloat(top.height) >= 100 - 1e-6, 'the photo covers the tile top to bottom');
+  ok('a wide still shows the stored framing at full width, centred, and never past the photo');
 }
 
 console.log(`\n${passed} gallery-framing checks passed`);

@@ -24,10 +24,14 @@ import { ThumbnailImage } from '@/components/ThumbnailImage';
 import type { BlockItem, ThemedBlockProps } from './types';
 import { gatedHref, isGated } from '@/lib/adult-gate';
 import { cardSurface } from '@/lib/surface';
+import { useMediaFrame } from '@/components/credits-look';
+import { FilmCards } from './FilmCards';
 
 export function FeaturedMediaBlock({ block, onOutboundClick, theme, editMode }: ThemedBlockProps) {
   const { t } = useLanguage();
   const tc = (text: string | null | undefined) => translateContent(text, t);
+  // CREDITS.LOOK.1 — mediaFrame 'wide': the items are drawn as film cards.
+  const wide = useMediaFrame() === 'wide';
 
   if (block.items.length === 0) return null;
 
@@ -54,6 +58,8 @@ export function FeaturedMediaBlock({ block, onOutboundClick, theme, editMode }: 
       default: return '16px';
     }
   };
+
+  if (wide) return <FilmCards items={block.items} theme={theme} editMode={editMode} onItemClick={handleClick} />;
 
   // TPL.5 TASK 2: the card frame + empty-state fill carry the layout color from
   // the shared derivation (was a near-invisible fill_color @ 6–12% alpha).

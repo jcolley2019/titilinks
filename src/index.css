@@ -1242,24 +1242,25 @@
      stored default, not a pick; a colour the creator picked is inline and
      stays), and the photo's legibility shadow has nothing left to do: the
      name loses it, and the @handle takes its halo instead. */
-  [data-look-theme="pase"] > [data-testid="hero-sticky"] + div:not([style*="background: transparent"])
+  [data-look-theme="pase"] > [data-testid="hero-sticky"] + div:not([style*="background: transparent"], [style*="background: none"])
     :is([data-name-moved], [data-name-scrim] > h1, [data-name-card] input)[style*="; color: rgb(255, 255, 255)"] {
     color: inherit !important;
   }
-  [data-look-theme="pase"] > [data-testid="hero-sticky"] + div:not([style*="background: transparent"])
+  [data-look-theme="pase"] > [data-testid="hero-sticky"] + div:not([style*="background: transparent"], [style*="background: none"])
     :is([data-name-moved], [data-name-scrim] > h1)[style*="rgba(0, 0, 0, 0.65) 0px 1px 2px"] {
     text-shadow: none !important;
   }
-  [data-look-theme="pase"] > [data-testid="hero-sticky"] + div:not([style*="background: transparent"])
+  [data-look-theme="pase"] > [data-testid="hero-sticky"] + div:not([style*="background: transparent"], [style*="background: none"])
     [data-name-scrim] p[style*="rgba(0, 0, 0, 0.65) 0px 1px 2px"] {
     text-shadow: var(--handle-halo, none) !important;
   }
   /* A Ticket page whose plan does not get the theme (a Free owner's visitors):
      today's buttons, in the theme's bright button colour. Their words take the
      button's own saved text colour (today's medium button draws them pale). */
-  [data-look-withheld="pase"] .lb-velvet.lb-size-medium :is(.lb-title, .lb-subtitle, .lb-meta) { color: inherit; }
-  [data-look-withheld="pase"] .lb-velvet.lb-size-medium .lb-subtitle { opacity: 0.74; }
-  [data-look-withheld="pase"] .lb-velvet.lb-size-medium .lb-meta { border-color: currentColor; background: none; opacity: 0.74; }
+  /* (CREDITS.LOOK.1: a Credits page the same. Its buttons are the text colour with the page colour on them.) */
+  :is([data-look-withheld="pase"], [data-look-withheld="creditos"]) .lb-velvet.lb-size-medium :is(.lb-title, .lb-subtitle, .lb-meta) { color: inherit; }
+  :is([data-look-withheld="pase"], [data-look-withheld="creditos"]) .lb-velvet.lb-size-medium .lb-subtitle { opacity: 0.74; }
+  :is([data-look-withheld="pase"], [data-look-withheld="creditos"]) .lb-velvet.lb-size-medium .lb-meta { border-color: currentColor; background: none; opacity: 0.74; }
   /* The @handle: the page font, 8px under the name and 14px above the icons
      (the header's own two gaps are added to these). */
   [data-look-theme="pase"] :is([data-name-scrim], [data-name-card]) p {
@@ -1277,6 +1278,193 @@
   }
   /* The dates start 36px under the stack. */
   [data-look-theme="pase"] section > .ticket-stubs { padding-top: 24px; }
+
+  /* CREDITS.LOOK.1 — the Credits look.
+     (1) Small labels, used all through it: DM Sans 11px, 600, capitals,
+         letter-spacing .22em, the text colour at 76%. (The padding centres a
+         centred label: the last letter's spacing trails it.) */
+  .cr-label {
+    margin: 0; padding-left: 0.22em;
+    font-family: 'DM Sans', system-ui, sans-serif; font-size: 11px; font-weight: 600; line-height: 1.3;
+    letter-spacing: 0.22em; text-transform: uppercase;
+    color: color-mix(in srgb, currentColor 76%, transparent);
+    overflow-wrap: anywhere;
+  }
+
+  /* (2) The short line above the name (roleLine 'above', any page): a small
+         label with a 26px hairline on each side, 14px above the name. It takes
+         no room, so the name sits where it does without it. */
+  .role-above { position: relative; flex: 0 0 100%; align-self: stretch; width: 100%; height: 0; }
+  .role-above-line {
+    position: absolute; left: 0; right: 0; bottom: 14px; margin: 0;
+    display: flex; align-items: center; justify-content: center; gap: 14px;
+    font-family: 'DM Sans', system-ui, sans-serif; font-size: 11px; font-weight: 600; line-height: 1.3;
+    letter-spacing: 0.22em; text-transform: uppercase; text-shadow: none;
+    color: var(--handle-default, currentColor);
+  }
+  .role-above-line > span { min-width: 0; margin-right: -0.22em; overflow-wrap: anywhere; }
+  .role-above-line::before, .role-above-line::after { content: ''; flex: none; width: 26px; height: 1px; background: currentColor; opacity: 0.53; }
+
+  /* (3) The film card (mediaFrame 'wide', the Featured Media block): small
+         label, title in Playfair Display italic, a frame about 2.39 to 1 with a
+         56px play ring, the short line under it. */
+  .film-cards { display: flex; flex-direction: column; gap: 36px; text-align: center; }
+  section:not(:first-child) > .film-cards { padding-top: 32px; }
+  .film-card { display: block; color: inherit; }
+  .film-card .film-title {
+    margin: 0 0 18px;
+    font-family: 'Playfair Display', Georgia, serif; font-size: 32px; font-style: italic; font-weight: 400; line-height: 1.1;
+    letter-spacing: 0; text-transform: none; opacity: 1; padding: 0;
+    overflow-wrap: anywhere;
+  }
+  .film-card .cr-label + .film-title { margin-top: 9px; }
+  .film-frame {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    width: 100%; aspect-ratio: 358 / 150; overflow: hidden; border-radius: 2px;
+  }
+  .film-frame > :first-child:not(svg) { position: absolute; inset: 0; }
+  .film-veil { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.24); }
+  .film-ring {
+    position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px;
+    display: grid; place-items: center;
+    border: 1px solid rgba(255, 255, 255, 0.95); border-radius: 50%; color: #fff;
+  }
+  .film-ring svg { margin-left: 3px; }
+  .film-caption { margin-top: 14px; }
+
+  /* (4) Credit pairs (link style 'credits'): the small label right-aligned in a
+         132px column, 18px, then the link's title. One baseline; rows at least
+         48px tall. The block starts 36px under what is before it. */
+  section:not(:first-child) > .credit-pairs { padding-top: 24px; }
+  .credit-pair {
+    display: grid; grid-template-columns: 132px minmax(0, 1fr); column-gap: 18px; align-items: baseline;
+    min-height: 48px; padding-block: 12px; color: inherit; text-align: left;
+  }
+  .credit-role {
+    font-family: 'DM Sans', system-ui, sans-serif; font-size: 11px; font-weight: 600; line-height: 1.3;
+    letter-spacing: 0.2em; text-transform: uppercase; text-align: right;
+    color: color-mix(in srgb, currentColor 76%, transparent);
+    overflow-wrap: anywhere;
+  }
+  .credit-value {
+    font-family: var(--page-font, 'Source Serif 4', Georgia, serif); font-size: 19.5px; font-weight: 400; line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  /* (5) Wide stills (mediaFrame 'wide' on a filmstrip gallery): 250 by 105 on
+         a 390 page, 8px apart, the first at the column's left edge and the
+         strip running off the page's right edge (the blocks' 1rem side padding). */
+  section:not(:first-child) > .stills { padding-top: 32px; }
+  .stills-label { text-align: center; }
+  .stills-strip { margin-top: 16px; margin-right: -1rem; }
+  .still-tile { width: 66.845%; border-radius: 2px; }
+
+  /* (6) The credit line (text display 'billing', any page): one centred
+         paragraph of narrow capitals, the roles smaller than the names. 22px
+         side margins; it starts 46px under what is before it. */
+  .credit-line {
+    margin: 0 6px;
+    font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 16.5px; font-weight: 300; line-height: 1.5;
+    letter-spacing: 0.12em; text-transform: uppercase; text-align: center;
+    color: color-mix(in srgb, var(--credit-ink, currentColor) 80%, transparent);
+    overflow-wrap: anywhere;
+  }
+  section:not(:first-child) > .credit-line { margin-top: 34px; }
+  .credit-line-role { font-size: 11.5px; letter-spacing: 0.14em; }
+
+  /* (7) The Credits theme's own lettering. The page wrapper carries
+         data-look-theme="creditos" when the page's look resolves to that theme
+         at the owner's plan, on every page style but Sheet.
+     The name: capitals in the name's own font at weight 400 (Playfair Display
+     as applied), 34px on a 390 page, letter-spacing .27em (the padding centres
+     it, on every line), line-height 1.2. It breaks at its spaces; a single
+     word too wide for the line shrinks to fit (--longest: the letters of the
+     name's longest word, from EditableProfileView). A size the creator picked
+     is inline and stays. */
+  [data-look-theme="creditos"] :is([data-name-scrim], [data-name-card]) { container-type: inline-size; }
+  [data-look-theme="creditos"] [data-name-scrim] > h1,
+  [data-look-theme="creditos"] [data-name-card] input {
+    padding-left: 0.27em;
+    font-weight: 400; line-height: 1.2 !important;
+    letter-spacing: 0.27em; text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+  [data-look-theme="creditos"] :is([data-name-scrim] > h1, [data-name-card] input)[style*="font-size: 28px"] {
+    font-size: min(40px, calc(var(--name-line) * 0.0994), calc(var(--name-line) / (var(--longest, 1) * 0.95))) !important;
+  }
+  /* The line the name is set on: the page less the header's 24px sides (the
+     canvas's name card runs edge to edge, so it takes them off itself). */
+  [data-look-theme="creditos"] [data-name-scrim] { --name-line: 100cqw; }
+  [data-look-theme="creditos"] [data-name-card] { --name-line: calc(100cqw - 48px); }
+  /* The name's top edge sits 112px above the photo's bottom edge (5px under today's). */
+  [data-look-theme="creditos"] :is([data-name-scrim], [data-name-card]) { padding-top: 15px !important; }
+  /* The @handle: Source Serif 4 italic, 8px under the name (the header's own
+     name-to-handle gap is added to this), the text colour at 76%. */
+  [data-look-theme="creditos"] :is([data-name-scrim], [data-name-card]) p:not(.role-above-line) {
+    padding: 10px 0 0;
+    font-family: 'Source Serif 4', Georgia, serif !important; font-style: italic; line-height: 20px;
+  }
+  [data-look-theme="creditos"] :is([data-name-scrim], [data-name-card]) p:not(.role-above-line)[style*="font-size: 14px"] { font-size: 15.5px !important; }
+  [data-look-theme="creditos"] .role-above-line { color: color-mix(in srgb, currentColor 94%, transparent); }
+  /* The icons: plain glyphs of 17px in the text colour at 90%, 30px apart (a
+     44px tap area each, 3px between them), 20px under the @handle. The next
+     block starts 44px under them. */
+  [data-look-theme="creditos"] [data-icon-row] { margin-bottom: 4.5px; padding-top: 0.5px; }
+  [data-look-theme="creditos"] [data-icon-row]:not(.justify-start) { gap: 3px; }
+  [data-look-theme="creditos"] [data-icon-row] > :not([data-icon-trailing]) {
+    width: 44px; height: 44px; margin-right: 0 !important;
+    background: transparent !important; -webkit-backdrop-filter: none; backdrop-filter: none;
+    color: color-mix(in srgb, currentColor 90%, transparent);
+  }
+  /* (A row too long for the page drifts, as today: there each icon carries its own 3px, so the doubled strip wraps with no jump.) */
+  [data-look-theme="creditos"] [data-icon-row].justify-start > :not([data-icon-trailing]) { margin-right: 3px !important; }
+  [data-look-theme="creditos"] [data-icon-row] > :not([data-icon-trailing]) > svg { width: 17px; height: 17px; color: inherit !important; fill: currentColor; }
+  /* The shade. The photo fades into the page's colour behind the name: one
+     layer of the content panel, built as the Ticket one is (the panel's own
+     paint behind a ramp). Down the photo's height it is clear to 42%, 80% at
+     64%, 93% at 80% and whole at 100%; the top of the photo is today's. The
+     layer stops at the panel's top edge, where the panel's own colour takes
+     over, and scrolls with the name. A full-screen page has no panel paint,
+     so no shade. */
+  [data-look-theme="creditos"] > [data-testid="hero-sticky"] + div::before {
+    --photo: min(calc(var(--pv-vh, 1dvh) * 50 + 60px), 560px);
+    content: ''; position: absolute; left: 0; right: 0; z-index: 2;
+    top: calc(2rem - 0.58 * var(--photo)); height: calc(0.58 * var(--photo) - 2rem);
+    background: inherit;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.8) calc(0.22 * var(--photo)), rgba(0, 0, 0, 0.93) calc(0.38 * var(--photo)), #000 calc(0.58 * var(--photo)));
+    mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.8) calc(0.22 * var(--photo)), rgba(0, 0, 0, 0.93) calc(0.38 * var(--photo)), #000 calc(0.58 * var(--photo)));
+    pointer-events: none;
+  }
+  /* On the shade a default name is the page's text colour (plain white is the
+     stored default, not a pick; a picked colour is inline and stays), the
+     @handle's default is that colour at 76%, and the photo's legibility shadow
+     has nothing left to do. (A full-screen page has no panel colour and keeps
+     the photo's white: its inline background reads "transparent" in Chromium
+     and "none" in WebKit.) */
+  [data-look-theme="creditos"] > [data-testid="hero-sticky"] + div:not([style*="background: transparent"], [style*="background: none"]) {
+    --handle-default: color-mix(in srgb, currentColor 76%, transparent) !important;
+  }
+  [data-look-theme="creditos"] > [data-testid="hero-sticky"] + div:not([style*="background: transparent"], [style*="background: none"])
+    :is([data-name-scrim] > h1, [data-name-card] input)[style*="; color: rgb(255, 255, 255)"] {
+    color: inherit !important;
+  }
+  [data-look-theme="creditos"] > [data-testid="hero-sticky"] + div:not([style*="background: transparent"], [style*="background: none"])
+    [data-name-scrim] :is(h1, p)[style*="rgba(0, 0, 0, 0.65) 0px 1px 2px"] {
+    text-shadow: none !important;
+  }
+  /* Motion: on the page's first load the short line, the name, the @handle and
+     the icons fade in one after another. Opacity only, so the settled page is
+     the same page; EditableProfileView sets data-look-enter once per load and
+     never on the canvas. Off for people who turn motion off. */
+  @keyframes credits-enter { from { opacity: 0; } }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-look-theme="creditos"][data-look-enter] :is(.role-above, [data-name-scrim] > h1, [data-name-scrim] p:not(.role-above-line), [data-icon-row]) {
+      animation-name: credits-enter; animation-duration: 0.5s; animation-timing-function: ease-out; animation-fill-mode: backwards;
+    }
+    [data-look-theme="creditos"][data-look-enter] [data-name-scrim] > h1 { animation-delay: 0.12s; }
+    [data-look-theme="creditos"][data-look-enter] [data-name-scrim] p:not(.role-above-line) { animation-delay: 0.24s; }
+    [data-look-theme="creditos"][data-look-enter] [data-icon-row] { animation-delay: 0.36s; }
+  }
 
   /* FONTS.MENU.1a — the page font everywhere. EditableProfileView puts
      data-page-font and --page-font on the page wrapper only when

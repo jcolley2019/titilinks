@@ -38,7 +38,8 @@ import { cardColors, featuredColors } from '../src/components/blocks/link-styles
 
 let passed = 0;
 const ok = (m) => { passed++; console.log('ok - ' + m); };
-const PRO_STYLES = ['index', 'wallet', 'grouped'];
+// CREDITS.LOOK.1 added 'credits'.
+const PRO_STYLES = ['index', 'wallet', 'grouped', 'credits'];
 const J = JSON.stringify;
 
 // ── 1. The resolver ─────────────────────────────────────────────────────────
@@ -46,10 +47,10 @@ assert.deepEqual([...LINK_STYLES], ['buttons', ...PRO_STYLES]);
 for (const title of [null, undefined, '', 'Links', '{', '[]', '"wallet"', 'null', '{}', J({ style: { size: 'big' } })]) {
   for (const plan of [undefined, 'free', 'pro']) assert.equal(resolveLinkStyle(title, plan), 'buttons', `${title} on ${plan}`);
 }
-for (const display of ['buttons', 'credits', 'menu', 'Wallet', 'zzz', '', 3, null, {}, ['wallet']]) {
+for (const display of ['buttons', 'menu', 'Wallet', 'Credits', 'zzz', '', 3, null, {}, ['wallet']]) {
   assert.equal(resolveLinkStyle(J({ display }), 'pro'), 'buttons', `display ${J(display)}`);
 }
-ok('no style, an unknown one and the two not built yet are Cards & buttons');
+ok('no style, an unknown one and the one not built yet are Cards & buttons');
 
 for (const display of PRO_STYLES) {
   const title = J({ style: { size: 'big' }, display });
@@ -61,7 +62,7 @@ for (const display of PRO_STYLES) {
   assert.equal(isLookProValue('linkCard', display), true);
 }
 assert.equal(LOOK_OPTIONS.linkCard.today, 'buttons');
-ok('the three styles are Pro: Free gets Cards & buttons, an unknown plan what is saved');
+ok('the four styles (Credits among them) are Pro: Free gets Cards & buttons, an unknown plan what is saved');
 
 // ── 2. The title writer ─────────────────────────────────────────────────────
 const config = { style: { size: 'small', variant: 'outline' }, heading: 'Mine', n: 0 };

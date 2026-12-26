@@ -12,8 +12,11 @@ import {
   LOOK_OPTIONS,
   LOOK_THEMES,
   PAGE_LOOK_KEYS,
+  clearLook,
+  clearLookTheme,
   isLookOptionLocked,
   isLookProValue,
+  isLookThemeWithheld,
   resolveLook,
   resolveLookOption,
   resolveLookWithDraft,
@@ -554,6 +557,31 @@ ok('isLookOptionLocked locks exactly what a visitor is served the free value of,
     assert.equal(isLookOptionLocked('pro', key, value), false);
   }
   ok("writeLookTheme keeps a theme's example as the palette; outlined icons and ticket stubs are Pro choices");
+}
+
+// CREDITS.LOOK.1 — the Credits theme ('creditos') is a look record like the
+// others: its three options are Pro choices of options that already existed, so
+// a Free owner's visitors get today's page and the saved record is left alone.
+{
+  const saved = { a: 1 };
+  const credits = writeLookTheme(saved, 'creditos', { lettering: 'wide', roleLine: 'above', mediaFrame: 'wide', roleText: 'Actor · Producer' }, 'actor');
+  assert.deepEqual(credits, { a: 1, look: { v: 1, theme: 'creditos', palette: 'actor', options: { lettering: 'wide', roleLine: 'above', mediaFrame: 'wide', roleText: 'Actor · Producer' } } });
+  const pro = resolveLook(credits, 'page1', 'pro');
+  assert.deepEqual([pro.theme, pro.palette, pro.lettering, pro.roleLine, pro.roleText, pro.mediaFrame], ['creditos', 'actor', 'wide', 'above', 'Actor · Producer', 'wide']);
+  const free = resolveLook(credits, 'page1', 'free');
+  assert.deepEqual([free.theme, free.lettering, free.roleLine, free.mediaFrame], [null, 'normal', 'off', 'standard']);
+  assert.equal(isLookThemeWithheld(credits, 'free'), true);
+  assert.equal(isLookThemeWithheld(credits, 'pro'), false);
+  for (const [key, value, today] of [['lettering', 'wide', 'normal'], ['roleLine', 'above', 'off'], ['mediaFrame', 'wide', 'standard']]) {
+    assert.equal(isLookProValue(key, value), true);
+    assert.equal(resolveLookOption(key, value, 'free'), today);
+    assert.equal(isLookOptionLocked('free', key, value), true);
+    assert.equal(isLookOptionLocked('pro', key, value), false);
+  }
+  // The free Style (clearLookTheme) drops the theme and keeps the options and the palette; the free Layout (clearLook) drops the record.
+  assert.deepEqual(clearLookTheme(credits).look, { v: 1, palette: 'actor', options: { lettering: 'wide', roleLine: 'above', mediaFrame: 'wide', roleText: 'Actor · Producer' } });
+  assert.ok(!('look' in clearLook(credits)));
+  ok('Credits: a look record with three Pro options; Free resolves to today; clearing the theme keeps the options and the palette, clearing the look drops them');
 }
 
 console.log('\nAll ' + passed + ' checks passed.');

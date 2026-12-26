@@ -56,12 +56,20 @@ export function TextBlockEditor({ blockId, open, onOpenChange, onSave, panelMode
   const display = resolveTextDisplay(config.display);
   const isStrip = display === 'ticker';
   const stripLocked = planLock.lookLocked('textDisplay', 'ticker');
+  // CREDITS.LOOK.1 — the Credit line: the third look, locked as the strip is.
+  const isCredit = display === 'billing';
+  const creditLocked = planLock.lookLocked('textDisplay', 'billing');
+  /** A Pro look the plan lacks, unless it is the one already saved. */
+  const lockedLook = (look: TextDisplay) =>
+    look !== savedDisplay && ((look === 'ticker' && stripLocked) || (look === 'billing' && creditLocked));
+  // Text shows the heading and the styling; the other two are one box of lines.
+  const isPlain = !isStrip && !isCredit;
   const chooseDisplay = (next: TextDisplay) => {
     if (next === display) return;
     // Locked: the upsell, and nothing changes. A saved strip can be picked again.
-    if (next === 'ticker' && stripLocked && savedDisplay !== 'ticker') { planLock.upsell('posterPieces'); return; }
+    if (lockedLook(next)) { planLock.upsell('posterPieces'); return; }
     setConfig((prev) => withTextDisplay(prev, next));
-    if (next === 'ticker') setTarget('body');
+    if (next !== 'text') setTarget('body');
   };
   // TL.EDIT.DIRTY.1 — Save is live only when the config (as saved: trimmed)
   // differs from what was loaded / last saved.
@@ -104,7 +112,7 @@ export function TextBlockEditor({ blockId, open, onOpenChange, onSave, panelMode
 
   const handleSave = async () => {
     // Checked again here: a pick made before the plan was known may be locked.
-    if (isStrip && stripLocked && savedDisplay !== 'ticker') {
+    if (lockedLook(display)) {
       planLock.upsell('posterPieces');
       setConfig((prev) => withTextDisplay(prev, 'text'));
       return;
@@ -175,13 +183,14 @@ export function TextBlockEditor({ blockId, open, onOpenChange, onSave, panelMode
             options={[
               { value: 'text', label: t('blockEditor.text') },
               { value: 'ticker', label: t('poster.strip'), locked: stripLocked },
+              { value: 'billing', label: t('credits.line'), locked: creditLocked },
             ]}
           />
 
           {/* A Moving strip is one box, and its lines are all the strip shows. The
               heading and the styling are not shown, not drawn and not changed:
-              Text brings them back as they were. */}
-          {!isStrip && (
+              Text brings them back as they were. A Credit line, the same. */}
+          {isPlain && (
           <div className="space-y-1">
             <label className="text-xs text-white/60">{t('blockEditor.heading')}</label>
             <input
@@ -215,9 +224,10 @@ export function TextBlockEditor({ blockId, open, onOpenChange, onSave, panelMode
             />
             <p className="text-xs text-white/30 text-right">{config.body.length}/{BODY_MAX}</p>
             {isStrip && <p data-testid="text-strip-note" className="text-xs leading-relaxed text-white/45">{t('poster.stripMotion')}</p>}
+            {isCredit && <p data-testid="text-credit-note" className="text-xs leading-relaxed text-white/45">{t('credits.lineHelp')}</p>}
           </div>
 
-          {!isStrip && (
+          {isPlain && (
           <div className="rounded-lg border border-white/10 p-3 space-y-3">
             <div className="flex items-center gap-2">
               <span className="text-xs text-white/40">{t('blockEditor.styling')}</span>

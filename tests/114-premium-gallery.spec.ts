@@ -267,7 +267,7 @@ for (const lang of ['en', 'es'] as const) {
       expect(tabs.map((tab) => tab.text)).toEqual([...W.tabs]);
       expect(tabs.every((tab) => tab.sameControl && !tab.pill && Math.abs(tab.height - tabs[0].height) < 0.5 && Math.abs(tab.top - tabs[0].top) < 0.5)).toBe(true);
 
-      // 3.2 Its body: no category chips, two cards a row at every width; Poster, Sheet (SHEET.LOOK.1), then Ticket (TICKET.LOOK.1).
+      // 3.2 Its body: no category chips, two cards a row at every width; Poster, Sheet (SHEET.LOOK.1), Ticket (TICKET.LOOK.1), then Credits (CREDITS.LOOK.1).
       await panel(page).getByTestId('gallery-tab-premium').click();
       const grid = panel(page).getByTestId('premium-grid');
       await expect(grid).toBeVisible();
@@ -276,7 +276,7 @@ for (const lang of ['en', 'es'] as const) {
         columns: getComputedStyle(el).gridTemplateColumns.split(' ').length, cards: el.children.length,
         before: el.previousElementSibling?.querySelector('[data-testid^="gallery-tab-"]') ? 'tabs' : el.previousElementSibling?.tagName,
       }));
-      expect(body).toEqual({ columns: 2, cards: 3, before: 'tabs' });
+      expect(body).toEqual({ columns: 2, cards: 4, before: 'tabs' });
 
       // 3.3 The card: ONE button — the Musician picture in the viewer's language (9:16), "Poster",
       // a chevron at the end of the same row, one truncated line. No pill on Pro, no Apply of its own.
@@ -813,7 +813,7 @@ const solid = (hex: string) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i
 
 for (const lang of ['en', 'es'] as const) {
   for (const width of [360, 390, 1440]) {
-    test(`${lang} ${width}: the Premium tab shows three cards — Poster and Sheet in the first row, Ticket under Poster — and the Sheet screen has its four examples`, async ({ page }) => {
+    test(`${lang} ${width}: the Premium tab shows its cards two a row — Poster and Sheet in the first row, Ticket under Poster, Credits beside it — and the Sheet screen has its four examples`, async ({ page }) => {
       const W = WORDS[lang];
       const S = SHEET_WORDS[lang];
       await sized(page, width);
@@ -825,7 +825,7 @@ for (const lang of ['en', 'es'] as const) {
       await expect(grid).toBeVisible();
       // Two cards a row, Poster first, all the same size; the third starts the second row.
       const cards = await grid.evaluate((el) => [...el.children].map((c) => { const r = c.getBoundingClientRect(); return { id: c.getAttribute('data-testid'), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), left: r.left, right: r.right, grid: el.getBoundingClientRect().right }; }));
-      expect(cards.map((c) => c.id)).toEqual(['premium-card-cartel', 'premium-card-hoja', 'premium-card-pase']);
+      expect(cards.map((c) => c.id)).toEqual(['premium-card-cartel', 'premium-card-hoja', 'premium-card-pase', 'premium-card-creditos']);
       expect([cards[0].top, cards[0].width, cards[0].height]).toEqual([cards[1].top, cards[1].width, cards[1].height]);
       expect(cards[1].right).toBeLessThanOrEqual(cards[1].grid + 0.5);
       expect([cards[2].width, cards[2].height]).toEqual([cards[0].width, cards[0].height]);
@@ -1163,6 +1163,240 @@ test('Ticket on a Free plan: the card and the screen open, the action is Upgrade
   await expect(bar(page)).toBeVisible();
   await expect.poll(async () => (await ticketView(page)).theme, { timeout: 15_000 }).toBe('pase');
   expect((await ticketView(page)).passes).toHaveLength(3);
+  expect(canvas.sent).toEqual([]);
+  expect(canvas.checkouts()).toBe(0);
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+// CREDITS.LOOK.1 — the fourth card: Credits. The same tab, screen, try-on and Apply.
+// ════════════════════════════════════════════════════════════════════════════
+const CREDITS = premiumThemeById('creditos')!;
+// Page and text, as the brief gives them. No accent: a button is the text colour with the page colour on it.
+const CREDITS_SETS = {
+  actor: ['#000000', '#F2F0EB'],
+  musician: ['#000000', '#F2F0EB'],
+  filmmaker: ['#000000', '#F2F0EB'],
+  creator: ['#F2EFE8', '#141414'],
+} as const;
+type CreditsId = keyof typeof CREDITS_SETS;
+const CREDITS_IDS = Object.keys(CREDITS_SETS) as CreditsId[];
+const CREDITS_WORDS = {
+  en: {
+    name: 'Credits', desc: 'Links as film credits', names: { actor: 'Actor', musician: 'Musician', filmmaker: 'Filmmaker', creator: 'Creator' },
+    trying: 'Trying Credits on your page. Nothing is saved yet.', applied: 'Credits applied — backup saved in Snapshots', backup: 'Before template: Credits',
+  },
+  es: {
+    name: 'Créditos', desc: 'Créditos de cine', names: { actor: 'Actriz', musician: 'Músico', filmmaker: 'Cineasta', creator: 'Creadora' },
+    trying: 'Probando Créditos en tu página. Aún no se guarda nada.', applied: 'Se aplicó Créditos — copia de seguridad guardada en Instantáneas', backup: 'Antes de la plantilla: Créditos',
+  },
+} as const;
+/** The page the Credits checks start from: the usual blocks, a video, and a grid gallery with its own speed. */
+const creditsBlocks = (): FixtureBlock[] => [
+  ...blocks(),
+  { type: 'featured_media', title: 'Latest video', items: [{ label: 'Video Title', badge: 'Featured', subtitle: 'A short line about it', image_url: PHOTO, url: `${FIXTURE}/video` }] },
+  { type: 'gallery', title: { layout: 'grid', autoScroll: false, speed: 2 }, items: [1, 2, 3].map((n) => ({ label: `Photo ${n}`, url: null, image_url: PHOTO })) },
+];
+async function openCredits(page: Page, lang: Lang) {
+  await openGallery(page, lang);
+  await panel(page).getByTestId('gallery-tab-premium').click();
+  await panel(page).getByTestId('premium-card-creditos').click();
+  await expect(panel(page).getByTestId('premium-theme-screen')).toBeVisible();
+  await expect.poll(() => panel(page).getByTestId('premium-large-picture').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(480);
+  await panelSettled(page);
+}
+/** The page as Credits: read from the canvas or the visitor view, never from the hub's panel. */
+const creditsView = (page: Page) => page.evaluate(() => {
+  const shown = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)].filter((n) => n.getBoundingClientRect().width > 0 && !n.closest('.fixed.top-16'));
+  const name = shown('[data-name-scrim] h1, [data-name-card] input')[0];
+  const handle = shown('[data-name-scrim] p:not(.role-above-line), [data-name-card] p:not(.role-above-line)')[0];
+  const value = shown('.credit-value')[0];
+  return {
+    theme: shown('[data-look-theme]')[0]?.getAttribute('data-look-theme') ?? null,
+    name: name ? { color: getComputedStyle(name).color, family: getComputedStyle(name).fontFamily, caps: getComputedStyle(name).textTransform, wide: parseFloat(getComputedStyle(name).letterSpacing) > 5 } : null,
+    // (A mixed colour computes as color(srgb r g b / a): the same colour, written as rgba().)
+    handle: handle ? [getComputedStyle(handle).fontStyle, getComputedStyle(handle).color.replace(/^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+) \/ ([\d.]+)\)$/, (_, r, g, b, a) => `rgba(${[r, g, b].map((v) => Math.round(+v * 255)).join(', ')}, ${+a})`)] : null,
+    above: shown('.role-above-line span')[0]?.textContent ?? null,
+    page: shown('[data-look-theme]')[0] ? getComputedStyle(shown('[data-testid="hero-sticky"] + div')[0]).backgroundColor : null,
+    pairs: shown('.credit-pair').length, value: value ? [getComputedStyle(value).color, getComputedStyle(value).fontFamily] : null,
+    credits: shown('[data-link-style="credits"]').length, numbered: shown('[data-link-style="index"]').length, wallets: shown('[data-link-style="wallet"]').length,
+    films: shown('.film-card').length, stills: shown('.still-tile').length > 0, square: shown('[class*="w-[72%]"]').length,
+    events: shown('[data-testid="events-block"]').length, stubs: shown('[data-stub]').length, ticker: shown('[data-text-display="ticker"]').length,
+    editing: shown('input[placeholder^="@"]').length > 0,
+    sideScroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  };
+});
+
+for (const [lang, width] of [['en', 390], ['en', 1440], ['es', 360]] as const) {
+  test(`${lang} ${width}: the Premium tab shows four cards, Credits beside Ticket — its picture, name and line — and the Credits screen with its four examples`, async ({ page }) => {
+    const W = WORDS[lang];
+    const T = CREDITS_WORDS[lang];
+    await sized(page, width);
+    const canvas = await openCanvas(page, page0({ lang }));
+    const mark = canvas.wire.length;
+    await openGallery(page, lang);
+    await panel(page).getByTestId('gallery-tab-premium').click();
+    // Four cards, two a row, all one size: Credits is the second of the second row.
+    const cards = await panel(page).getByTestId('premium-grid').evaluate((el) => [...el.children].map((c) => { const r = c.getBoundingClientRect(); return { id: c.getAttribute('data-testid'), top: Math.round(r.top), left: Math.round(r.left), width: Math.round(r.width), height: Math.round(r.height) }; }));
+    expect(cards.map((c) => c.id)).toEqual(['premium-card-cartel', 'premium-card-hoja', 'premium-card-pase', 'premium-card-creditos']);
+    expect([cards[3].top, cards[3].left, cards[3].width, cards[3].height]).toEqual([cards[2].top, cards[1].left, cards[0].width, cards[0].height]);
+    // The Credits card: the Actor picture in the viewer's language, its name, a chevron, one line that is not cut.
+    const card = panel(page).getByTestId('premium-card-creditos');
+    await card.scrollIntoViewIfNeeded();
+    await expect.poll(() => card.locator('img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(480);
+    const c = await card.evaluate((el) => {
+      const img = el.querySelector('img')!;
+      const [row, line] = [...el.querySelectorAll(':scope > span > span')] as HTMLElement[];
+      const r = el.getBoundingClientRect();
+      const box = el.closest('.fixed.top-16')!.getBoundingClientRect();
+      return { tag: el.tagName, src: img.currentSrc || img.src, natural: [img.naturalWidth, img.naturalHeight], name: row.querySelector('span')!.textContent, chevronLast: row.lastElementChild === row.querySelector('svg'), pill: !!el.querySelector('[data-testid="plan-lock-tag"]'), line: line.textContent, cut: line.scrollWidth > line.clientWidth + 1, inside: r.left >= box.left - 0.5 && r.right <= box.right + 0.5 };
+    });
+    expect(c.src).toMatch(new RegExp(`credits-actor-${lang}[-.\\w]*\\.webp`));
+    expect(c).toMatchObject({ tag: 'BUTTON', natural: [480, 854], name: T.name, chevronLast: true, pill: false, line: T.desc, inside: true });
+    // Whole in both languages: the Spanish line is the longer one, and at 360 it still ends without an ellipsis.
+    expect(c.cut, 'the line is whole').toBe(false);
+
+    // The Credits screen: its name, Actor large on opening, the four examples in one row.
+    await card.click();
+    await expect(panel(page).getByTestId('premium-theme-screen')).toBeVisible();
+    await expect.poll(() => panel(page).locator('[data-testid^="premium-example-"] img').evaluateAll((imgs) => imgs.every((img) => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth === 480))).toBe(true);
+    let s = await screen(page);
+    expect(s.title).toBe(T.name);
+    expect(s.large.example).toBe('actor');
+    expect(s.large.src).toMatch(new RegExp(`credits-actor-${lang}[-.\\w]*\\.webp`));
+    expect([s.large.box.width, s.large.box.height]).toEqual([218, 392]);
+    expect(s.examples.map((e) => e.id)).toEqual(CREDITS_IDS);
+    expect(s.examples.map((e) => e.name)).toEqual(CREDITS_IDS.map((id) => T.names[id]));
+    expect(new Set(s.examples.map((e) => Math.round(e.box.top)))).toHaveProperty('size', 1);
+    expect(s.examples.every((e) => !e.cut)).toBe(true);
+    expect(s.examples.map((e) => e.src.match(/credits-(\w+)-(en|es)/)?.slice(1, 3))).toEqual(CREDITS_IDS.map((id) => [id, lang]));
+    expect(s.overflow).toBeLessThanOrEqual(0);
+    expect(s.widest).toBeLessThanOrEqual(s.panel.right + 0.5);
+    expect(s.preview).toBe(W.preview);
+    expect(s.action).toMatchObject({ text: W.apply, kind: 'apply', disabled: false, lock: false });
+    // Each example: selected, and large.
+    for (const id of ['musician', 'filmmaker', 'creator'] as const) {
+      await panel(page).getByTestId(`premium-example-${id}`).click();
+      await expect(panel(page).getByTestId('premium-large-picture')).toHaveAttribute('data-example', id);
+      s = await screen(page);
+      expect(s.large.src).toMatch(new RegExp(`credits-${id}-${lang}[-.\\w]*\\.webp`));
+      expect(s.examples.filter((e) => e.pressed === 'true').map((e) => e.id)).toEqual([id]);
+    }
+    // Back: the gallery, on the Premium tab, the four cards still there. Looking sent nothing.
+    await panel(page).getByTestId('premium-screen-back').click();
+    for (const id of ['cartel', 'hoja', 'pase', 'creditos']) await expect(panel(page).getByTestId(`premium-card-${id}`)).toHaveCount(1);
+    expect(canvas.wire.slice(mark)).toEqual([]);
+    expect(canvas.sent).toEqual([]);
+  });
+}
+
+for (const lang of ['en', 'es'] as const) {
+  test(`${lang}: Credits — Preview puts it on the creator's own page and sends nothing; Apply saves the backup, ONE theme write, then the links block and the gallery; the dates and the text are not written`, async ({ page }) => {
+    const T = CREDITS_WORDS[lang];
+    const [bgHex, textHex] = CREDITS_SETS.creator;
+    await sized(page, lang === 'en' ? 390 : 1440);
+    const canvas = await openCanvas(page, page0({ lang, blocks: creditsBlocks() }));
+    const mark = canvas.wire.length;
+    expect(await creditsView(page)).toMatchObject({ theme: null, above: null, pairs: 0, films: 0, stills: false, editing: true });
+
+    await openCredits(page, lang);
+    await panel(page).getByTestId('premium-example-creator').click();
+    await panel(page).getByTestId('premium-preview').click();
+    await expect(panel(page)).toHaveCount(0, { timeout: 15_000 });
+    await expect(bar(page)).toBeVisible();
+    // The visitor view of the creator's own page as Credits in the example's colours: the wide name,
+    // the short line above it, the links as credit pairs, the video as a film card, the gallery as wide stills.
+    await expect.poll(async () => (await creditsView(page)).theme, { timeout: 15_000 }).toBe('creditos');
+    await expect.poll(async () => (await creditsView(page)).pairs).toBe(3);
+    const tried = await creditsView(page);
+    expect(tried).toMatchObject({
+      editing: false, above: 'Your City', page: css(bgHex), handle: ['italic', dye(textHex, 0.76)], credits: 1, numbered: 0, wallets: 0, films: 1, stills: true, square: 0,
+      events: 1, stubs: 0, ticker: 1,
+    });
+    expect(tried.name).toMatchObject({ color: css(textHex), caps: 'uppercase', wide: true });
+    expect(tried.name!.family).toMatch(/Playfair Display/);
+    expect(tried.value![0]).toBe(css(textHex));
+    expect(tried.value![1]).toMatch(/Source Serif 4/);
+    await expect(bar(page)).toContainText(T.trying);
+    expect(canvas.wire.slice(mark)).toEqual([]);
+    expect(canvas.sent).toEqual([]);
+
+    // Apply, from the bar.
+    await bar(page).getByTestId('premium-action').click();
+    await expect(toast(page).filter({ hasText: T.applied })).toBeVisible({ timeout: 20_000 });
+    await expect(bar(page)).toHaveCount(0);
+    await expect.poll(async () => { const v = await creditsView(page); return [v.theme, v.editing]; }, { timeout: 20_000 }).toEqual(['creditos', true]);
+    // The order, across every table: the backup, ONE theme write, then the two block titles.
+    expect(canvas.sent.map((s) => `${s.method} ${s.table}`)).toEqual(['POST profile_snapshots', 'PATCH pages', 'PATCH blocks', 'PATCH blocks']);
+    expect(canvas.wire.slice(mark)).toEqual(['POST /rest/v1/profile_snapshots', 'PATCH /rest/v1/pages', 'PATCH /rest/v1/blocks', 'PATCH /rest/v1/blocks']);
+    const [snapshot, themeWrite, ...titles] = canvas.sent;
+    const raw = canvas.raw();
+    expect(snapshot.body).toMatchObject({ name: T.backup, kind: 'auto' });
+    expect(snapshot.body.payload.theme_json).toEqual(raw);
+    // The theme, by value: what the registry builds, and written out.
+    const written = themeWrite.body.theme_json;
+    expect(Object.keys(themeWrite.body)).toEqual(['theme_json']);
+    expect(written).toEqual(buildPremiumThemeJson(raw, CREDITS, premiumExampleById(CREDITS, 'creator'), 'page1'));
+    // (No example is remembered. The short line the creator had typed is kept, and Credits draws it.)
+    expect(written.look).toEqual({ v: 1, theme: 'creditos', options: { lettering: 'wide', roleLine: 'above', mediaFrame: 'wide', roleText: 'Your City' } });
+    expect(written.typography).toEqual({ font: 'sourceserif', text_color: textHex, display_font: 'playfair', font_everywhere: true });
+    expect(written.background).toEqual({ ...raw.background, type: 'solid', solid_color: bgHex, gradient_css: '', image_url: '', source: null });
+    expect(written.buttons).toEqual({ ...raw.buttons, fill_color: textHex, text_color: bgHex });
+    expect(written.pages).toEqual({ ...raw.pages, page1: { ...raw.pages.page1, style: 'hero' } });
+    const rest = (t: Row) => Object.fromEntries(Object.entries(t).filter(([k]) => !['look', 'typography', 'background', 'buttons', 'pages'].includes(k)));
+    expect(rest(written)).toEqual(rest(raw));
+    // The links take the Credits style and keep their heading; the gallery becomes a filmstrip and keeps its auto-scroll and speed.
+    const links = canvas.blocks.find((b) => b.type === 'links' && b.is_enabled)!;
+    const gallery = canvas.blocks.find((b) => b.type === 'gallery' && b.is_enabled)!;
+    expect(Object.fromEntries(titles.map((t) => [t.id, { title: JSON.parse(t.body.title) }]))).toEqual({
+      [links.id]: { title: { heading: 'My links', display: 'credits' } },
+      [gallery.id]: { title: { autoScroll: false, speed: 2, layout: 'filmstrip' } },
+    });
+    expect(canvas.checkouts()).toBe(0);
+
+    // What Apply sent, read back by a visitor: the Credits page in the example's colours.
+    const blocksNow = creditsBlocks().map((b) => ({ ...b, title: canvas.blocks.find((row) => row.type === b.type)!.title }));
+    await sized(page, 390);
+    await openPublic(page, { blocks: blocksNow, theme: written, plan: 'pro' });
+    expect(await creditsView(page)).toMatchObject({ theme: 'creditos', above: 'Your City', page: css(bgHex), pairs: 3, films: 1, stills: true, square: 0, events: 1, stubs: 0, sideScroll: 0 });
+    // …and by a Free owner's visitor: today's hero page — no theme, buttons, a 16:9 card, square tiles.
+    await openPublic(page, { blocks: blocksNow, theme: written, plan: 'free' });
+    const free = await creditsView(page);
+    expect(free).toMatchObject({ theme: null, above: null, pairs: 0, credits: 0, films: 0, stills: false, events: 1, sideScroll: 0 });
+    expect(free.name).toMatchObject({ caps: 'none', wide: false });
+    expect(free.square).toBeGreaterThanOrEqual(3);
+  });
+}
+
+test('Credits over a Ticket page, then Poster over Credits: each Apply leaves one whole page', async ({ page }) => {
+  await sized(page, 390);
+  const ticket = buildPremiumThemeJson(savedTheme(null, page0()), TICKET, premiumExampleById(TICKET, 'coach'), 'page1') as Row;
+  const canvas = await openCanvas(page, page0({ blocks: creditsBlocks(), theme: ticket }));
+  await openCredits(page, 'en');
+  await panel(page).getByTestId('premium-action').click();
+  await expect(toast(page).filter({ hasText: CREDITS_WORDS.en.applied })).toBeVisible({ timeout: 20_000 });
+  const written = canvas.sent.find((s) => s.table === 'pages')!.body.theme_json;
+  // Nothing of Ticket is left: no example, no outlined icons, no name on the photo.
+  expect(written.look).toEqual({ v: 1, theme: 'creditos', options: { lettering: 'wide', roleLine: 'above', mediaFrame: 'wide', ...(ticket.look.options.roleText ? { roleText: ticket.look.options.roleText } : {}) } });
+  expect(written).toEqual(buildPremiumThemeJson(ticket, CREDITS, premiumExampleById(CREDITS, 'actor'), 'page1'));
+  await expect.poll(async () => { const v = await creditsView(page); return [v.theme, v.pairs, v.wallets]; }, { timeout: 20_000 }).toEqual(['creditos', 3, 0]);
+});
+
+test('Credits on a Free plan: the card and the screen open, the action is Upgrade, and nothing is saved', async ({ page }) => {
+  await sized(page, 390);
+  const canvas = await openCanvas(page, page0({ plan: 'free', blocks: creditsBlocks() }));
+  await openGallery(page, 'en');
+  await panel(page).getByTestId('gallery-tab-premium').click();
+  await expect(panel(page).getByTestId('premium-card-creditos').getByTestId('plan-lock-tag')).toHaveCount(1);
+  await panel(page).getByTestId('premium-card-creditos').click();
+  await expect(panel(page).getByTestId('premium-theme-screen')).toBeVisible();
+  const s = await screen(page);
+  expect(s.title).toBe('Credits');
+  expect(s.action).toMatchObject({ text: WORDS.en.upgrade, kind: 'upgrade' });
+  // The try-on is free to look at: the creator's own page as Credits.
+  await panel(page).getByTestId('premium-preview').click();
+  await expect(bar(page)).toBeVisible();
+  await expect.poll(async () => (await creditsView(page)).theme, { timeout: 15_000 }).toBe('creditos');
+  expect(await creditsView(page)).toMatchObject({ pairs: 3, films: 1, stills: true });
   expect(canvas.sent).toEqual([]);
   expect(canvas.checkouts()).toBe(0);
 });

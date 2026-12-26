@@ -89,6 +89,7 @@ import { LinksBlock } from '@/components/blocks/LinksBlock';
 import { ProfileAvatarContext } from '@/components/blocks/link-leading-icon';
 import { ICON_TILE_GLYPH_PX, iconTileLook, type IconTileLook } from '@/components/icon-tiles';
 import { LookThemeContext, SHEET, SheetBackdrop } from '@/components/sheet-look';
+import { MediaFrameContext, RoleAbove, STILL_TILE_BOX, useCreditsEntrance, useMediaFrame } from '@/components/credits-look';
 import { ICON_OUTLINE_CLASS, ICON_OUTLINE_GLYPH_PX, LookPaletteContext, TICKET, iconOutlineLook, ticketHandleColor, ticketHandleHalo, type IconOutlineLook } from '@/components/ticket-look';
 import { SocialLinksBlock } from '@/components/blocks/SocialLinksBlock';
 import { ProductCardsBlock } from '@/components/blocks/ProductCardsBlock';
@@ -104,7 +105,8 @@ import { CarouselBlock } from '@/components/blocks/CarouselBlock';
 import { EventsBlock } from '@/components/blocks/EventsBlock';
 import { HANDLE_FONT_FAMILY, pageFontEverywhere, pageFontKey, resolveFontFamily, resolveNameFontFamily } from '@/lib/fonts';
 import { removePublicObject } from '@/lib/storage-cleanup';
-import { resolveGalleryCrop, resolveGalleryMediaStyle } from '@/lib/gallery-framing';
+import { resolveGalleryCrop, resolveGalleryMediaStyle, resolveStillMediaStyle } from '@/lib/gallery-framing';
+import { longestWord } from '@/lib/link-styles';
 import { ResponsiveImg } from '@/components/ResponsiveImg';
 import { coverOverflow, scaleBox, transformUrl, type SizesBox } from '@/lib/media-url';
 import { glidePxPerSec } from '@/lib/glide';
@@ -553,7 +555,7 @@ function PhotoDeleteConfirm({
 
 /** MEDIA.PHOTO.1 — the tile a gallery photo paints into, at the 402px reference
  *  phone (370px content column): its nominal CSS width and its `sizes` box. */
-type GalleryTileBox = { cssWidth: number; sizes: SizesBox };
+type GalleryTileBox = { cssWidth: number; sizes: SizesBox; /** CREDITS.LOOK.1 — a wide still's shape; absent = the square tile. */ aspect?: number };
 const GALLERY_TILE_BOX = {
   full: { cssWidth: 370, sizes: { column: 1, insetPx: 32 } },
   filmstrip: { cssWidth: 266, sizes: { column: 0.72, insetPx: 32 } },
@@ -573,7 +575,8 @@ const GALLERY_TILE_BOX = {
  *  in both paths. A crop can never leave the tile showing (TL.GAL.3b.1's fill
  *  floor), so no matte of any colour is ever behind the photo. */
 function GalleryPhoto({ src, label, styleJson, box }: { src: string; label: string | null; styleJson: unknown; box: GalleryTileBox }) {
-  const crop = resolveGalleryMediaStyle(styleJson);
+  // CREDITS.LOOK.1: a wide still is cover-fitted around the same stored framing.
+  const crop = box.aspect ? resolveStillMediaStyle(styleJson, box.aspect) : resolveGalleryMediaStyle(styleJson);
   // MEDIA.PHOTO.1: the renditions come off the one stored master. `src` stays
   // that master (the specs locate tiles by it); srcset/sizes carry the sizes.
   //  - Unframed: a centred cover into a square tile, so the rendition is cropped
@@ -592,7 +595,7 @@ function GalleryPhoto({ src, label, styleJson, box }: { src: string; label: stri
       loading="lazy"
       cssWidth={Math.round(box.cssWidth * zoom)}
       sizes={scaleBox(box.sizes, zoom)}
-      aspect={crop ? undefined : 1}
+      aspect={crop ? undefined : box.aspect ?? 1}
     />
   );
 }
@@ -604,6 +607,8 @@ function GalleryBlock({ block, theme, onEdit, onDelete }: Omit<ThemedBlockProps,
   // Which photo is awaiting confirmation (null = none). One id for all three
   // layouts: only one tile can be confirming at a time.
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  // CREDITS.LOOK.1 — mediaFrame 'wide': a filmstrip's tiles are wide stills (rules in index.css).
+  const stills = useMediaFrame() === 'wide';
 
   // FS.SURFACE.1c→1d: full-bleed-safe label (shared helper in lib/surface).
   const galleryLabelStyle = fullBleedText(theme, theme.typography.text_color);
@@ -888,26 +893,32 @@ function GalleryBlock({ block, theme, onEdit, onDelete }: Omit<ThemedBlockProps,
 
   if (layout === 'filmstrip' && count > 0) {
     return (
-      <div className="space-y-2">
+      <div className={stills ? 'stills' : 'space-y-2'} data-stills={stills ? '' : undefined} style={stills ? { color: galleryLabelStyle.color, textShadow: galleryLabelStyle.textShadow } : undefined}>
+        {stills ? (
+          <p className="cr-label stills-label">{t('gallery.label')}</p>
+        ) : (
         <p className="text-sm font-semibold" style={galleryLabelStyle}>
           {t('gallery.label')} ({count} {count === 1 ? t('gallery.photo') : t('gallery.photos')})
         </p>
+        )}
         <div
           ref={stripRef}
           onPointerDown={pauseAutoScroll}
           onTouchStart={pauseAutoScroll}
-          className={`flex overflow-x-auto pb-1 ${loop ? '' : 'gap-2 snap-x snap-mandatory'}`}
+          className={`flex overflow-x-auto pb-1 ${stills ? 'stills-strip ' : ''}${loop ? '' : 'gap-2 snap-x snap-mandatory'}`}
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
           {stripItems.map((item, i) => (
             <div
               key={`${item.id}-${i}`}
               onClick={(e) => { e.stopPropagation(); openLightbox(i % count); }}
-              className={`relative flex-shrink-0 w-[72%] rounded-xl overflow-hidden cursor-pointer ${loop ? 'mr-2' : 'first:ml-[14%] last:mr-[14%] snap-center snap-always'}`}
-              style={{ aspectRatio: '1/1', backgroundColor: `${theme.buttons.fill_color}10` }}
+              className={stills
+                ? `relative flex-shrink-0 still-tile overflow-hidden cursor-pointer ${loop ? 'mr-2' : 'snap-start snap-always'}`
+                : `relative flex-shrink-0 w-[72%] rounded-xl overflow-hidden cursor-pointer ${loop ? 'mr-2' : 'first:ml-[14%] last:mr-[14%] snap-center snap-always'}`}
+              style={{ aspectRatio: stills ? String(STILL_TILE_BOX.aspect) : '1/1', backgroundColor: `${theme.buttons.fill_color}10` }}
             >
               {item.image_url ? (
-                <GalleryPhoto src={item.image_url} label={item.label} styleJson={item.style_json} box={GALLERY_TILE_BOX.filmstrip} />
+                <GalleryPhoto src={item.image_url} label={item.label} styleJson={item.style_json} box={stills ? STILL_TILE_BOX : GALLERY_TILE_BOX.filmstrip} />
               ) : (
                 <div className="w-full h-full flex items-center justify-center">
                   <ImageIcon className="h-6 w-6 opacity-30" style={{ color: theme.typography.text_color }} />
@@ -1155,6 +1166,8 @@ function NameHandleCard({
   moved,
   caps = false,
   role = '',
+  roleAbove = '',
+  wide = false,
 }: {
   page: any;
   chrome: ChromeTokens;
@@ -1177,6 +1190,11 @@ function NameHandleCard({
   // drawn after the @handle. The defaults render today's card exactly.
   caps?: boolean;
   role?: string;
+  // CREDITS.LOOK.1 — the short line drawn above the name (roleLine 'above'), and
+  // the Credits theme's wide lettering: the name's letter count, which the
+  // theme's rules size it by (index.css). The defaults render today's card exactly.
+  roleAbove?: string;
+  wide?: boolean;
   // Text-effect style (shadow/outline) for the name + handle. Carries no layout
   // properties, so it spreads over the text styles without moving anything.
   nameFx?: React.CSSProperties;
@@ -1258,9 +1276,10 @@ function NameHandleCard({
       <div
         className="relative"
         data-name-card=""
-        style={contentStyle}
+        style={wide ? { ...contentStyle, ['--longest' as string]: [...(localDisplayName || `@${page.handle}`)].length } : contentStyle}
       >
         <div style={stackStyle}>
+          {roleAbove && !moved && <RoleAbove text={roleAbove} />}
           {handleBeside ? (
             <span style={{ display: 'inline-grid', gridTemplateColumns: 'minmax(0, max-content)', maxWidth: '100%' }}>
               {nameInput}
@@ -2356,7 +2375,10 @@ export function EditableProfileView({
   const nameCaps = pageLook.lettering === 'caps';
   // The short line beside the @handle, and the icons at that row's end (the page
   // and the Visitor toggle only: on the canvas the icons card stays its own card).
-  const roleText = pageLook.roleLine !== 'off' ? pageLook.roleText.trim() : '';
+  // CREDITS.LOOK.1 — roleLine 'above': the same words over the name instead (not
+  // on a name moved onto the photo, and not on a Sheet, whose name starts the panel).
+  const roleText = pageLook.roleLine === 'beside' ? pageLook.roleText.trim() : '';
+  const roleAbove = pageLook.roleLine === 'above' && !isSheet && !nameMoved ? pageLook.roleText.trim() : '';
   // SHEET.LOOK.1 — iconsStyle 'tiles': the icons as labelled tiles, a block of
   // their own under the handle (so never at the row's end), on any page style.
   const iconTiles: IconTileLook | null = pageLook.iconsStyle === 'tiles' ? iconTileLook(theme) : null;
@@ -2365,8 +2387,12 @@ export function EditableProfileView({
   // The premium theme the page is drawn in. Sheet's own lettering ('hoja') goes
   // with the Sheet page style: on any other style the page keeps its options only.
   // TICKET.LOOK.1: and Ticket's ('pase') with every style but Sheet.
-  const lookTheme: LookThemeId | null = (pageLook.theme === 'hoja' && !isSheet) || (pageLook.theme === 'pase' && isSheet) ? null : pageLook.theme;
+  // CREDITS.LOOK.1: and Credits' ('creditos'), the same.
+  const lookTheme: LookThemeId | null = (pageLook.theme === 'hoja' && !isSheet) || ((pageLook.theme === 'pase' || pageLook.theme === 'creditos') && isSheet) ? null : pageLook.theme;
   const isTicket = lookTheme === 'pase';
+  const isCredits = lookTheme === 'creditos';
+  // The Credits name section fades in once, on the page's first load (never on the canvas).
+  const creditsEnter = useCreditsEntrance(isCredits && !editMode);
   const iconsBeside = !editMode && !iconTiles && pageLook.iconsPlacement === 'beside' && headerCardOrder.includes('__name_handle__');
   const [rowIconSlot, setRowIconSlot] = useState<HTMLElement | null>(null);
   // The row takes the handle's line, so beside renders as under there too.
@@ -2844,9 +2870,14 @@ export function EditableProfileView({
   // lower edge. The theme's pale page (Shop) and bright photo (Creator) leave a
   // default white name there under 3:1, so that page's NAME takes the same
   // halo (its @handle sits on the page colour and already reads).
-  const ticketLapsed = isLookThemeWithheld(page.theme_json, editMode ? planLock.lookPlan : visitorPlan) &&
-    resolveLookWithDraft(page.theme_json, null, selectedMode).theme === 'pase';
-  const ticketWithheld = !editMode && !nameFxExplicit && ticketLapsed;
+  // CREDITS.LOOK.1: a Credits page the same (its photo is bright where the name
+  // sits, and its light example's page is pale).
+  const lapsedTheme = isLookThemeWithheld(page.theme_json, editMode ? planLock.lookPlan : visitorPlan)
+    ? resolveLookWithDraft(page.theme_json, null, selectedMode).theme
+    : null;
+  const ticketLapsed = lapsedTheme === 'pase';
+  const creditsLapsed = lapsedTheme === 'creditos';
+  const ticketWithheld = !editMode && !nameFxExplicit && (ticketLapsed || creditsLapsed);
   const sheetFallbackFx = (picked: string | undefined, unset: string, isName = false): React.CSSProperties =>
     (sheetWithheld || (isName && ticketWithheld)) && (!picked || picked.toLowerCase() === unset || /^#f{3}(f{3})?$/i.test(picked))
       ? { color: '#ffffff', textShadow: SHEET_FALLBACK_SHADOW }
@@ -2861,14 +2892,17 @@ export function EditableProfileView({
     <ProfileAvatarContext.Provider value={linkAvatarUrl}>
     <LookThemeContext.Provider value={lookTheme}>
     <LookPaletteContext.Provider value={lookTheme ? pageLook.palette : null}>
+    <MediaFrameContext.Provider value={pageLook.mediaFrame}>
     <div
       className="relative max-w-[640px] mx-auto"
       data-page-font={fontEverywhere ? pageFont : undefined}
       // POSTER.LOOK.1: the Poster theme's own lettering hangs on this one attribute (index.css).
       // SHEET.LOOK.1: and the Sheet theme's ('hoja'); data-sheet marks a Sheet page and names its edge.
-      data-look-theme={lookTheme === 'cartel' || lookTheme === 'hoja' || lookTheme === 'pase' ? lookTheme : undefined}
+      // CREDITS.LOOK.1: and the Credits theme's ('creditos'); data-look-enter is on only while its name section fades in.
+      data-look-theme={lookTheme === 'cartel' || lookTheme === 'hoja' || lookTheme === 'pase' || lookTheme === 'creditos' ? lookTheme : undefined}
+      data-look-enter={creditsEnter ? '' : undefined}
       // TICKET.LOOK.1: a Ticket page whose plan does not get the theme (index.css keeps its buttons' words readable).
-      data-look-withheld={ticketLapsed ? 'pase' : undefined}
+      data-look-withheld={ticketLapsed ? 'pase' : creditsLapsed ? 'creditos' : undefined}
       data-sheet={isSheet ? pageLook.sheetEdge : undefined}
       style={{ fontFamily, color: theme.typography.text_color, ...(fontEverywhere ? { '--page-font': fontFamily } : {}) } as React.CSSProperties}
     >
@@ -3131,7 +3165,8 @@ export function EditableProfileView({
               ? { paddingTop: HEADER_NAME_TOP, display: 'flex', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: nameFlex, columnGap: HANDLE_BESIDE_GAP, ...(nameAlign !== 'center' ? { textAlign: nameAlign } : {}) }
               : { paddingTop: HEADER_NAME_TOP, display: 'flex', flexDirection: 'column' as const, alignItems: nameFlex, ...(nameAlign !== 'center' ? { textAlign: nameAlign } : {}) };
             if (id === '__name_handle__') return (
-              <div key={id} data-name-scrim={heroIsLight ? 'on' : 'off'} style={scrimStyle}>
+              <div key={id} data-name-scrim={heroIsLight ? 'on' : 'off'} style={isCredits ? { ...scrimStyle, ['--longest' as string]: longestWord(page.display_name || `@${page.handle}`) } : scrimStyle}>
+                {roleAbove && <RoleAbove text={roleAbove} />}
                 {/* NAME.MOVE.1: a name placed on the photo. Its normal spot is held
                     inside MovedName (and by the fallback while that loads), so
                     the handle and the icons stay where they are; its legibility
@@ -3376,6 +3411,8 @@ export function EditableProfileView({
                     handleBeside={handleBeside}
                     caps={nameCaps}
                     role={roleText}
+                    roleAbove={roleAbove}
+                    wide={isCredits}
                     // NAME.MOVE.1: the moved name. A tap on it opens the Name &
                     // Handle hub through the door the icon row uses.
                     moved={movedName ? { ...movedName, onTap: () => onBlockEdit('__name_handle__') } : undefined}
@@ -3524,6 +3561,7 @@ export function EditableProfileView({
         onChange={handlePhotoSelect}
       />
     </div>
+    </MediaFrameContext.Provider>
     </LookPaletteContext.Provider>
     </LookThemeContext.Provider>
     </ProfileAvatarContext.Provider>

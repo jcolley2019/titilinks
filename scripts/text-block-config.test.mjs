@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict';
 import {
   TEXT_DISPLAYS,
+  billingCredits,
   parseTextConfig,
   resolveTextDisplay,
   stripMessages,
@@ -25,11 +26,11 @@ const STYLES = {
 };
 
 // ── 1. The reader ───────────────────────────────────────────────────────────
-assert.deepEqual([...TEXT_DISPLAYS], ['text', 'ticker']);
-for (const display of [undefined, null, '', 'text', 'billing', 'hours', 'Ticker', 'zzz', 3, {}, ['ticker']]) {
+assert.deepEqual([...TEXT_DISPLAYS], ['text', 'ticker', 'billing']);
+for (const display of [undefined, null, '', 'text', 'Billing', 'hours', 'Ticker', 'zzz', 3, {}, ['ticker']]) {
   for (const plan of [undefined, 'free', 'pro']) assert.equal(resolveTextDisplay(display, plan), 'text', `${J(display)} on ${plan}`);
 }
-ok('no look, an unknown one and the two not built yet are Text');
+ok('no look, an unknown one and the one not built yet are Text');
 
 assert.equal(resolveTextDisplay('ticker'), 'ticker', 'without a plan: what is saved');
 assert.equal(resolveTextDisplay('ticker', 'pro'), 'ticker');
@@ -39,6 +40,39 @@ assert.equal(resolveTextDisplay('ticker', null), 'text', 'null plan is free');
 assert.equal(isLookProValue('textDisplay', 'ticker'), true);
 assert.equal(LOOK_OPTIONS.textDisplay.today, 'text');
 ok('the Moving strip is Pro: Free gets Text, an unknown plan what is saved');
+
+// CREDITS.LOOK.1 — the Credit line ('billing').
+assert.equal(resolveTextDisplay('billing'), 'billing', 'without a plan: what is saved');
+assert.equal(resolveTextDisplay('billing', 'pro'), 'billing');
+assert.equal(resolveTextDisplay('billing', 'business'), 'billing');
+assert.equal(resolveTextDisplay('billing', 'free'), 'text');
+assert.equal(resolveTextDisplay('billing', null), 'text', 'null plan is free');
+assert.equal(isLookProValue('textDisplay', 'billing'), true);
+{
+  const kept = { heading: 'About', body: 'a: b', ...STYLES, display: 'billing' };
+  assert.deepEqual(parseTextConfig(J(kept)), kept, 'load keeps the look, the heading and both styles');
+  assert.deepEqual(withTextDisplay(kept, 'text'), { heading: 'About', body: 'a: b', ...STYLES }, 'back to Text: the key goes, the rest stays');
+  assert.equal(withTextDisplay({ heading: '', body: 'x', ...STYLES }, 'billing').display, 'billing');
+  const gated = gateBlocksForVisitor('free', [{ id: 't', type: 'text', title: J(kept), is_enabled: true, items: [] }]);
+  assert.equal(parseTextConfig(gated[0].title).display, undefined, 'a Free visitor gets plain text');
+  assert.equal(parseTextConfig(gated[0].title).body, 'a: b', 'and the words as they were typed');
+}
+ok('the Credit line is Pro: Free gets Text; the look survives load and save');
+
+// One credit per line: the words before the first colon are the role, the rest the name.
+assert.deepEqual(billingCredits({ body: 'photography: Studio Name\n\n  styling :  Stylist Name  \r\nYour City' }), [
+  { role: 'photography', name: 'Studio Name' },
+  { role: 'styling', name: 'Stylist Name' },
+  { role: '', name: 'Your City' },
+]);
+assert.deepEqual(billingCredits({ body: 'No colon here' }), [{ role: '', name: 'No colon here' }], 'a line with no colon is all name');
+assert.deepEqual(billingCredits({ body: 'music: Band: The Sequel' }), [{ role: 'music', name: 'Band: The Sequel' }], 'a name may hold a colon: only the first one splits');
+assert.deepEqual(billingCredits({ body: 'at: 10:30' }), [{ role: 'at', name: '10:30' }]);
+assert.deepEqual(billingCredits({ body: 'https://example.com/page' }), [{ role: '', name: 'https://example.com/page' }], 'a web address is all name');
+assert.deepEqual(billingCredits({ body: 'role only:' }), [{ role: 'role only', name: '' }]);
+assert.deepEqual(billingCredits({ body: ': name only' }), [{ role: '', name: 'name only' }]);
+assert.deepEqual(billingCredits({ body: ' \n\n ' }), [], 'no lines: no credits');
+ok('a Credit line splits each line at its first colon; no colon is all name; a name keeps its own colons');
 
 // ── 2. `display` survives load and save ─────────────────────────────────────
 const saved = { heading: 'Old heading', body: 'One\nTwo', ...STYLES, display: 'ticker' };

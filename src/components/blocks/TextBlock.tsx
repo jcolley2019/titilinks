@@ -5,10 +5,11 @@
 
 import { cn } from '@/lib/utils';
 import { resolveFontFamily } from '@/lib/fonts';
-import { parseTextConfig, resolveTextDisplay, stripMessages, type ElementStyle } from '@/lib/text-block-config';
+import { billingCredits, parseTextConfig, resolveTextDisplay, stripMessages, type ElementStyle } from '@/lib/text-block-config';
 import { gateFontForVisitor } from '@/lib/plan-gate';
 import type { Plan } from '@/lib/entitlements';
 import type { ThemedBlockProps } from './types';
+import { CreditLine } from './CreditLine';
 import { MovingStrip } from './MovingStrip';
 
 const SIZE_CLASS: Record<ElementStyle['size'], string> = {
@@ -39,8 +40,14 @@ export function TextBlock({ block, theme, visitorPlan }: ThemedBlockProps & { vi
   // only those: a saved heading is not drawn (stripMessages). The look
   // is what the title says: a plan without it has already had it removed
   // (gateBlocksForVisitor, and the editor's own canvas blocks).
-  if (resolveTextDisplay(cfg.display) === 'ticker') {
+  const display = resolveTextDisplay(cfg.display);
+  if (display === 'ticker') {
     return <MovingStrip messages={stripMessages(cfg)} theme={theme} />;
+  }
+  // CREDITS.LOOK.1 — a Credit line: the text's lines as one paragraph of
+  // credits. As on a Moving strip, a saved heading is not drawn.
+  if (display === 'billing') {
+    return <CreditLine credits={billingCredits(cfg)} theme={theme} />;
   }
   if (!cfg.heading && !cfg.body) return null;
 

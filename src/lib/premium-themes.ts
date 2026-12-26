@@ -9,9 +9,10 @@
 // render time, so a later change to a theme's defaults can never restyle a live
 // page behind its owner's back.
 //
-// Three themes today: 'cartel', shown as "Poster", (SHEET.LOOK.1) 'hoja', shown
-// as "Sheet", and (TICKET.LOOK.1) 'pase', shown as "Ticket". The other three
-// are entries to add to PREMIUM_THEMES; nothing else in this file names a theme.
+// Four themes today: 'cartel', shown as "Poster", (SHEET.LOOK.1) 'hoja', shown
+// as "Sheet", (TICKET.LOOK.1) 'pase', shown as "Ticket", and (CREDITS.LOOK.1)
+// 'creditos', shown as "Credits". The other two are entries to add to
+// PREMIUM_THEMES; nothing else in this file names a theme.
 //
 // The two builders are pure, and the Preview (Editor.tsx's try-on) hands their
 // result straight to the visitor view, so a preview is exactly what Apply saves.
@@ -26,6 +27,9 @@ import { parseEventsBlockConfig, withEventsLook, type EventsDisplay } from '@/li
 import { STACK_COLORS, writeLinkStyle, type LinkStyle } from '@/lib/link-styles';
 import { resolveLook, writeLookTheme, type LookOptionsPatch, type LookThemeId } from '@/lib/page-look';
 import type { PageId, PageStyle } from '@/lib/theme-defaults';
+
+/** The gallery layouts a block's title JSON can name ('full' is the absent value). */
+export type GalleryLayout = 'full' | 'filmstrip' | 'grid';
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -72,6 +76,9 @@ export interface PremiumTheme {
    *  (absent: events blocks are left as they are). */
   linkStyle: LinkStyle;
   eventsDisplay?: EventsDisplay;
+  /** CREDITS.LOOK.1 — the layout of every gallery block (absent: galleries are
+   *  left as they are). Their auto-scroll and speed are kept. */
+  galleryLayout?: GalleryLayout;
   /** The first example is the one a screen opens on. */
   examples: readonly PremiumExample[];
 }
@@ -157,6 +164,34 @@ export const PREMIUM_THEMES: readonly PremiumTheme[] = [
       { id: 'musician', nameKey: 'premium.example.musician', tint: '#000000', ink: '#FFFFFF', accent: '#FFD60A', onAccent: '#0A0A0A', stack: STACK_COLORS.musician },
       { id: 'shop', nameKey: 'premium.example.shop', tint: '#F4F1EA', ink: '#0A0A0A', accent: '#17362B', onAccent: '#FFFFFF', stack: STACK_COLORS.shop },
       { id: 'creator', nameKey: 'premium.example.creator', tint: '#000000', ink: '#FFFFFF', accent: '#FFC9DC', onAccent: '#0A0A0A', stack: STACK_COLORS.creator },
+    ],
+  },
+  // CREDITS.LOOK.1 — Credits: the name in wide capitals on the photo's fade,
+  // the featured media as a film card, the links as credit pairs, the gallery
+  // as a strip of wide stills. A hero page; the name and the icons stay centred
+  // (today's values, never stored). A short line the creator typed is kept and
+  // shows above the name. Events and text blocks are left as they are. No
+  // accent: a button is the text colour with the page colour on it.
+  {
+    id: 'creditos',
+    name: 'Credits',
+    nameKey: 'premium.creditos.name',
+    descKey: 'premium.creditos.desc',
+    options: {
+      lettering: 'wide',
+      roleLine: 'above',
+      mediaFrame: 'wide',
+    },
+    font: 'sourceserif',
+    nameFont: 'playfair',
+    pageStyle: 'hero',
+    linkStyle: 'credits',
+    galleryLayout: 'filmstrip',
+    examples: [
+      { id: 'actor', nameKey: 'premium.example.actor', tint: '#000000', ink: '#F2F0EB' },
+      { id: 'musician', nameKey: 'premium.example.musician', tint: '#000000', ink: '#F2F0EB' },
+      { id: 'filmmaker', nameKey: 'premium.example.filmmaker', tint: '#000000', ink: '#F2F0EB' },
+      { id: 'creator', nameKey: 'premium.example.creator', tint: '#F2EFE8', ink: '#141414' },
     ],
   },
 ];
@@ -253,23 +288,41 @@ export interface PremiumBlock {
 }
 
 /**
+ * A gallery block's title with its layout set and every other key (auto-scroll,
+ * speed) kept. 'full' is the absent value: it removes the key. The same string
+ * when nothing changes; a plain or absent title is an empty config.
+ */
+export function writeGalleryLayout<T extends string | null | undefined>(title: T, layout: GalleryLayout): T | string {
+  let config: Obj = {};
+  try {
+    const parsed: unknown = JSON.parse(title || '');
+    if (isObj(parsed)) config = parsed;
+  } catch { /* a plain title: no config */ }
+  const saved = config.layout === 'filmstrip' || config.layout === 'grid' ? config.layout : 'full';
+  if (saved === layout) return title;
+  const { layout: _prior, ...rest } = config;
+  return JSON.stringify(layout === 'full' ? rest : { ...rest, layout });
+}
+
+/**
  * A block's title once the theme is applied: a links block's title JSON gets
- * the theme's link style and an events block's its events display (when the
- * theme has one), every other key kept. Any other block's title comes back as
- * it is (the same value).
+ * the theme's link style, an events block's its events display and a gallery
+ * block's its layout (when the theme has one), every other key kept. Any other
+ * block's title comes back as it is (the same value).
  */
 export function premiumBlockTitle(theme: PremiumTheme, block: PremiumBlock): string | null | undefined {
   if (block.type === 'links') return writeLinkStyle(block.title, theme.linkStyle);
   if (block.type === 'events' && theme.eventsDisplay) {
     return JSON.stringify(withEventsLook(parseEventsBlockConfig(block.title), { display: theme.eventsDisplay }));
   }
+  if (block.type === 'gallery' && theme.galleryLayout) return writeGalleryLayout(block.title, theme.galleryLayout);
   return block.title;
 }
 
 /**
  * The page's blocks wearing the theme (the Preview). Only links and events
- * titles change: text blocks, featured cards, items, order and visibility are
- * not touched. A block that does not change is the same object, and when
+ * titles change, and a gallery's under a theme that sets its layout: text
+ * blocks, featured cards, items, order and visibility are not touched. A block that does not change is the same object, and when
  * nothing changes the input array comes back.
  */
 export function wearPremiumBlocks<B extends PremiumBlock>(theme: PremiumTheme, blocks: B[]): B[] {
@@ -280,7 +333,7 @@ export function wearPremiumBlocks<B extends PremiumBlock>(theme: PremiumTheme, b
   return out.some((block, i) => block !== blocks[i]) ? out : blocks;
 }
 
-/** The title writes Apply sends: one per links or events block whose title changes. */
+/** The title writes Apply sends: one per links, events or gallery block whose title changes. */
 export function premiumBlockChanges<B extends PremiumBlock & { id: string }>(
   theme: PremiumTheme,
   blocks: readonly B[],
@@ -391,7 +444,7 @@ export async function applyPremiumTheme(
           .from('blocks')
           .select('id, type, title')
           .in('mode_id', modeIds)
-          .in('type', ['links', 'events']);
+          .in('type', theme.galleryLayout ? ['links', 'events', 'gallery'] : ['links', 'events']);
         if (blocksErr) throw blocksErr;
         blocks = data ?? [];
       }

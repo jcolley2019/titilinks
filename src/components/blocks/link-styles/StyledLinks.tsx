@@ -1,8 +1,9 @@
-// LINK.STYLE.1 — one door to the three link styles, for the block (LinksBlock)
+// LINK.STYLE.1 — one door to the link styles (CREDITS.LOOK.1 added Credits), for the block (LinksBlock)
 // and for the link editor's preview (LinksEditor).
 
 import { useLookTheme } from '@/components/sheet-look';
 import type { LinkStyle } from '@/lib/link-styles';
+import { CreditPairs } from './CreditPairs';
 import { GroupedList } from './GroupedList';
 import { PassStack } from './PassStack';
 import { SongRows } from './SongRows';
@@ -21,6 +22,7 @@ export function StyledLinks({
   // TICKET.LOOK.1 — on a page that wears the Ticket theme, Wallet cards are the
   // stack of passes. Everywhere else they are today's cards.
   const passes = useLookTheme() === 'pase';
+  if (linkStyle === 'credits') return <CreditPairs {...props} />;
   if (linkStyle === 'index') return <SongRows {...props} firstNumber={previewNumber} />;
   if (linkStyle === 'wallet' && passes) return <PassStack {...props} />;
   if (linkStyle === 'wallet') return <WalletCards {...props} compact={previewNumber !== undefined} />;

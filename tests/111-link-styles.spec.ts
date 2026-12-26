@@ -229,7 +229,7 @@ const drawn = (page: Page, style: Style) => shown(page, `[data-link-style="${sty
 const titles = (scope: Locator) => scope.locator('[data-link-title]');
 const panel = (page: Page) => page.locator('.fixed.top-16');
 const stylePanel = (page: Page) => panel(page).getByTestId('link-style-panel');
-const tile = (page: Page, style: Style | 'buttons') => panel(page).getByTestId(`link-style-${style}`);
+const tile = (page: Page, style: Style | 'buttons' | 'credits') => panel(page).getByTestId(`link-style-${style}`);
 const saveStyle = (page: Page, name = 'Save') => stylePanel(page).getByRole('button', { name, exact: true });
 const preview = (page: Page) => panel(page).getByTestId('link-style-preview');
 /** A toast sits over the panel's footer and stays while the pointer is on it. */
@@ -318,9 +318,9 @@ test('a page without a style, or with one that is not built, is drawn exactly as
     return page.locator('.lb-velvet').evaluateAll((els) => els.map((e) => e.outerHTML).join('\n'));
   };
   const today = await html(null);
-  for (const display of ['buttons', 'credits', 'menu', 'nonsense']) expect(await html({ display }), display).toBe(today);
+  for (const display of ['buttons', 'tiles', 'menu', 'nonsense']) expect(await html({ display }), display).toBe(today);
   const free = await html(null, 'free');
-  for (const display of STYLES) expect(await html({ display }, 'free'), `Free visitors get buttons, not ${display}`).toBe(free);
+  for (const display of [...STYLES, 'credits']) expect(await html({ display }, 'free'), `Free visitors get buttons, not ${display}`).toBe(free);
 });
 
 test('a style ignores size, pairs, cover pictures, Show title, shape and animation', async ({ page }) => {
@@ -552,8 +552,8 @@ test('Wallet: the tapped card stays under the finger when the card above it clos
 // ── 3. Picking a style ──────────────────────────────────────────────────────
 
 const PANEL = {
-  en: { block: 'Featured Links', style: 'Style', names: ['Cards & buttons', 'Numbered list', 'Wallet cards', 'Grouped list'], cancel: 'Cancel', save: 'Save', upsell: 'More link styles with Pro' },
-  es: { block: 'Enlaces destacados', style: 'Estilo', names: ['Tarjetas y botones', 'Lista numerada', 'Tarjetas Wallet', 'Lista agrupada'], cancel: 'Cancelar', save: 'Guardar', upsell: 'Más estilos de enlaces con Pro' },
+  en: { block: 'Featured Links', style: 'Style', names: ['Cards & buttons', 'Numbered list', 'Wallet cards', 'Grouped list', 'Credits'], cancel: 'Cancel', save: 'Save', upsell: 'More link styles with Pro' },
+  es: { block: 'Enlaces destacados', style: 'Estilo', names: ['Tarjetas y botones', 'Lista numerada', 'Tarjetas Wallet', 'Lista agrupada', 'Créditos'], cancel: 'Cancelar', save: 'Guardar', upsell: 'Más estilos de enlaces con Pro' },
 } as const;
 
 for (const lang of ['en', 'es'] as const) {
@@ -563,6 +563,9 @@ for (const lang of ['en', 'es'] as const) {
     await openStylePanel(page, T.block);
     await expect(stylePanel(page).getByText(T.style, { exact: true })).toBeVisible();
     for (const [i, style] of (['buttons', ...STYLES] as const).entries()) await expect(tile(page, style)).toHaveText(new RegExp(`${T.names[i].replace(/[&]/g, '\\$&')}$`));
+    // CREDITS.LOOK.1 — Credits is the fifth choice (spec 117 draws it and saves it).
+    await expect(tile(page, 'credits')).toHaveText(new RegExp(`${T.names[4]}$`));
+    await expect(stylePanel(page).locator('[data-testid^="link-style-"][aria-pressed]')).toHaveCount(5);
     await expect(tile(page, 'buttons')).toHaveAttribute('aria-pressed', 'true');
     await expect(panel(page).getByTestId('link-style-lock')).toHaveCount(0);
     await expect(saveStyle(page, T.save)).toBeDisabled();
@@ -862,16 +865,17 @@ test('Grouped list: a cover picture is the tile until the link gets its own icon
 
 // ── 6. The plan ─────────────────────────────────────────────────────────────
 
-test('Free: the three styles are locked, a tap raises the upsell and writes nothing', async ({ page }) => {
+test('Free: the four styles (Credits among them) are locked, a tap raises the upsell and writes nothing', async ({ page }) => {
   if (test.info().project.name === 'mobile') await page.setViewportSize({ width: 390, height: 844 });
   for (const lang of ['en', 'es'] as const) {
     const canvas = await openCanvas(page, { blocks: links(null), plan: 'free', lang });
     await openStylePanel(page, PANEL[lang].block);
-    await expect(panel(page).getByTestId('link-style-lock')).toHaveCount(3);
+    await expect(panel(page).getByTestId('link-style-lock')).toHaveCount(4);
+    await expect(tile(page, 'credits').getByTestId('link-style-lock')).toHaveCount(1);
     await expect(tile(page, 'buttons').getByTestId('link-style-lock')).toHaveCount(0);
     const cut = await stylePanel(page).locator('button[data-testid] .truncate').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent));
     expect(cut, 'every name fits beside its lock').toEqual([]);
-    for (const style of STYLES) await tile(page, style).click();
+    for (const style of [...STYLES, 'credits'] as const) await tile(page, style).click();
     await expect(toast(page).filter({ hasText: PANEL[lang].upsell }).first()).toBeVisible();
     await expect(tile(page, 'buttons')).toHaveAttribute('aria-pressed', 'true');
     await expect(saveStyle(page, PANEL[lang].save)).toBeDisabled();

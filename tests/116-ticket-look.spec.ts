@@ -965,6 +965,26 @@ test('a name colour the creator picked stays on the shade, and a name with an ef
   expect(await name.evaluate((n) => getComputedStyle(n).textShadow), 'the creator\'s own shadow').toContain('14px');
 });
 
+test('a full-screen page has no shade: its name keeps the photo\'s white and its dark shadow, light page and dark', async ({ page }) => {
+  for (const id of ['shop', 'coach'] as const) {
+    await sized(page, 390);
+    // The same very bright photo, so today's page writes its legibility shadow on the name.
+    const theme = { ...(savedTheme(null, { blocks: [], set: id }) as Row), pages: { enabled: false, page1: { style: 'full_bleed', label: 'First' } } };
+    await openPublic(page, page0({ set: id, photo: 'white', theme }));
+    await expect(page.locator('[data-look-theme="pase"]').filter({ visible: true }).first()).toBeVisible();
+    const name = page.locator('[data-name-moved], [data-name-scrim] h1').filter({ visible: true }).first();
+    await expect.poll(() => name.getAttribute('style'), { timeout: 15_000 }).toContain('rgba(0, 0, 0, 0.65)');
+    // Full screen: the panel has no colour of its own (written "transparent" by Chromium and "none" by WebKit),
+    // so the layer paints nothing and the name stays as the photo has it.
+    const shade = await shadeOf(page);
+    expect(shade.drawn ? shade.colour : 'none', `${id}: nothing is painted over a full-screen photo`).toMatch(/^(none|rgba\(0, 0, 0, 0\))$/);
+    await expect(name).toHaveCSS('color', rgb('#FFFFFF'));
+    expect(await name.evaluate((n) => getComputedStyle(n).textShadow), `${id}: the photo's own shadow`).toContain('rgba(0, 0, 0, 0.65)');
+    const handle = page.locator('[data-name-scrim] p').filter({ visible: true }).first();
+    expect(await handle.evaluate((n) => getComputedStyle(n).textShadow), `${id}: and the handle's`).toContain('rgba(0, 0, 0, 0.65)');
+  }
+});
+
 test('a very bright photo: on the shade the name carries no dark shadow and the handle its own halo, light page and dark', async ({ page }) => {
   for (const id of ['shop', 'coach'] as const) {
     const set = SETS[id];

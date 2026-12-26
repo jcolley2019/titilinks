@@ -48,13 +48,20 @@ import type { Tables } from '@/integrations/supabase/types';
 import { ITEM_CAPS, validateUrl } from '@/lib/validation';
 import { prepareImage, validateImageInput } from '@/lib/prepare-image';
 import { removePublicObject } from '@/lib/storage-cleanup';
+import { LINK_LABEL_MAX } from '@/lib/link-styles';
 
 type BlockItem = Tables<'block_items'>;
+
+/** A short line's length: a link's subtitle box holds the same. */
+const MEDIA_LINE_MAX = 100;
 
 interface MediaItem {
   id: string;
   label: string;
   url: string;
+  /** CREDITS.LOOK.1 — the small label and the short line, saved where a link's are (badge, subtitle). */
+  badge: string;
+  subtitle: string;
   image_url?: string;
   imageFile?: File;
   imagePreview?: string;
@@ -65,6 +72,8 @@ const toMediaItem = (item: BlockItem): MediaItem => ({
   id: item.id,
   label: item.label,
   url: item.url,
+  badge: item.badge || '',
+  subtitle: item.subtitle || '',
   image_url: item.image_url || undefined,
 });
 
@@ -247,6 +256,27 @@ function SortableMediaItem({ item, onUpdate, onDelete, onImageChange, errors }: 
                 className="h-8 text-sm"
               />
             </div>
+            {/* CREDITS.LOOK.1 — optional: the words a film card shows over its title and under its frame. */}
+            <div className="space-y-1">
+              <Label className="text-xs">{t('credits.smallLabel')}</Label>
+              <Input
+                data-testid="media-small-label"
+                value={item.badge}
+                onChange={(e) => onUpdate(item.id, 'badge', e.target.value)}
+                maxLength={LINK_LABEL_MAX}
+                className="h-8 text-sm"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">{t('credits.shortLine')}</Label>
+              <Input
+                data-testid="media-short-line"
+                value={item.subtitle}
+                onChange={(e) => onUpdate(item.id, 'subtitle', e.target.value)}
+                maxLength={MEDIA_LINE_MAX}
+                className="h-8 text-sm"
+              />
+            </div>
           </div>
           {errors[item.id] && (
             <p className="text-xs text-destructive">{errors[item.id]}</p>
@@ -331,6 +361,8 @@ export function FeaturedMediaEditor({ blockId, open, onOpenChange, onSave, panel
       id: `new-${Date.now()}-${Math.random()}`,
       label: '',
       url: '',
+      badge: '',
+      subtitle: '',
     };
     setItems([...items, newItem]);
   };
@@ -467,6 +499,8 @@ export function FeaturedMediaEditor({ blockId, open, onOpenChange, onSave, panel
             block_id: blockId,
             label: item.label,
             url: item.url,
+            badge: item.badge.trim() || null,
+            subtitle: item.subtitle.trim() || null,
             image_url: imageUrl || null,
             order_index: i,
           }).select('*').single();
@@ -476,6 +510,8 @@ export function FeaturedMediaEditor({ blockId, open, onOpenChange, onSave, panel
           const rowData = {
             label: item.label,
             url: item.url,
+            badge: item.badge.trim() || null,
+            subtitle: item.subtitle.trim() || null,
             image_url: imageUrl || null,
             order_index: i,
           };
@@ -546,7 +582,9 @@ export function FeaturedMediaEditor({ blockId, open, onOpenChange, onSave, panel
               </Button>
             </div>
 
-            <ScrollArea className={panelMode ? 'flex-1 min-h-0 px-4' : 'flex-1 min-h-0 -mx-6 px-6'}>
+            {/* CREDITS.LOOK.1 — Radix lays the list out as a table, so one long address made the whole
+                column wider than the panel (the EventsEditor fix): it is a block, and the row's own truncate holds. */}
+            <ScrollArea className={`[&>[data-radix-scroll-area-viewport]>div]:!block ${panelMode ? 'flex-1 min-h-0 px-4' : 'flex-1 min-h-0 -mx-6 px-6'}`}>
               {items.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
                   <ImageIcon className="h-10 w-10 mx-auto mb-3 opacity-50" />

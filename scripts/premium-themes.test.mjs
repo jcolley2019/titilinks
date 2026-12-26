@@ -17,6 +17,7 @@ import {
   premiumRefusalFor,
   premiumThemeById,
   wearPremiumBlocks,
+  writeGalleryLayout,
 } from '../src/lib/premium-themes';
 import { clearLook, clearLookTheme, resolveLook, writeLookTheme } from '../src/lib/page-look';
 
@@ -34,7 +35,7 @@ const BLOCKS_FOR_SWITCH = [
 // ── The registry ────────────────────────────────────────────────────────────
 const POSTER = premiumThemeById('cartel');
 assert.ok(POSTER, "the theme 'cartel' is in the registry");
-assert.deepEqual(PREMIUM_THEMES.map((theme) => theme.id), ['cartel', 'hoja', 'pase'], 'three themes: Poster, Sheet, then Ticket');
+assert.deepEqual(PREMIUM_THEMES.map((theme) => theme.id), ['cartel', 'hoja', 'pase', 'creditos'], 'four themes: Poster, Sheet, Ticket, then Credits');
 assert.equal(POSTER.name, 'Poster');
 assert.equal(POSTER.nameKey, 'premium.cartel.name');
 // SHEET.LOOK.1 — the second theme.
@@ -44,12 +45,15 @@ assert.equal(SHEET.name, 'Sheet');
 assert.equal(SHEET.nameKey, 'premium.hoja.name');
 assert.equal(SHEET.descKey, 'premium.hoja.desc');
 // TICKET.LOOK.1 — the third theme.
+// CREDITS.LOOK.1 — the fourth theme.
+const CREDITS = premiumThemeById('creditos');
+assert.ok(CREDITS, "the theme 'creditos' is in the registry");
 const TICKET = premiumThemeById('pase');
 assert.ok(TICKET, "the theme 'pase' is in the registry");
 assert.equal(TICKET.name, 'Ticket');
 assert.equal(TICKET.nameKey, 'premium.pase.name');
 assert.equal(TICKET.descKey, 'premium.pase.desc');
-assert.equal(premiumThemeById('creditos'), undefined);
+assert.equal(premiumThemeById('vitrina'), undefined);
 assert.equal(premiumThemeById(undefined), undefined);
 const PAIRS = {
   musician: ['#FFD60A', '#0A0A0A'],
@@ -376,6 +380,160 @@ for (const [id, [tint, ink, accent, onAccent, stack]] of Object.entries(TICKETS)
   const styFree = resolveLook(style, 'page1', 'free');
   assert.deepEqual([styFree.theme, styFree.namePlacement, styFree.iconsStyle], [null, 'page', 'plain']);
   ok('switching: Ticket over Poster and Sheet, Poster and Sheet over Ticket, a free Layout and a free Style over Ticket each resolve to one whole page');
+}
+
+// ── Credits (CREDITS.LOOK.1): the built theme_json, by value, per example ───
+// Page and text. No accent: a button is the text colour with the page colour on it.
+const CREDITS_PAIRS = {
+  actor: ['#000000', '#F2F0EB'],
+  musician: ['#000000', '#F2F0EB'],
+  filmmaker: ['#000000', '#F2F0EB'],
+  creator: ['#F2EFE8', '#141414'],
+};
+const CREDITS_OPTIONS = { lettering: 'wide', roleLine: 'above', mediaFrame: 'wide' };
+assert.equal(CREDITS.name, 'Credits');
+assert.equal(CREDITS.nameKey, 'premium.creditos.name');
+assert.equal(CREDITS.descKey, 'premium.creditos.desc');
+assert.deepEqual(CREDITS.examples.map((e) => e.id), ['actor', 'musician', 'filmmaker', 'creator']);
+assert.deepEqual(CREDITS.examples.map((e) => e.nameKey), ['premium.example.actor', 'premium.example.musician', 'premium.example.filmmaker', 'premium.example.creator']);
+assert.deepEqual([CREDITS.pageStyle, CREDITS.linkStyle, CREDITS.eventsDisplay, CREDITS.galleryLayout, CREDITS.font, CREDITS.nameFont, CREDITS.remembersExample],
+  ['hero', 'credits', undefined, 'filmstrip', 'sourceserif', 'playfair', undefined]);
+assert.equal(premiumExampleById(CREDITS, 'shop').id, 'actor');
+for (const [id, [tint, ink]] of Object.entries(CREDITS_PAIRS)) {
+  const example = premiumExampleById(CREDITS, id);
+  assert.deepEqual({ id: example.id, tint: example.tint, ink: example.ink, accent: example.accent }, { id, tint, ink, accent: undefined });
+  const before = clone(RAW);
+  const built = buildPremiumThemeJson(RAW, CREDITS, example, 'page1');
+  assert.deepEqual(RAW, before, `credits ${id}: the raw theme_json is not mutated`);
+  // The short line stays in the record and, in Credits, is drawn (above the name); no example is remembered.
+  assert.deepEqual(built.look, { v: 1, theme: 'creditos', options: { ...CREDITS_OPTIONS, roleText: 'Mexico City' } }, `credits ${id}: look`);
+  assert.deepEqual(built.typography, {
+    font: 'sourceserif', text_color: ink, included_font: 'serif', display_font: 'playfair', text_effect: { type: 'shadow' }, font_everywhere: true,
+  }, `credits ${id}: typography`);
+  assert.deepEqual(built.background, {
+    type: 'solid', solid_color: tint, gradient_css: '', image_url: '', overlay_color: '#000000', overlay_opacity: 0.5, source: null,
+  }, `credits ${id}: background`);
+  assert.deepEqual(built.buttons, {
+    shape: 'pill', fill_color: ink, text_color: tint, border_enabled: true, border_color: '#C9A55C', shadow_enabled: true, density: 'normal', variant: 'glass', animation: 'pulse',
+  }, `credits ${id}: buttons`);
+  assert.deepEqual(built.pages, {
+    enabled: true, page1: { label: 'Main', style: 'hero' }, page2: { label: 'Shop', heroInherit: true, style: 'full_bleed' },
+  }, `credits ${id}: the active page is hero, the other page keeps its style`);
+  for (const key of UNTOUCHED) assert.deepEqual(built[key], RAW[key], `credits ${id}: ${key} is left exactly as it is`);
+  assert.deepEqual(Object.keys(built).sort(), Object.keys(RAW).sort(), `credits ${id}: no key is added or dropped`);
+  // What the page resolves to: with premium themes, and without (today's page).
+  const pro = resolveLook(built, 'page1', 'pro');
+  assert.deepEqual([pro.theme, pro.palette, pro.pageStyle, pro.namePlacement, pro.lettering, pro.roleLine, pro.roleText, pro.mediaFrame, pro.iconsStyle, pro.nameFont],
+    ['creditos', null, 'hero', 'page', 'wide', 'above', 'Mexico City', 'wide', 'plain', 'playfair'], `credits ${id}: resolved on Pro`);
+  for (const plan of ['free', null]) {
+    const free = resolveLook(built, 'page1', plan);
+    assert.deepEqual([free.theme, free.pageStyle, free.lettering, free.roleLine, free.mediaFrame],
+      [null, 'hero', 'normal', 'off', 'standard'], `credits ${id}: resolved on ${String(plan)}`);
+  }
+  ok(`Credits built theme_json by value: ${id} (${tint} / ${ink}); untouched keys stay`);
+}
+{
+  const bare = buildPremiumThemeJson({ pageStyle: 'full_bleed' }, CREDITS, premiumExampleById(CREDITS, 'creator'), 'page2');
+  assert.deepEqual(bare.look, { v: 1, theme: 'creditos', options: CREDITS_OPTIONS }, 'no short line saved: none is invented');
+  assert.deepEqual(bare.pages, { page2: { style: 'hero' } });
+  assert.equal(bare.pageStyle, 'full_bleed', 'the profile default is not touched');
+  assert.deepEqual(bare.buttons, { fill_color: '#141414', text_color: '#F2EFE8' });
+  assert.deepEqual(bare.typography, { font: 'sourceserif', display_font: 'playfair', font_everywhere: true, text_color: '#141414' });
+
+  // The gallery's layout: written, its auto-scroll and speed kept; 'full' is the absent value.
+  assert.equal(writeGalleryLayout(null, 'filmstrip'), '{"layout":"filmstrip"}');
+  assert.equal(writeGalleryLayout('', 'filmstrip'), '{"layout":"filmstrip"}');
+  assert.equal(writeGalleryLayout('Gallery', 'filmstrip'), '{"layout":"filmstrip"}', 'a plain title is an empty config');
+  assert.deepEqual(JSON.parse(writeGalleryLayout(JSON.stringify({ layout: 'grid', autoScroll: false, speed: 3 }), 'filmstrip')), { autoScroll: false, speed: 3, layout: 'filmstrip' });
+  const strip = JSON.stringify({ layout: 'filmstrip', autoScroll: true, speed: 5 });
+  assert.equal(writeGalleryLayout(strip, 'filmstrip'), strip, 'already a filmstrip: the same string');
+  assert.equal(writeGalleryLayout(null, 'full'), null, 'nothing to remove: the same value');
+  assert.deepEqual(JSON.parse(writeGalleryLayout(strip, 'full')), { autoScroll: true, speed: 5 });
+
+  // The blocks: every links block is Credits, every gallery a filmstrip; events and text blocks are not touched.
+  const BLOCKS = [
+    ...BLOCKS_FOR_SWITCH,
+    { id: 'e', type: 'gallery', title: JSON.stringify({ layout: 'grid', autoScroll: false, speed: 2 }), items: [{ id: 'p' }] },
+    { id: 'f', type: 'gallery', title: null, items: [] },
+    { id: 'g', type: 'gallery', title: strip, items: [] },
+    { id: 'h', type: 'featured_media', title: 'Latest video', items: [] },
+    { id: 'i', type: 'text', title: JSON.stringify({ body: 'a: b', display: 'billing' }), items: [] },
+  ];
+  const before = clone(BLOCKS);
+  const worn = wearPremiumBlocks(CREDITS, BLOCKS);
+  assert.deepEqual(BLOCKS, before, 'the blocks are not mutated');
+  assert.deepEqual(worn.filter((b) => b.type === 'links').map((b) => JSON.parse(b.title)), [{ display: 'credits' }, { display: 'credits', heading: 'Passes' }]);
+  assert.deepEqual(worn.filter((b) => b.type === 'gallery').map((b) => JSON.parse(b.title)),
+    [{ autoScroll: false, speed: 2, layout: 'filmstrip' }, { layout: 'filmstrip' }, { layout: 'filmstrip', autoScroll: true, speed: 5 }]);
+  for (const i of [1, 3, 6, 7, 8]) assert.equal(worn[i], BLOCKS[i], `${BLOCKS[i].type} block ${BLOCKS[i].id} is the same object`);
+  assert.equal(worn[4].items, BLOCKS[4].items, 'a gallery keeps its photos');
+  assert.equal(worn[0].items, BLOCKS[0].items, 'items are the same array');
+  assert.deepEqual(premiumBlockChanges(CREDITS, BLOCKS).map((c) => c.id), ['a', 'c', 'e', 'f']);
+  assert.deepEqual(premiumBlockChanges(CREDITS, worn), [], 'applying Credits twice changes nothing more');
+  // The other themes write no gallery layout.
+  for (const other of [POSTER, SHEET, TICKET]) {
+    assert.equal(other.galleryLayout, undefined);
+    assert.equal(premiumBlockTitle(other, BLOCKS[4]), BLOCKS[4].title);
+  }
+  ok('Credits on a bare page: Source Serif for the page and Playfair for the name; links as credits, galleries as filmstrips, events and text untouched');
+}
+
+// ── Switching among the four themes (CREDITS.LOOK.1) ────────────────────────
+{
+  const poster = buildPremiumThemeJson(RAW, POSTER, premiumExampleById(POSTER, 'musician'), 'page1');
+  const sheet = buildPremiumThemeJson(RAW, SHEET, premiumExampleById(SHEET, 'creator'), 'page1');
+  const ticket = buildPremiumThemeJson(RAW, TICKET, premiumExampleById(TICKET, 'coach'), 'page1');
+  const credits = buildPremiumThemeJson(RAW, CREDITS, premiumExampleById(CREDITS, 'actor'), 'page1');
+
+  // Credits over each of the others: Credits whole, nothing of the other left (no palette, no sheet, no outlined icons).
+  for (const [name, other] of [['Poster', poster], ['Sheet', sheet], ['Ticket', ticket]]) {
+    assert.deepEqual(buildPremiumThemeJson(other, CREDITS, premiumExampleById(CREDITS, 'actor'), 'page1'), credits, `Credits over ${name} = Credits over the page it started from`);
+  }
+  const cot = resolveLook(buildPremiumThemeJson(ticket, CREDITS, premiumExampleById(CREDITS, 'actor'), 'page1'), 'page1', 'pro');
+  assert.deepEqual([cot.theme, cot.palette, cot.pageStyle, cot.namePlacement, cot.nameScale, cot.lettering, cot.iconsStyle, cot.iconsAlign, cot.roleLine, cot.mediaFrame],
+    ['creditos', null, 'hero', 'page', 'normal', 'wide', 'plain', 'center', 'above', 'wide']);
+
+  // Each of the others over Credits: that theme whole; the wide frame and the line above the name go with Credits.
+  for (const [name, theme, exampleId, built] of [['Poster', POSTER, 'musician', poster], ['Sheet', SHEET, 'creator', sheet], ['Ticket', TICKET, 'coach', ticket]]) {
+    const over = buildPremiumThemeJson(credits, theme, premiumExampleById(theme, exampleId), 'page1');
+    assert.deepEqual(over, built, `${name} over Credits = ${name} over the page it started from`);
+    const r = resolveLook(over, 'page1', 'pro');
+    assert.deepEqual([r.theme, r.mediaFrame, r.roleLine === 'above', r.lettering === 'wide'], [theme.id, 'standard', false, false], `${name} over Credits`);
+  }
+  // Another example of Credits over Credits: the new colours.
+  const again = buildPremiumThemeJson(credits, CREDITS, premiumExampleById(CREDITS, 'creator'), 'page1');
+  assert.deepEqual(again, buildPremiumThemeJson(RAW, CREDITS, premiumExampleById(CREDITS, 'creator'), 'page1'));
+
+  // The blocks follow each theme's links; a gallery made a filmstrip stays one (a layout of any page).
+  const GALLERY = { id: 'e', type: 'gallery', title: JSON.stringify({ layout: 'grid', speed: 2 }), items: [] };
+  const START = [...BLOCKS_FOR_SWITCH, GALLERY];
+  const creditsBlocks = wearPremiumBlocks(CREDITS, START);
+  for (const theme of [POSTER, SHEET, TICKET]) {
+    const over = wearPremiumBlocks(theme, creditsBlocks);
+    const fresh = wearPremiumBlocks(theme, START);
+    assert.deepEqual(over.slice(0, 4), fresh.slice(0, 4), `${theme.name} over Credits: links, dates and text as ${theme.name} wears them`);
+    assert.deepEqual(JSON.parse(over[4].title), { speed: 2, layout: 'filmstrip' }, `${theme.name} over Credits: the gallery stays a filmstrip`);
+    assert.deepEqual(wearPremiumBlocks(CREDITS, over).filter((b) => b.type !== 'events'), creditsBlocks.filter((b) => b.type !== 'events'), `Credits over ${theme.name} is Credits again`);
+  }
+  // Credits leaves the dates as it finds them: ticket stubs after Ticket, the page's own before.
+  assert.equal(wearPremiumBlocks(CREDITS, wearPremiumBlocks(TICKET, START))[1].title, wearPremiumBlocks(TICKET, START)[1].title);
+  assert.equal(creditsBlocks[1], START[1]);
+  assert.equal(creditsBlocks[3], START[3]);
+
+  // A free Layout over Credits (clearLook): no record; a hero page with today's name, frames and no line above.
+  const layout = clearLook(credits);
+  assert.ok(!('look' in layout));
+  const lay = resolveLook(layout, 'page1', 'pro');
+  assert.deepEqual([lay.theme, lay.pageStyle, lay.lettering, lay.roleLine, lay.mediaFrame, lay.roleText], [null, 'hero', 'normal', 'off', 'standard', '']);
+
+  // A free Style over Credits (clearLookTheme): the name goes, and the theme's own lettering with it; the options stay.
+  const style = clearLookTheme(credits);
+  assert.deepEqual(style.look, { v: 1, options: { ...CREDITS_OPTIONS, roleText: 'Mexico City' } });
+  const sty = resolveLook(style, 'page1', 'pro');
+  assert.deepEqual([sty.theme, sty.pageStyle, sty.lettering, sty.roleLine, sty.mediaFrame, sty.roleText], [null, 'hero', 'wide', 'above', 'wide', 'Mexico City']);
+  const styFree = resolveLook(style, 'page1', 'free');
+  assert.deepEqual([styFree.theme, styFree.lettering, styFree.roleLine, styFree.mediaFrame], [null, 'normal', 'off', 'standard']);
+  ok('switching: Credits over Poster, Sheet and Ticket, each of them over Credits, a free Layout and a free Style over Credits each resolve to one whole page');
 }
 
 // ── The look writers (src/lib/page-look.ts) ─────────────────────────────────

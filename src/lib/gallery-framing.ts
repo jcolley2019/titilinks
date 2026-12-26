@@ -193,3 +193,30 @@ export function resolveGalleryMediaStyle(styleJson: unknown): CSSProperties | nu
     objectFit: 'fill',
   };
 }
+
+/**
+ * CREDITS.LOOK.1 — the same photo in a WIDE still (`aspect` = the tile's width
+ * over its height, above 1): cover-fitted around the creator's own framing.
+ * The crop keeps its width and its centre; the tile shows the middle band of
+ * it, as tall as the tile is. No stored crop → null, and the caller keeps its
+ * plain centred cover. A crop taller than it is wide cannot fill the tile's
+ * width any other way, so the rule is the same for every crop.
+ */
+export function resolveStillMediaStyle(styleJson: unknown, aspect: number): CSSProperties | null {
+  const crop = resolveGalleryCrop(styleJson);
+  if (!crop || !(aspect > 0)) return null;
+  const widthPct = 10000 / crop.w;
+  // The square crop's height is the tile's WIDTH; the tile is `aspect` times shorter.
+  const heightPct = (10000 / crop.h) * aspect;
+  const centre = (crop.y + crop.h / 2) / 100;
+  const topPct = clamp(50 - centre * heightPct, 100 - heightPct, 0);
+  return {
+    position: 'absolute',
+    left: `${(-100 * crop.x) / crop.w}%`,
+    top: `${topPct}%`,
+    width: `${widthPct}%`,
+    height: `${heightPct}%`,
+    maxWidth: 'none',
+    objectFit: 'fill',
+  };
+}
