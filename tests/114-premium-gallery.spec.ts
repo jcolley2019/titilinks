@@ -267,7 +267,7 @@ for (const lang of ['en', 'es'] as const) {
       expect(tabs.map((tab) => tab.text)).toEqual([...W.tabs]);
       expect(tabs.every((tab) => tab.sameControl && !tab.pill && Math.abs(tab.height - tabs[0].height) < 0.5 && Math.abs(tab.top - tabs[0].top) < 0.5)).toBe(true);
 
-      // 3.2 Its body: no category chips, two cards a row at every width; Poster, Sheet (SHEET.LOOK.1), Ticket (TICKET.LOOK.1), then Credits (CREDITS.LOOK.1).
+      // 3.2 Its body: no category chips, two cards a row at every width; Poster, Sheet (SHEET.LOOK.1), Ticket (TICKET.LOOK.1), Credits (CREDITS.LOOK.1), then Showcase (SHOWCASE.LOOK.1).
       await panel(page).getByTestId('gallery-tab-premium').click();
       const grid = panel(page).getByTestId('premium-grid');
       await expect(grid).toBeVisible();
@@ -276,7 +276,7 @@ for (const lang of ['en', 'es'] as const) {
         columns: getComputedStyle(el).gridTemplateColumns.split(' ').length, cards: el.children.length,
         before: el.previousElementSibling?.querySelector('[data-testid^="gallery-tab-"]') ? 'tabs' : el.previousElementSibling?.tagName,
       }));
-      expect(body).toEqual({ columns: 2, cards: 4, before: 'tabs' });
+      expect(body).toEqual({ columns: 2, cards: 5, before: 'tabs' });
 
       // 3.3 The card: ONE button — the Musician picture in the viewer's language (9:16), "Poster",
       // a chevron at the end of the same row, one truncated line. No pill on Pro, no Apply of its own.
@@ -825,7 +825,7 @@ for (const lang of ['en', 'es'] as const) {
       await expect(grid).toBeVisible();
       // Two cards a row, Poster first, all the same size; the third starts the second row.
       const cards = await grid.evaluate((el) => [...el.children].map((c) => { const r = c.getBoundingClientRect(); return { id: c.getAttribute('data-testid'), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), left: r.left, right: r.right, grid: el.getBoundingClientRect().right }; }));
-      expect(cards.map((c) => c.id)).toEqual(['premium-card-cartel', 'premium-card-hoja', 'premium-card-pase', 'premium-card-creditos']);
+      expect(cards.map((c) => c.id)).toEqual(['premium-card-cartel', 'premium-card-hoja', 'premium-card-pase', 'premium-card-creditos', 'premium-card-vitrina']);
       expect([cards[0].top, cards[0].width, cards[0].height]).toEqual([cards[1].top, cards[1].width, cards[1].height]);
       expect(cards[1].right).toBeLessThanOrEqual(cards[1].grid + 0.5);
       expect([cards[2].width, cards[2].height]).toEqual([cards[0].width, cards[0].height]);
@@ -1227,7 +1227,7 @@ const creditsView = (page: Page) => page.evaluate(() => {
 });
 
 for (const [lang, width] of [['en', 390], ['en', 1440], ['es', 360]] as const) {
-  test(`${lang} ${width}: the Premium tab shows four cards, Credits beside Ticket — its picture, name and line — and the Credits screen with its four examples`, async ({ page }) => {
+  test(`${lang} ${width}: the Premium tab shows Credits beside Ticket — its picture, name and line — and the Credits screen with its four examples`, async ({ page }) => {
     const W = WORDS[lang];
     const T = CREDITS_WORDS[lang];
     await sized(page, width);
@@ -1235,9 +1235,9 @@ for (const [lang, width] of [['en', 390], ['en', 1440], ['es', 360]] as const) {
     const mark = canvas.wire.length;
     await openGallery(page, lang);
     await panel(page).getByTestId('gallery-tab-premium').click();
-    // Four cards, two a row, all one size: Credits is the second of the second row.
+    // Two a row, all one size: Credits is the second of the second row (Showcase follows it: SHOWCASE.LOOK.1).
     const cards = await panel(page).getByTestId('premium-grid').evaluate((el) => [...el.children].map((c) => { const r = c.getBoundingClientRect(); return { id: c.getAttribute('data-testid'), top: Math.round(r.top), left: Math.round(r.left), width: Math.round(r.width), height: Math.round(r.height) }; }));
-    expect(cards.map((c) => c.id)).toEqual(['premium-card-cartel', 'premium-card-hoja', 'premium-card-pase', 'premium-card-creditos']);
+    expect(cards.map((c) => c.id)).toEqual(['premium-card-cartel', 'premium-card-hoja', 'premium-card-pase', 'premium-card-creditos', 'premium-card-vitrina']);
     expect([cards[3].top, cards[3].left, cards[3].width, cards[3].height]).toEqual([cards[2].top, cards[1].left, cards[0].width, cards[0].height]);
     // The Credits card: the Actor picture in the viewer's language, its name, a chevron, one line that is not cut.
     const card = panel(page).getByTestId('premium-card-creditos');
@@ -1281,9 +1281,9 @@ for (const [lang, width] of [['en', 390], ['en', 1440], ['es', 360]] as const) {
       expect(s.large.src).toMatch(new RegExp(`credits-${id}-${lang}[-.\\w]*\\.webp`));
       expect(s.examples.filter((e) => e.pressed === 'true').map((e) => e.id)).toEqual([id]);
     }
-    // Back: the gallery, on the Premium tab, the four cards still there. Looking sent nothing.
+    // Back: the gallery, on the Premium tab, the cards still there. Looking sent nothing.
     await panel(page).getByTestId('premium-screen-back').click();
-    for (const id of ['cartel', 'hoja', 'pase', 'creditos']) await expect(panel(page).getByTestId(`premium-card-${id}`)).toHaveCount(1);
+    for (const id of ['cartel', 'hoja', 'pase', 'creditos', 'vitrina']) await expect(panel(page).getByTestId(`premium-card-${id}`)).toHaveCount(1);
     expect(canvas.wire.slice(mark)).toEqual([]);
     expect(canvas.sent).toEqual([]);
   });
@@ -1397,6 +1397,275 @@ test('Credits on a Free plan: the card and the screen open, the action is Upgrad
   await expect(bar(page)).toBeVisible();
   await expect.poll(async () => (await creditsView(page)).theme, { timeout: 15_000 }).toBe('creditos');
   expect(await creditsView(page)).toMatchObject({ pairs: 3, films: 1, stills: true });
+  expect(canvas.sent).toEqual([]);
+  expect(canvas.checkouts()).toBe(0);
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+// SHOWCASE.LOOK.1 — the fifth card: Showcase. The same tab, screen, try-on and Apply.
+// ════════════════════════════════════════════════════════════════════════════
+const SHOWCASE = premiumThemeById('vitrina')!;
+// Page, text, button, the colour on the button: as the brief gives them.
+const SHOWCASE_SETS = {
+  shop: ['#050505', '#EDEBE6', '#EDEBE6', '#050505'],
+  creator: ['#F2EFE8', '#141414', '#B03A22', '#FFFFFF'],
+  coach: ['#050505', '#FFFFFF', '#D8FF3D', '#0A0A0A'],
+  photographer: ['#050505', '#EDEBE6', '#EDEBE6', '#050505'],
+} as const;
+type ShowcaseId = keyof typeof SHOWCASE_SETS;
+const SHOWCASE_IDS = Object.keys(SHOWCASE_SETS) as ShowcaseId[];
+const SHOWCASE_WORDS = {
+  en: {
+    name: 'Showcase', desc: 'Shop, docked button', names: { shop: 'Shop', creator: 'Creator', coach: 'Coach', photographer: 'Photos' },
+    trying: 'Trying Showcase on your page. Nothing is saved yet.', applied: 'Showcase applied — backup saved in Snapshots', backup: 'Before template: Showcase',
+  },
+  es: {
+    name: 'Vitrina', desc: 'Tienda con botón fijo', names: { shop: 'Tienda', creator: 'Creadora', coach: 'Coach', photographer: 'Fotógrafo' },
+    trying: 'Probando Vitrina en tu página. Aún no se guarda nada.', applied: 'Se aplicó Vitrina — copia de seguridad guardada en Instantáneas', backup: 'Antes de la plantilla: Vitrina',
+  },
+} as const;
+/** The WhatsApp link of the page below: the fourth link of the third block. */
+const SHOWCASE_WHATSAPP = '00000000-0000-4000-8000-000000000304';
+/** The page the Showcase checks start from: the usual blocks with a WhatsApp link among the links, and three products in a grid with a setting of its own. */
+const showcaseBlocks = (): FixtureBlock[] => {
+  const base = blocks();
+  const links = base.find((b) => b.type === 'links')!;
+  links.items = [...(links.items ?? []), { label: 'Chat on WhatsApp', subtitle: 'Replies in 1 h', url: 'https://wa.me/15550100' }];
+  return [
+    ...base,
+    { type: 'product_cards', title: { layout: 'grid', show_prices: true }, items: [1, 2, 3].map((n) => ({ label: `Product ${n}`, price: 10 * n, currency: 'USD', url: `${FIXTURE}/product-${n}`, image_url: PHOTO })) },
+  ];
+};
+async function openShowcase(page: Page, lang: Lang) {
+  await openGallery(page, lang);
+  await panel(page).getByTestId('gallery-tab-premium').click();
+  const card = panel(page).getByTestId('premium-card-vitrina');
+  await card.scrollIntoViewIfNeeded();
+  await card.click();
+  await expect(panel(page).getByTestId('premium-theme-screen')).toBeVisible();
+  await expect.poll(() => panel(page).getByTestId('premium-large-picture').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(480);
+  await panelSettled(page);
+}
+/** The page as Showcase: read from the canvas or the visitor view, never from the hub's panel. */
+const showcaseView = (page: Page) => page.evaluate(() => {
+  const shown = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)].filter((n) => n.getBoundingClientRect().width > 0 && !n.closest('.fixed.top-16'));
+  const name = shown('[data-name-scrim] h1, [data-name-card] input')[0];
+  const dock = shown('.docked-bar')[0];
+  const tryBar = shown('[data-testid="premium-tryon-bar"]')[0];
+  return {
+    theme: shown('[data-look-theme]')[0]?.getAttribute('data-look-theme') ?? null,
+    edge: shown('[data-photo-edge]')[0]?.getAttribute('data-photo-edge') ?? null,
+    name: name ? { color: getComputedStyle(name).color, family: getComputedStyle(name).fontFamily, caps: getComputedStyle(name).textTransform, size: getComputedStyle(name).fontSize } : null,
+    // (Under the clean edge the panel paints its colour from 2rem down: the colour is read from that paint.)
+    page: shown('[data-look-theme]')[0] ? (() => { const cs = getComputedStyle(shown('[data-testid="hero-sticky"] + div')[0]); return cs.backgroundImage.match(/rgb\(\d+, \d+, \d+\)/)?.[0] ?? cs.backgroundColor; })() : null,
+    mosaic: shown('[data-product-mosaic]').length, tiles: shown('[data-mosaic-tile]').map((n) => n.getAttribute('data-mosaic-tile')),
+    footer: shown('[data-look-footer="row"]').length, role: shown('[data-footer-role]')[0]?.textContent ?? null,
+    dock: dock ? { item: dock.getAttribute('data-docked-item'), look: dock.getAttribute('data-docked-bar'), title: dock.querySelector('[data-docked-title]')?.textContent ?? null, go: getComputedStyle(dock.querySelector('[data-docked-go]')!).backgroundColor } : null,
+    // The docked link ends above the try-on bar when there is one.
+    dockAboveBar: dock && tryBar ? Math.round(tryBar.getBoundingClientRect().top - dock.getBoundingClientRect().bottom) : null,
+    whatsapp: shown('a[href^="https://wa.me/"]:not(.docked-bar)').length,
+    room: shown('[data-dock-room]').length,
+    events: shown('[data-testid="events-block"]').length, ticker: shown('[data-text-display="ticker"]').length,
+    editing: shown('input[placeholder^="@"]').length > 0,
+    sideScroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  };
+});
+
+for (const [lang, width] of [['en', 390], ['en', 360], ['en', 1440], ['es', 360]] as const) {
+  test(`${lang} ${width}: the Premium tab shows five cards, Showcase alone in the third row — its picture, name and line — and the Showcase screen with its four examples`, async ({ page }) => {
+    const W = WORDS[lang];
+    const T = SHOWCASE_WORDS[lang];
+    await sized(page, width);
+    const canvas = await openCanvas(page, page0({ lang }));
+    const mark = canvas.wire.length;
+    await openGallery(page, lang);
+    await panel(page).getByTestId('gallery-tab-premium').click();
+    // Five cards, two a row, all one size: Showcase starts the third row, under Ticket.
+    const cards = await panel(page).getByTestId('premium-grid').evaluate((el) => [...el.children].map((c) => { const r = c.getBoundingClientRect(); return { id: c.getAttribute('data-testid'), top: Math.round(r.top), left: Math.round(r.left), width: Math.round(r.width), height: Math.round(r.height) }; }));
+    expect(cards.map((c) => c.id)).toEqual(['premium-card-cartel', 'premium-card-hoja', 'premium-card-pase', 'premium-card-creditos', 'premium-card-vitrina']);
+    expect([cards[4].left, cards[4].width, cards[4].height]).toEqual([cards[2].left, cards[0].width, cards[0].height]);
+    expect(cards[4].top).toBeGreaterThanOrEqual(cards[2].top + cards[2].height);
+    // The Showcase card: the Shop picture in the viewer's language, its name, a chevron, one line that is not cut.
+    const card = panel(page).getByTestId('premium-card-vitrina');
+    await card.scrollIntoViewIfNeeded();
+    await expect.poll(() => card.locator('img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(480);
+    const c = await card.evaluate((el) => {
+      const img = el.querySelector('img')!;
+      const [row, line] = [...el.querySelectorAll(':scope > span > span')] as HTMLElement[];
+      const r = el.getBoundingClientRect();
+      const box = el.closest('.fixed.top-16')!.getBoundingClientRect();
+      return { tag: el.tagName, src: img.currentSrc || img.src, natural: [img.naturalWidth, img.naturalHeight], name: row.querySelector('span')!.textContent, chevronLast: row.lastElementChild === row.querySelector('svg'), pill: !!el.querySelector('[data-testid="plan-lock-tag"]'), line: line.textContent, cut: line.scrollWidth > line.clientWidth, inside: r.left >= box.left - 0.5 && r.right <= box.right + 0.5 };
+    });
+    expect(c.src).toMatch(new RegExp(`showcase-shop-${lang}[-.\\w]*\\.webp`));
+    expect(c).toMatchObject({ tag: 'BUTTON', natural: [480, 854], name: T.name, chevronLast: true, pill: false, line: T.desc, inside: true });
+    // Whole in both languages, at 360 too: the line ends without an ellipsis.
+    expect(c.cut, 'the line is whole').toBe(false);
+
+    // The Showcase screen: its name, Shop large on opening, the four examples in one row.
+    await card.click();
+    await expect(panel(page).getByTestId('premium-theme-screen')).toBeVisible();
+    await expect.poll(() => panel(page).locator('[data-testid^="premium-example-"] img').evaluateAll((imgs) => imgs.every((img) => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth === 480))).toBe(true);
+    let s = await screen(page);
+    expect(s.title).toBe(T.name);
+    expect(s.large.example).toBe('shop');
+    expect(s.large.src).toMatch(new RegExp(`showcase-shop-${lang}[-.\\w]*\\.webp`));
+    expect([s.large.box.width, s.large.box.height]).toEqual([218, 392]);
+    expect(s.examples.map((e) => e.id)).toEqual(SHOWCASE_IDS);
+    expect(s.examples.map((e) => e.name)).toEqual(SHOWCASE_IDS.map((id) => T.names[id]));
+    expect(new Set(s.examples.map((e) => Math.round(e.box.top)))).toHaveProperty('size', 1);
+    expect(s.examples.every((e) => !e.cut), 'each example name is whole').toBe(true);
+    expect(s.examples.map((e) => e.src.match(/showcase-(\w+)-(en|es)/)?.slice(1, 3))).toEqual(SHOWCASE_IDS.map((id) => [id, lang]));
+    expect(s.overflow).toBeLessThanOrEqual(0);
+    expect(s.widest).toBeLessThanOrEqual(s.panel.right + 0.5);
+    expect(s.preview).toBe(W.preview);
+    expect(s.action).toMatchObject({ text: W.apply, kind: 'apply', disabled: false, lock: false });
+    // Each example: selected, and large.
+    for (const id of ['creator', 'coach', 'photographer'] as const) {
+      await panel(page).getByTestId(`premium-example-${id}`).click();
+      await expect(panel(page).getByTestId('premium-large-picture')).toHaveAttribute('data-example', id);
+      s = await screen(page);
+      expect(s.large.src).toMatch(new RegExp(`showcase-${id}-${lang}[-.\\w]*\\.webp`));
+      expect(s.examples.filter((e) => e.pressed === 'true').map((e) => e.id)).toEqual([id]);
+    }
+    // Back: the gallery, on the Premium tab, the five cards still there. Looking sent nothing.
+    await panel(page).getByTestId('premium-screen-back').click();
+    for (const id of ['cartel', 'hoja', 'pase', 'creditos', 'vitrina']) await expect(panel(page).getByTestId(`premium-card-${id}`)).toHaveCount(1);
+    expect(canvas.wire.slice(mark)).toEqual([]);
+    expect(canvas.sent).toEqual([]);
+  });
+}
+
+for (const lang of ['en', 'es'] as const) {
+  test(`${lang}: Showcase — Preview puts it on the creator's own page with the WhatsApp link docked and sends nothing; Apply saves the backup, ONE theme write, then the product block; the links, the dates and the text are not written`, async ({ page }) => {
+    const T = SHOWCASE_WORDS[lang];
+    const [bgHex, textHex, buttonHex, onButtonHex] = SHOWCASE_SETS.creator;
+    await sized(page, lang === 'en' ? 390 : 1440);
+    const canvas = await openCanvas(page, page0({ lang, blocks: showcaseBlocks() }));
+    const mark = canvas.wire.length;
+    const titlesBefore = Object.fromEntries(canvas.blocks.map((b) => [b.id, b.title]));
+    expect(await showcaseView(page)).toMatchObject({ theme: null, mosaic: 0, footer: 0, dock: null, room: 0, whatsapp: 1, editing: true });
+
+    await openShowcase(page, lang);
+    await panel(page).getByTestId('premium-example-creator').click();
+    await panel(page).getByTestId('premium-preview').click();
+    await expect(panel(page)).toHaveCount(0, { timeout: 15_000 });
+    await expect(bar(page)).toBeVisible();
+    // The visitor view of the creator's own page as Showcase in the example's colours: the clean edge, the
+    // small wordmark, the mosaic, the footer row with the short line, and the WhatsApp link docked above the bar.
+    await expect.poll(async () => (await showcaseView(page)).theme, { timeout: 15_000 }).toBe('vitrina');
+    await expect.poll(async () => (await showcaseView(page)).dock?.item ?? null, { timeout: 15_000 }).toBe(SHOWCASE_WHATSAPP);
+    const tried = await showcaseView(page);
+    expect(tried).toMatchObject({
+      editing: false, edge: 'reveal', page: css(bgHex), mosaic: 1, tiles: ['wide', 'half', 'half'], footer: 1, role: 'Your City',
+      dock: { item: SHOWCASE_WHATSAPP, look: 'light', title: 'Chat on WhatsApp', go: css(buttonHex) }, whatsapp: 0, room: 1, events: 1, ticker: 1,
+    });
+    expect(tried.name).toMatchObject({ color: css(textHex), caps: 'uppercase', size: '13px' });
+    expect(tried.name!.family).toMatch(/DM Sans/);
+    // (16px above the try-on bar; on the desktop stage the phone is drawn scaled, so a little less on screen.)
+    expect(tried.dockAboveBar, 'the docked link sits above the try-on bar').toBeGreaterThanOrEqual(12);
+    expect(tried.dockAboveBar).toBeLessThanOrEqual(16);
+    await expect(bar(page)).toContainText(T.trying);
+    expect(canvas.wire.slice(mark)).toEqual([]);
+    expect(canvas.sent).toEqual([]);
+
+    // Apply, from the bar.
+    await bar(page).getByTestId('premium-action').click();
+    await expect(toast(page).filter({ hasText: T.applied })).toBeVisible({ timeout: 20_000 });
+    await expect(bar(page)).toHaveCount(0);
+    await expect.poll(async () => { const v = await showcaseView(page); return [v.theme, v.editing]; }, { timeout: 20_000 }).toEqual(['vitrina', true]);
+    // The order, across every table: the backup, ONE theme write, then the product block's title.
+    expect(canvas.sent.map((s) => `${s.method} ${s.table}`)).toEqual(['POST profile_snapshots', 'PATCH pages', 'PATCH blocks']);
+    expect(canvas.wire.slice(mark)).toEqual(['POST /rest/v1/profile_snapshots', 'PATCH /rest/v1/pages', 'PATCH /rest/v1/blocks']);
+    const [snapshot, themeWrite, title] = canvas.sent;
+    const raw = canvas.raw();
+    expect(snapshot.body).toMatchObject({ name: T.backup, kind: 'auto' });
+    expect(snapshot.body.payload.theme_json).toEqual(raw);
+    // The theme, by value: what the registry builds from the page's links, and written out.
+    const written = themeWrite.body.theme_json;
+    expect(Object.keys(themeWrite.body)).toEqual(['theme_json']);
+    const links = canvas.blocks.find((b) => b.type === 'links' && b.is_enabled)!;
+    const products = canvas.blocks.find((b) => b.type === 'product_cards' && b.is_enabled)!;
+    expect(written).toEqual(buildPremiumThemeJson(raw, SHOWCASE, premiumExampleById(SHOWCASE, 'creator'), 'page1', [{ id: links.id, type: 'links', is_enabled: true, items: canvas.items.filter((i) => i.block_id === links.id).map((i) => ({ id: i.id, url: i.url })) }]));
+    // (No example is remembered. The short line the creator had typed is kept; the page's first WhatsApp link is docked.)
+    expect(written.look).toEqual({ v: 1, theme: 'vitrina', options: {
+      photoTreatment: 'clean', namePlacement: 'below', nameAlign: 'left', handlePosition: 'beside', iconsPlacement: 'beside', iconsAlign: 'right',
+      taglineSize: 'headline', emailField: 'underline', roleLine: 'footer', roleText: 'Your City', dockedLink: SHOWCASE_WHATSAPP,
+    } });
+    expect(written.typography).toEqual({ ...raw.typography, font: 'dmsans', text_color: textHex, display_font: 'dmsans', font_everywhere: true });
+    expect(written.background).toEqual({ ...raw.background, type: 'solid', solid_color: bgHex, gradient_css: '', image_url: '', source: null });
+    expect(written.buttons).toEqual({ ...raw.buttons, fill_color: buttonHex, text_color: onButtonHex });
+    expect(written.pages).toEqual({ ...raw.pages, page1: { ...raw.pages.page1, style: 'hero' } });
+    const rest = (t: Row) => Object.fromEntries(Object.entries(t).filter(([k]) => !['look', 'typography', 'background', 'buttons', 'pages'].includes(k)));
+    expect(rest(written)).toEqual(rest(raw));
+    // The product block becomes a mosaic and keeps its own setting; no other block's title is written.
+    expect(title.id).toBe(products.id);
+    expect(JSON.parse(title.body.title)).toEqual({ layout: 'mosaic', show_prices: true });
+    for (const b of canvas.blocks.filter((row) => row.id !== products.id)) expect(b.title, `${b.type} is as it was`).toBe(titlesBefore[b.id]);
+    expect(canvas.checkouts()).toBe(0);
+
+    // What Apply sent, read back by a visitor: the Showcase page in the example's colours, the WhatsApp link docked.
+    const blocksNow = showcaseBlocks().map((b) => ({ ...b, title: canvas.blocks.find((row) => row.type === b.type)!.title }));
+    await sized(page, 390);
+    await openPublic(page, { blocks: blocksNow, theme: written, plan: 'pro' });
+    await expect(page.locator('.docked-bar')).toBeVisible({ timeout: 15_000 });
+    expect(await showcaseView(page)).toMatchObject({ theme: 'vitrina', edge: 'reveal', page: css(bgHex), mosaic: 1, footer: 1, role: 'Your City', dock: { item: SHOWCASE_WHATSAPP, look: 'light' }, whatsapp: 0, room: 1, events: 1, sideScroll: 0 });
+    // …and by a Free owner's visitor: today's hero page — no theme, the product grid, no docked link, the link in its block.
+    await openPublic(page, { blocks: blocksNow, theme: written, plan: 'free' });
+    const free = await showcaseView(page);
+    expect(free).toMatchObject({ theme: null, mosaic: 0, footer: 0, dock: null, room: 0, whatsapp: 1, events: 1, sideScroll: 0 });
+    expect(free.name).toMatchObject({ caps: 'none' });
+  });
+}
+
+test('Showcase over a Credits page, then Poster over Showcase: each Apply leaves one whole page', async ({ page }) => {
+  await sized(page, 390);
+  const credits = buildPremiumThemeJson(savedTheme(null, page0()), CREDITS, premiumExampleById(CREDITS, 'actor'), 'page1') as Row;
+  const canvas = await openCanvas(page, page0({ blocks: showcaseBlocks(), theme: credits }));
+  await openShowcase(page, 'en');
+  await panel(page).getByTestId('premium-action').click();
+  await expect(toast(page).filter({ hasText: SHOWCASE_WORDS.en.applied })).toBeVisible({ timeout: 20_000 });
+  const written = canvas.sent.find((s) => s.table === 'pages')!.body.theme_json;
+  // Nothing of Credits is left: no wide lettering, no line above the name, no wide stills.
+  expect(written.look.theme).toBe('vitrina');
+  expect(Object.keys(written.look.options).filter((k) => ['lettering', 'mediaFrame'].includes(k))).toEqual([]);
+  expect(written.look.options).toMatchObject({ roleLine: 'footer', dockedLink: SHOWCASE_WHATSAPP });
+  await expect.poll(async () => { const v = await showcaseView(page); return [v.theme, v.mosaic, v.dock]; }, { timeout: 20_000 }).toEqual(['vitrina', 1, null]);
+
+  // Poster over it: the Showcase options go; the docked link, the creator's own choice, stays docked.
+  const mark = canvas.sent.length;
+  await openGallery(page, 'en');
+  await panel(page).getByTestId('gallery-tab-premium').click();
+  await panel(page).getByTestId('premium-card-cartel').click();
+  await expect(panel(page).getByTestId('premium-theme-screen')).toBeVisible();
+  await panelSettled(page);
+  await panel(page).getByTestId('premium-action').click();
+  await expect.poll(() => canvas.sent.slice(mark).filter((s) => s.table === 'pages').length, { timeout: 20_000 }).toBe(1);
+  const poster = canvas.sent.slice(mark).find((s) => s.table === 'pages')!.body.theme_json;
+  expect(poster.look.theme).toBe('cartel');
+  expect(Object.keys(poster.look.options).filter((k) => ['taglineSize', 'emailField'].includes(k))).toEqual([]);
+  expect(poster.look.options.dockedLink).toBe(SHOWCASE_WHATSAPP);
+  await expect.poll(async () => (await showcaseView(page)).theme, { timeout: 20_000 }).toBe('cartel');
+});
+
+test('Showcase on a Free plan: the card and the screen open, the action is Upgrade, and nothing is saved', async ({ page }) => {
+  await sized(page, 390);
+  const canvas = await openCanvas(page, page0({ plan: 'free', blocks: showcaseBlocks() }));
+  await openGallery(page, 'en');
+  await panel(page).getByTestId('gallery-tab-premium').click();
+  const card = panel(page).getByTestId('premium-card-vitrina');
+  await card.scrollIntoViewIfNeeded();
+  await expect(card.getByTestId('plan-lock-tag')).toHaveCount(1);
+  await card.click();
+  await expect(panel(page).getByTestId('premium-theme-screen')).toBeVisible();
+  const s = await screen(page);
+  expect(s.title).toBe('Showcase');
+  expect(s.action).toMatchObject({ text: WORDS.en.upgrade, kind: 'upgrade' });
+  // The try-on is free to look at: the creator's own page as Showcase, the WhatsApp link docked.
+  await panel(page).getByTestId('premium-preview').click();
+  await expect(bar(page)).toBeVisible();
+  await expect.poll(async () => (await showcaseView(page)).theme, { timeout: 15_000 }).toBe('vitrina');
+  await expect.poll(async () => (await showcaseView(page)).dock?.item ?? null, { timeout: 15_000 }).toBe(SHOWCASE_WHATSAPP);
+  expect(await showcaseView(page)).toMatchObject({ mosaic: 1, footer: 1, whatsapp: 0 });
   expect(canvas.sent).toEqual([]);
   expect(canvas.checkouts()).toBe(0);
 });

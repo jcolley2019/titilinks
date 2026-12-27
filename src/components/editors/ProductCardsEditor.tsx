@@ -30,7 +30,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { Loader2, Plus, Trash2, ShoppingBag, ImagePlus, ShieldAlert, Crop } from 'lucide-react';
+import { Loader2, Lock, Plus, Trash2, ShoppingBag, ImagePlus, ShieldAlert, Crop } from 'lucide-react';
 import { useLanguage } from '@/hooks/useLanguage';
 import { translateContent } from '@/lib/content-i18n';
 import { openSampleDraft, type SampleHints } from '@/lib/sample-draft';
@@ -42,6 +42,8 @@ import { PhotoCropSheet } from './PhotoCropSheet';
 import { resolvePictureFit, writePictureFit, type PictureFitChoice } from '@/lib/picture-fit';
 import { usePastedImage } from '@/hooks/usePastedImage';
 import { productTileAspect } from '@/components/blocks/ProductCardsBlock';
+import { productLayoutOf, type ProductLayout } from '@/lib/showcase';
+import { usePlanLock } from '@/hooks/usePlanLock';
 
 const MAX_ITEMS = ITEM_CAPS.product_cards;
 
@@ -76,7 +78,7 @@ function withPicture(item: ProductItem, file: File, preview: string): ProductIte
 const pictureOf = (item: ProductItem | undefined | null) => item?.imagePreview || item?.image_url || null;
 
 interface ProductCardsConfig {
-  layout: 'full' | 'filmstrip' | 'grid';
+  layout: ProductLayout;
   autoScroll: boolean;
   speed: 'slow' | 'medium' | 'fast';
   showPrice: boolean;
@@ -122,6 +124,11 @@ interface ProductCardsEditorProps {
 export function ProductCardsEditor({ blockId, open, onOpenChange, onSave, panelMode }: ProductCardsEditorProps) {
   const { user } = useAuth();
   const { t } = useLanguage();
+  // SHOWCASE.LOOK.1 — Mosaic is Pro. A Mosaic saved on a plan that has lapsed
+  // stays selected (and can be picked again); it is still what is stored.
+  const planLock = usePlanLock();
+  const mosaicLocked = planLock.lookLocked('productLayout', 'mosaic');
+  const [savedLayout, setSavedLayout] = useState<ProductLayout>('grid');
   // ES.FIX.1 STEP 3: the tile grid mirrors ProductCardsBlock — seeded default
   // label/badge translate via content-i18n; the input fields keep raw values.
   const tc = (text: string | null | undefined) => translateContent(text, t);
@@ -190,7 +197,8 @@ export function ProductCardsEditor({ blockId, open, onOpenChange, onSave, panelM
         if (parsed && typeof parsed === 'object') {
           loadedConfig = {
             // Migrate the legacy stacked/split layouts onto the Gallery set.
-            layout: parsed.layout === 'filmstrip' || parsed.layout === 'full' ? parsed.layout : 'grid',
+            // SHOWCASE.LOOK.1: Mosaic is the fourth; anything else is Grid.
+            layout: productLayoutOf(blockRow?.title),
             autoScroll: parsed.autoScroll !== false,
             speed: parsed.speed === 'fast' || parsed.speed === 'medium' ? parsed.speed : 'slow',
             showPrice: parsed.showPrice !== false,
@@ -199,6 +207,7 @@ export function ProductCardsEditor({ blockId, open, onOpenChange, onSave, panelM
           setConfig(loadedConfig);
         }
       } catch { /* plain title => defaults */ }
+      setSavedLayout(loadedConfig.layout);
 
       const { data, error } = await supabase
         .from('block_items')
@@ -463,21 +472,36 @@ export function ProductCardsEditor({ blockId, open, onOpenChange, onSave, panelM
           {/* Layout picker — same set as the Gallery. */}
           <div className="mb-4">
             <p className="text-xs text-white/60 mb-2">{t('productCardsEditor.layout')}</p>
-            <div className="flex items-center gap-2">
-              {(['full', 'filmstrip', 'grid'] as const).map((opt) => (
+            {/* Four in one row, each as wide as its word needs and sharing what is
+                left: it fits the narrow panel in both languages. */}
+            <div className="flex gap-1.5">
+              {(['full', 'filmstrip', 'grid', 'mosaic'] as const).map((opt) => {
+                const locked = opt === 'mosaic' && mosaicLocked;
+                return (
                 <button
                   key={opt}
                   type="button"
-                  onClick={() => setConfig((c) => ({ ...c, layout: opt }))}
-                  className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
+                  data-testid={`product-layout-${opt}`}
+                  aria-pressed={config.layout === opt}
+                  title={locked ? planLock.hint('showcasePieces') : undefined}
+                  onClick={() => {
+                    // Locked: the upsell, and nothing changes. A saved Mosaic can be picked again.
+                    if (locked && savedLayout !== 'mosaic' && config.layout !== 'mosaic') { planLock.upsell('showcasePieces'); return; }
+                    setConfig((c) => ({ ...c, layout: opt }));
+                  }}
+                  className={`flex min-w-0 flex-auto items-center justify-center gap-1 px-1 py-2 rounded-xl text-[13px] font-semibold transition-colors ${
                     config.layout === opt
                       ? 'bg-[#C9A55C] text-[#0e0c09]'
                       : 'bg-white/5 text-foreground border border-white/10'
                   }`}
                 >
-                  {opt === 'full' ? t('productCardsEditor.layoutFull') : opt === 'filmstrip' ? t('productCardsEditor.layoutFilmstrip') : t('productCardsEditor.layoutGrid')}
+                  <span className="min-w-0 truncate">
+                    {opt === 'full' ? t('productCardsEditor.layoutFull') : opt === 'filmstrip' ? t('productCardsEditor.layoutFilmstrip') : opt === 'grid' ? t('productCardsEditor.layoutGrid') : t('showcase.mosaic')}
+                  </span>
+                  {locked && <Lock data-testid="product-layout-lock" aria-hidden="true" className={`h-3 w-3 shrink-0 ${config.layout === opt ? 'text-black/60' : 'text-[#C9A55C]/70'}`} />}
                 </button>
-              ))}
+                );
+              })}
             </div>
             {config.layout === 'filmstrip' && (
               <div className="flex items-center justify-between mt-3">

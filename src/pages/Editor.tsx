@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import { DashboardLayout } from '@/components/DashboardLayout';
 import { ensureDefaultBlocks, PAGE_SINGLETON_TYPES } from '@/lib/default-blocks';
 import type { HeroFraming } from '@/lib/hero-framing';
@@ -11,6 +11,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { Navigate } from 'react-router-dom';
 import { EditableProfileView } from '@/components/EditableProfileView';
 import { EditorStage } from '@/components/EditorStage';
+import { DOCK, dockedLinkId, findDockedLink, withoutDockedLink } from '@/lib/showcase';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { ProfileDashboard, type EditingBlockTarget } from '@/components/ProfileDashboard';
 import { useApplyLayout } from '@/components/editors/gallery-shared';
@@ -42,6 +43,9 @@ type Page = Tables<'pages'>;
 type Mode = Tables<'modes'> & { sticky_cta_enabled?: boolean };
 type Block = Tables<'blocks'>;
 type BlockItem = Tables<'block_items'>;
+
+// SHOWCASE.LOOK.1 — the docked link, as on the public page (a chunk of its own).
+const DockedBar = lazy(() => import('@/components/DockedBar'));
 
 interface BlockWithItems extends Block {
   items: BlockItem[];
@@ -642,7 +646,8 @@ export default function Editor() {
       theme,
       example,
       plan: tryPlan,
-      page: { ...page, theme_json: buildPremiumThemeJson(page.theme_json, theme, example, selectedMode) as Page['theme_json'] },
+      // SHOWCASE.LOOK.1: with the page's blocks, so a try-on docks the link Apply would dock.
+      page: { ...page, theme_json: buildPremiumThemeJson(page.theme_json, theme, example, selectedMode, previewBlocks.filter((b) => b.is_enabled)) as Page['theme_json'] },
       blocks: stripSampleItems(gateBlocksForVisitor(tryPlan, wearPremiumBlocks(theme, previewBlocks.filter((b) => b.is_enabled)))),
     };
   }, [tryOn, page, plan, selectedMode, previewBlocks]);
@@ -882,6 +887,12 @@ export default function Editor() {
     return <Navigate to="/onboarding" replace />;
   }
 
+  // SHOWCASE.LOOK.1: the link a try-on docks, for the phone-width view below
+  // (the desktop stage works its own out).
+  const tryOnDock = tryOnView
+    ? findDockedLink(tryOnView.blocks, dockedLinkId(tryOnView.page.theme_json, selectedMode, tryOnView.plan))
+    : null;
+
   // PREMIUM.TAB.1: the try-on's bar, once for each page view.
   const tryOnBar = (framed: boolean) => tryOnView && (
     <PremiumTryOnBar
@@ -948,7 +959,8 @@ export default function Editor() {
         <EditableProfileView
           stickyTop="4rem"
           page={tryOnView ? tryOnView.page : page}
-          blocks={tryOnView ? tryOnView.blocks : editBlocks}
+          blocks={tryOnView ? (tryOnDock ? withoutDockedLink(tryOnView.blocks, tryOnDock.item.id) : tryOnView.blocks) : editBlocks}
+          dockRoom={tryOnDock ? DOCK.room : 0}
           headerDraft={tryOnView ? null : headerDraft}
           themeDraft={tryOnView ? null : themeDraft}
           editMode={!tryOnView}
@@ -972,7 +984,25 @@ export default function Editor() {
           onSuggestAi={handleSuggestAi}
           onItemsReorder={handleItemsReorder}
         />
-        {tryOnBar(false)}
+        {/* SHOWCASE.LOOK.1: the link the try-on docks sits 16px above the try-on
+            bar: both ride one strip pinned to the bottom of the screen. */}
+        {tryOnView && tryOnDock ? (
+          <div className="sticky bottom-0 z-[60]">
+            <div className="relative h-0">
+              <Suspense fallback={null}>
+                <DockedBar
+                  item={tryOnDock.item}
+                  blockId={tryOnDock.block.id}
+                  themeJson={tryOnView.page.theme_json}
+                  activePageId={selectedMode}
+                  position="absolute"
+                  onOutboundClick={handleVisitorOutbound}
+                />
+              </Suspense>
+            </div>
+            {tryOnBar(false)}
+          </div>
+        ) : tryOnBar(false)}
       </div>
 
       {/* ═══ ProfileDashboard panel — handles both add-content (section list) ═══ */}

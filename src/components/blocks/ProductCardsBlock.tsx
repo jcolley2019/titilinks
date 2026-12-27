@@ -3,9 +3,12 @@
 // tile is a real <a> to the product's store URL and shows its title plus an
 // optional price / badge / Buy button (gated by the showPrice / showBuy config
 // toggles). Legacy stacked/split configs fall back to Grid.
+// SHOWCASE.LOOK.1 — a fourth layout, Mosaic (Pro): one wide tile, then pairs,
+// the caption over the picture. A plan without it has already had it removed
+// (gateBlocksForVisitor, and the editor's own preview blocks): it draws as Grid.
 
 import { useEffect, useRef } from 'react';
-import { ShoppingBag, ShieldAlert } from 'lucide-react';
+import { ArrowUpRight, ShoppingBag, ShieldAlert } from 'lucide-react';
 import { useLanguage } from '@/hooks/useLanguage';
 import { translateContent } from '@/lib/content-i18n';
 import { triggerHaptic } from '@/hooks/useHapticFeedback';
@@ -17,6 +20,8 @@ import { glidePxPerSec } from '@/lib/glide';
 import { ResponsiveImg } from '@/components/ResponsiveImg';
 import { fittedTextLook, resolvePictureFit, type PictureFit } from '@/lib/picture-fit';
 import { scaleBox } from '@/lib/media-url';
+import { coerceLegibleText } from '@/lib/contrast';
+import { MOSAIC, mosaicAspect, mosaicShapes, productLayoutOf, type MosaicShape } from '@/lib/showcase';
 
 // MEDIA.PHOTO.1: the box a product tile paints into, per layout, at the 402px
 // reference phone (370px content column). Centred object-cover → the rendition
@@ -28,7 +33,11 @@ const TILE_IMG = {
   filmstrip: { cssWidth: 266, sizes: { column: 0.72, insetPx: 32 }, aspect: 1 },
   full: { cssWidth: 370, sizes: { column: 1, insetPx: 32 }, aspect: 3 / 4 },
   grid: { cssWidth: 179, sizes: { column: 0.5, insetPx: 44 }, aspect: 1 },
+  // SHOWCASE.LOOK.1: the mosaic's pair tile (the shape its framing sheet opens at).
+  mosaic: { cssWidth: 186, sizes: { column: 0.5, insetPx: 30 }, aspect: mosaicAspect('half') },
 } as const;
+// The mosaic's wide tile: the block's whole width.
+const MOSAIC_WIDE_IMG = { cssWidth: 378, sizes: { column: 1, insetPx: 24 }, aspect: mosaicAspect('wide') } as const;
 
 export type ProductLayout = keyof typeof TILE_IMG;
 
@@ -36,7 +45,7 @@ export type ProductLayout = keyof typeof TILE_IMG;
 export const productTileAspect = (layout: ProductLayout): number => TILE_IMG[layout].aspect;
 
 interface ProductConfig {
-  layout: 'full' | 'filmstrip' | 'grid';
+  layout: ProductLayout;
   autoScroll: boolean;
   speedMs: number;
   showPrice: boolean;
@@ -48,7 +57,7 @@ function parseConfig(title: string | null | undefined): ProductConfig {
   try {
     const parsed = JSON.parse(title || '');
     if (parsed && typeof parsed === 'object') {
-      if (parsed.layout === 'filmstrip' || parsed.layout === 'full') cfg.layout = parsed.layout;
+      cfg.layout = productLayoutOf(title);
       if (parsed.autoScroll === false) cfg.autoScroll = false;
       cfg.speedMs = parsed.speed === 'fast' ? 3000 : parsed.speed === 'medium' ? 5000 : 7000;
       if (parsed.showPrice === false) cfg.showPrice = false;
@@ -132,7 +141,7 @@ export function ProductCardsBlock({ block, onOutboundClick, theme, editMode }: T
   // One product tile — used by every layout. `rounded` controls the corner.
   const Tile = ({ item, rounded = 'rounded-xl' }: { item: BlockItem; rounded?: string }) => {
     const onSale = !!(cfg.showPrice && item.compare_at_price && item.price && item.compare_at_price > item.price);
-    const tileBox = cfg.layout === 'filmstrip' ? TILE_IMG.filmstrip : cfg.layout === 'full' ? TILE_IMG.full : TILE_IMG.grid;
+    const tileBox = TILE_IMG[cfg.layout];
     // IMG.FIT.2: how the picture sits in the tile, through the shared fitter.
     // No picture keys → cover, i.e. today's <img> below, untouched.
     const picture: PictureFit = item.image_url && item.style_json != null
@@ -305,6 +314,75 @@ export function ProductCardsBlock({ block, onOutboundClick, theme, editMode }: T
       </a>
     );
   };
+
+  // SHOWCASE.LOOK.1 — Mosaic: the first product wide, the rest in pairs, a last
+  // one alone wide. The caption sits over the picture on a dark fade, in light
+  // text whatever the page colour; a product with no picture sits on a surface a
+  // little off the page colour, its caption in the page's text colour. Price,
+  // sale price and the 18+ gate follow the block's settings; no Buy label.
+  if (cfg.layout === 'mosaic') {
+    const shapes = mosaicShapes(count);
+    const ink = fullBleed ? '#ffffff' : textColor;
+    const MosaicTile = ({ item, shape }: { item: BlockItem; shape: MosaicShape }) => {
+      const box = shape === 'wide' ? MOSAIC_WIDE_IMG : TILE_IMG.mosaic;
+      const onSale = !!(cfg.showPrice && item.compare_at_price && item.price && item.compare_at_price > item.price);
+      // The creator's own framing, re-shaped for this tile; Fit has no place under a caption, so it fills.
+      const picture: PictureFit = item.image_url && item.style_json != null ? resolvePictureFit(item.style_json, box.aspect) : { mode: 'cover' };
+      return (
+        <a
+          href={gatedHref(item.url, item.is_adult, editMode)}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => handleClick(e, item)}
+          onTouchStart={() => triggerHaptic('light')}
+          data-mosaic-tile={shape}
+          data-mosaic-picture={item.image_url ? 'yes' : 'no'}
+          className="mosaic-tile"
+          style={{ aspectRatio: `${MOSAIC[shape].width} / ${MOSAIC[shape].height}` }}
+        >
+          {item.image_url && (picture.mode === 'crop' ? (
+            <ResponsiveImg
+              src={item.image_url}
+              alt=""
+              className="absolute object-cover"
+              loading="lazy"
+              cssWidth={Math.round(box.cssWidth * picture.zoom)}
+              sizes={scaleBox(box.sizes, picture.zoom)}
+              style={picture.style}
+            />
+          ) : (
+            <ResponsiveImg src={item.image_url} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" {...box} />
+          ))}
+          {item.image_url && <span aria-hidden="true" className="mosaic-shade" />}
+          <span className="mosaic-cap">
+            {shape === 'wide' && item.badge && <small data-mosaic-label="">{tc(item.badge)}</small>}
+            {item.label && <b data-mosaic-name="">{tc(item.label)}</b>}
+            {cfg.showPrice && item.price != null && (
+              <span data-mosaic-price="">
+                {formatPrice(item.price, item.currency || 'USD')}
+                {onSale && <s>{formatPrice(item.compare_at_price!, item.currency || 'USD')}</s>}
+              </span>
+            )}
+          </span>
+          {item.is_adult && (
+            <span className="mosaic-adult"><ShieldAlert className="h-3 w-3" /> 18+</span>
+          )}
+          {shape === 'wide' && (
+            <span aria-hidden="true" data-mosaic-go="" className="mosaic-go"><ArrowUpRight size={18} strokeWidth={2} /></span>
+          )}
+        </a>
+      );
+    };
+    return (
+      <div
+        data-product-mosaic=""
+        className="mosaic"
+        style={{ '--mosaic-ink': ink, '--mosaic-btn': fill, '--mosaic-on-btn': coerceLegibleText(theme.buttons.text_color, fill) } as React.CSSProperties}
+      >
+        {block.items.map((item, i) => <MosaicTile key={item.id} item={item} shape={shapes[i]} />)}
+      </div>
+    );
+  }
 
   if (cfg.layout === 'filmstrip') {
     return (

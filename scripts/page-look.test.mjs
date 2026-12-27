@@ -40,7 +40,8 @@ const LINK_CARD_PRO = ['grouped', 'index', 'wallet', 'credits', 'menu'];
 // (section B "Free fallback for a downgraded owner").
 const EXPECTED = {
   pageStyle:      { today: 'hero',     free: ['hero', 'full_bleed'], pro: { sheet: 'full_bleed', band: 'hero' } },
-  photoTreatment: { today: 'fade',     free: ['fade', 'clean'],      pro: { shade: 'fade', twoTone: 'fade' } },
+  // SHOWCASE.LOOK.1: the clean edge is Pro (a Free owner's visitors keep today's fade).
+  photoTreatment: { today: 'fade',     free: ['fade'],               pro: { clean: 'fade', shade: 'fade', twoTone: 'fade' } },
   // SHEET.LOOK.1: how a Sheet page's panel meets the photo. The style is Pro; its edge is not.
   sheetEdge:      { today: 'straight', free: ['straight', 'round', 'fade'], pro: {} },
   namePlacement:  { today: 'page',     free: ['page', 'below'],      pro: { photo: 'page' } },
@@ -50,7 +51,7 @@ const EXPECTED = {
   // choice like dockedLink: '0' is listed, the integers 1-100 are accepted (Pro).
   nameY:          { today: '0',        free: ['0'],                  pro: all(['1', '9', '10', '50', '70', '99', '100'], '0'), open: true },
   lettering:      { today: 'normal',   free: ['normal'],             pro: all(['caps', 'wide'], 'normal') },
-  roleLine:       { today: 'off',      free: ['off'],                pro: all(['above', 'beside'], 'off') },
+  roleLine:       { today: 'off',      free: ['off'],                pro: all(['above', 'beside', 'footer'], 'off') },
   // POSTER.LOOK.1: the short line's words. An open choice like dockedLink: '' is
   // listed, any words of 1 to 40 characters (trimmed) are accepted (Pro).
   roleText:       { today: '',         free: [''],                   pro: all(['Your City', 'A', 'x'.repeat(40), 'Ciudad de México · 2026'], ''), open: true },
@@ -58,7 +59,8 @@ const EXPECTED = {
   handlePosition: { today: 'under',    free: ['under', 'beside'],    pro: {} },
   // EDITOR.LINK.1: the Save contact button in the page's header row. Free for everyone.
   saveContact:    { today: 'on',       free: ['on', 'off'],          pro: {} },
-  taglineSize:    { today: 'normal',   free: ['small', 'normal', 'large', 'headline'], pro: {} },
+  // SHOWCASE.LOOK.1: the headline bio is Pro.
+  taglineSize:    { today: 'normal',   free: ['small', 'normal', 'large'], pro: { headline: 'normal' } },
   followButton:   { today: 'off',      free: ['off'],                pro: { on: 'off' } },
   statusPill:     { today: 'off',      free: ['off'],                pro: all(['text', 'openNow'], 'off') },
   // FONTS.MENU.1: absent = Playfair (what visitors have always seen); every
@@ -240,7 +242,7 @@ assert.deepEqual(
   {
     ...todayLook,
     theme: null, palette: 'amarillo',              // POSTER.LOOK.1: the theme is Pro; the colours stay (colours are free)
-    nameAlign: 'left', iconsAlign: 'right', taglineSize: 'headline', // free rearrangements stay
+    nameAlign: 'left', iconsAlign: 'right', // free rearrangements stay (SHOWCASE.LOOK.1: the headline bio is Pro and falls back)
   },
   'downgraded Cartel = today\'s page with Cartel colours and its free choices',
 );

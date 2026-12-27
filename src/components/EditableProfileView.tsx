@@ -90,6 +90,7 @@ import { ProfileAvatarContext } from '@/components/blocks/link-leading-icon';
 import { ICON_TILE_GLYPH_PX, iconTileLook, type IconTileLook } from '@/components/icon-tiles';
 import { LookThemeContext, SHEET, SheetBackdrop } from '@/components/sheet-look';
 import { MediaFrameContext, RoleAbove, STILL_TILE_BOX, useCreditsEntrance, useMediaFrame } from '@/components/credits-look';
+import { EmailFieldContext, TaglineSizeContext, useTaglineSize } from '@/components/showcase-look';
 import { ICON_OUTLINE_CLASS, ICON_OUTLINE_GLYPH_PX, LookPaletteContext, TICKET, iconOutlineLook, ticketHandleColor, ticketHandleHalo, type IconOutlineLook } from '@/components/ticket-look';
 import { SocialLinksBlock } from '@/components/blocks/SocialLinksBlock';
 import { ProductCardsBlock } from '@/components/blocks/ProductCardsBlock';
@@ -149,6 +150,9 @@ interface EditableProfileViewProps {
    *  it, Pro/Business don't (removeBranding entitlement). Callers resolve
    *  the plan; EPV just renders the boolean. */
   showBranding: boolean;
+  /** SHOWCASE.LOOK.1 — px of room the page leaves under its last item, for a
+   *  docked link drawn over its bottom edge by the caller. Absent / 0 → today's page. */
+  dockRoom?: number;
   /** BILL.B3 — the page owner's referral code, so the public badge credits
    *  them. Null/absent falls back to the generic /?ref=badge link. */
   badgeRefCode?: string | null;
@@ -452,7 +456,10 @@ function BlockRenderer({
 
 function BioBlock({ block, theme, visitorPlan }: Omit<ThemedBlockProps, 'onOutboundClick'> & { visitorPlan?: Plan }) {
   const bioText = block.items[0]?.label || '';
+  // SHOWCASE.LOOK.1 — taglineSize 'headline': the bio as a headline (".bio-headline", index.css).
+  const headline = useTaglineSize() === 'headline';
   if (!bioText) return null;
+  if (headline) return <p data-bio-headline="" className="bio-headline" style={{ color: theme.typography.text_color }}>{bioText}</p>;
 
   // Style config stored as JSON in block.title; the bio text lives in items[0].label.
   let cfg: { align: 'left' | 'center' | 'right'; font: string; bold: boolean; size: 'sm' | 'base' | 'lg' } = {
@@ -1857,6 +1864,7 @@ export function EditableProfileView({
   onModeChange,
   onOutboundClick,
   showBranding,
+  dockRoom = 0,
   badgeRefCode,
   onAddContent,
   onEditVideo,
@@ -2369,7 +2377,7 @@ export function EditableProfileView({
   // There the name is the tint, unless the creator picked a colour (plain white
   // is the stored default, not a pick).
   // SHEET.LOOK.1: on a Sheet's panel the name is the page's text colour, by the same rule.
-  const nameTint = (picked?: string) => ((twoTone || isSheet) && (!picked || /^#f{3}(f{3})?$/i.test(picked))
+  const nameTint = (picked?: string) => ((twoTone || isSheet || pageLook.theme === 'vitrina') && (!picked || /^#f{3}(f{3})?$/i.test(picked))
     ? (twoTone ? twoTone.tint : theme.typography.text_color)
     : picked);
   const nameCaps = pageLook.lettering === 'caps';
@@ -2379,6 +2387,9 @@ export function EditableProfileView({
   // on a name moved onto the photo, and not on a Sheet, whose name starts the panel).
   const roleText = pageLook.roleLine === 'beside' ? pageLook.roleText.trim() : '';
   const roleAbove = pageLook.roleLine === 'above' && !isSheet && !nameMoved ? pageLook.roleText.trim() : '';
+  // SHOWCASE.LOOK.1 — roleLine 'footer': the same words at the right end of the page's footer.
+  const footerRow = pageLook.theme !== 'cartel' && (pageLook.theme === 'vitrina' || pageLook.roleLine === 'footer');
+  const footerRole = pageLook.roleLine === 'footer' ? pageLook.roleText.trim() : '';
   // SHEET.LOOK.1 — iconsStyle 'tiles': the icons as labelled tiles, a block of
   // their own under the handle (so never at the row's end), on any page style.
   const iconTiles: IconTileLook | null = pageLook.iconsStyle === 'tiles' ? iconTileLook(theme) : null;
@@ -2388,8 +2399,14 @@ export function EditableProfileView({
   // with the Sheet page style: on any other style the page keeps its options only.
   // TICKET.LOOK.1: and Ticket's ('pase') with every style but Sheet.
   // CREDITS.LOOK.1: and Credits' ('creditos'), the same.
-  const lookTheme: LookThemeId | null = (pageLook.theme === 'hoja' && !isSheet) || ((pageLook.theme === 'pase' || pageLook.theme === 'creditos') && isSheet) ? null : pageLook.theme;
+  const lookTheme: LookThemeId | null = (pageLook.theme === 'hoja' && !isSheet) || ((pageLook.theme === 'pase' || pageLook.theme === 'creditos' || pageLook.theme === 'vitrina') && isSheet) ? null : pageLook.theme;
   const isTicket = lookTheme === 'pase';
+  // SHOWCASE.LOOK.1 — the Showcase theme ('vitrina'): its row puts the icons' slot before the name (CSS floats it right).
+  const isShowcase = lookTheme === 'vitrina';
+  // photoTreatment 'clean' (hero pages): the fade layer is not drawn. With the name
+  // under the photo on a plain page colour, the panel also leaves its first 2rem
+  // unpainted, so the photo shows down to its own bottom edge, a straight line.
+  const cleanEdge = pageLook.photoTreatment === 'clean' && !isFullBleedTheme(theme) && !isSheet;
   const isCredits = lookTheme === 'creditos';
   // The Credits name section fades in once, on the page's first load (never on the canvas).
   const creditsEnter = useCreditsEntrance(isCredits && !editMode);
@@ -2743,7 +2760,10 @@ export function EditableProfileView({
   // opaque at heroFadeStop% of 64px, and nothing at all from 64px down — below
   // that the panel's own slice is the only paint.
   const heroFadeMask = `linear-gradient(to bottom, transparent 0px, #000 ${(64 * heroFadeStop) / 100}px, #000 64px, transparent 64px)`;
-  const heroPanelPaint: React.CSSProperties = heroBgIsGradient
+  const cleanReveal = cleanEdge && nameBelow && !heroBgIsGradient;
+  const heroPanelPaint: React.CSSProperties = cleanReveal
+    ? { background: `linear-gradient(to bottom, transparent 2rem, ${heroBgValue} 2rem)` }
+    : heroBgIsGradient
     ? {
         backgroundImage: heroBgValue,
         backgroundRepeat: 'no-repeat',
@@ -2882,6 +2902,15 @@ export function EditableProfileView({
     (sheetWithheld || (isName && ticketWithheld)) && (!picked || picked.toLowerCase() === unset || /^#f{3}(f{3})?$/i.test(picked))
       ? { color: '#ffffff', textShadow: SHEET_FALLBACK_SHADOW }
       : {};
+  // SHOWCASE.LOOK.1 (a Free owner's visitors): a Showcase page whose plan does not
+  // get the theme keeps its name under the photo, on the page colour. On the
+  // theme's light page a default (white) name would not read there, so on THAT
+  // page it takes the page's text colour. A dark page, a picked colour and every
+  // other page are as they were.
+  const showcaseFallbackFx: React.CSSProperties =
+    !editMode && lapsedTheme === 'vitrina' && nameBelow && !isFullBleed && chrome.isLight && /^#f{3}(f{3})?$/i.test(headerConfig.nameColor || '')
+      ? { color: theme.typography.text_color }
+      : {};
   // Same effect for the edit-mode name card, previewing the hub's in-progress
   // draft (L4) when there is one, else the saved value.
   const editNameFx: React.CSSProperties = getNameFx(
@@ -2893,13 +2922,17 @@ export function EditableProfileView({
     <LookThemeContext.Provider value={lookTheme}>
     <LookPaletteContext.Provider value={lookTheme ? pageLook.palette : null}>
     <MediaFrameContext.Provider value={pageLook.mediaFrame}>
+    <EmailFieldContext.Provider value={pageLook.emailField}>
+    <TaglineSizeContext.Provider value={pageLook.taglineSize}>
     <div
       className="relative max-w-[640px] mx-auto"
       data-page-font={fontEverywhere ? pageFont : undefined}
       // POSTER.LOOK.1: the Poster theme's own lettering hangs on this one attribute (index.css).
       // SHEET.LOOK.1: and the Sheet theme's ('hoja'); data-sheet marks a Sheet page and names its edge.
       // CREDITS.LOOK.1: and the Credits theme's ('creditos'); data-look-enter is on only while its name section fades in.
-      data-look-theme={lookTheme === 'cartel' || lookTheme === 'hoja' || lookTheme === 'pase' || lookTheme === 'creditos' ? lookTheme : undefined}
+      data-look-theme={lookTheme === 'cartel' || lookTheme === 'hoja' || lookTheme === 'pase' || lookTheme === 'creditos' || lookTheme === 'vitrina' ? lookTheme : undefined}
+      // SHOWCASE.LOOK.1: the photo's clean lower edge ('reveal' = the photo shows to its own bottom edge).
+      data-photo-edge={cleanEdge ? (cleanReveal ? 'reveal' : 'clean') : undefined}
       data-look-enter={creditsEnter ? '' : undefined}
       // TICKET.LOOK.1: a Ticket page whose plan does not get the theme (index.css keeps its buttons' words readable).
       data-look-withheld={ticketLapsed ? 'pase' : creditsLapsed ? 'creditos' : undefined}
@@ -3121,7 +3154,8 @@ export function EditableProfileView({
         {/* SHEET.LOOK.1 — the Sheet's panel paint (and its fade edge), behind the content. */}
         {isSheet && <SheetBackdrop theme={theme} edge={pageLook.sheetEdge} />}
         {/* Gradient fade — scrolls over the sticky hero photo */}
-        <div
+        {/* SHOWCASE.LOOK.1 — photoTreatment 'clean': not drawn; the photo ends in a straight line. */}
+        {!cleanEdge && <div
           style={{
             position: 'absolute',
             top: '-60px',
@@ -3132,7 +3166,7 @@ export function EditableProfileView({
             pointerEvents: 'none',
             zIndex: 1,
           }}
-        />
+        />}
 
         {/* Name, handle, social icons */}
         <div
@@ -3148,7 +3182,7 @@ export function EditableProfileView({
             ...(editMode ? {} : shadeHeaderPaint(HEADER_OFFSET_Y - CARDS_LIFT)),
             // TP.F4 'below': not lifted over the photo; it starts
             // HEADER_BELOW_TOP under the panel's top edge (padding, see the constant).
-            ...(!editMode && nameBelow ? { paddingTop: HEADER_BELOW_TOP } : {}),
+            ...(!editMode && nameBelow ? { paddingTop: HEADER_BELOW_TOP + (cleanReveal ? 32 : 0) } : {}),
             // SHEET.LOOK.1: the panel's own side padding, and the name SHEET.nameTop under its edge.
             ...(isSheet ? { paddingLeft: SHEET.side, paddingRight: SHEET.side, ...(editMode ? null : { paddingTop: SHEET.nameTop - HEADER_NAME_TOP }) } : null),
           }}
@@ -3167,6 +3201,8 @@ export function EditableProfileView({
             if (id === '__name_handle__') return (
               <div key={id} data-name-scrim={heroIsLight ? 'on' : 'off'} style={isCredits ? { ...scrimStyle, ['--longest' as string]: longestWord(page.display_name || `@${page.handle}`) } : scrimStyle}>
                 {roleAbove && <RoleAbove text={roleAbove} />}
+                {/* SHOWCASE.LOOK.1: the icons' slot comes before the name, so they float at the row's right end. */}
+                {isShowcase && iconsBeside && <div ref={setRowIconSlot} data-row-icons="" className="row-icons" />}
                 {/* NAME.MOVE.1: a name placed on the photo. Its normal spot is held
                     inside MovedName (and by the fallback while that loads), so
                     the handle and the icons stay where they are; its legibility
@@ -3193,6 +3229,7 @@ export function EditableProfileView({
                     // and only when no explicit theme text_effect is set.
                     ...nameScrimFx,
                     ...sheetFallbackFx(headerConfig.nameColor, '#ffffff', true),
+                    ...showcaseFallbackFx,
                     ...(nameCaps ? { textTransform: 'uppercase' } : {}),
                   }}
                 >
@@ -3217,7 +3254,7 @@ export function EditableProfileView({
                   >
                     @{page.handle}
                   </p>
-                ), iconsBeside ? setRowIconSlot : undefined)}
+                ), iconsBeside && !isShowcase ? setRowIconSlot : undefined)}
               </div>
             );
             if (id === '__social_icons__') {
@@ -3358,7 +3395,8 @@ export function EditableProfileView({
               )}
             </>
           )}
-          {page.bio && (
+          {page.bio && pageLook.taglineSize === 'headline' && <p data-bio-headline="" className="bio-headline" style={{ color: theme.typography.text_color }}>{page.bio}</p>}
+          {page.bio && pageLook.taglineSize !== 'headline' && (
             <p className="text-sm mt-2 max-w-xs mx-auto" style={{ color: chrome.textMuted, textShadow: chrome.isLight ? 'none' : '0 1px 4px rgba(0,0,0,0.3)' }}>
               {page.bio}
             </p>
@@ -3383,7 +3421,7 @@ export function EditableProfileView({
                 TP.F4 'below': no lift — the cards start HEADER_BELOW_TOP under the
                 panel's top edge, as the public header does. */}
             <div className="flex flex-col gap-[6px]" style={{ ...shadeHeaderPaint(headerSpacing.iconsContent), ...(nameBelow
-              ? { position: 'relative', zIndex: 5, marginBottom: headerSpacing.iconsContent - HEADER_GAP_C, paddingTop: HEADER_BELOW_TOP }
+              ? { position: 'relative', zIndex: 5, marginBottom: headerSpacing.iconsContent - HEADER_GAP_C, paddingTop: HEADER_BELOW_TOP + (cleanReveal ? 32 : 0) }
               : { position: 'relative', zIndex: 5, transform: `translateY(${-HEADER_OFFSET_Y}px)`, marginBottom: headerSpacing.iconsContent - HEADER_GAP_C }),
               // SHEET.LOOK.1: the cards start where the public name does, inside the panel's side padding.
               ...(isSheet ? { paddingTop: SHEET.nameTop - HEADER_NAME_TOP } : null) }}>
@@ -3537,7 +3575,20 @@ export function EditableProfileView({
             <span style={{ fontFamily: HANDLE_FONT_FAMILY }}>@{page.handle}</span>
           </footer>
         )}
-        {showBranding && pageLook.theme !== 'cartel' && (
+        {/* SHOWCASE.LOOK.1 — the Showcase theme, and roleLine 'footer' on any page: today's
+            two lines at the left and the short line the owner typed at the right. */}
+        {footerRow && (showBranding || footerRole) && (
+          <footer data-look-footer="row" className="row-footer" style={{ color: theme.typography.text_color }}>
+            {showBranding ? (
+              <a href={badgeRefCode ? `/?ref=${badgeRefCode}` : '/?ref=badge'} onClick={editMode ? (e) => e.preventDefault() : undefined}>
+                <span>{t('publicFooter.madeWith')} <b>TitiLinks</b></span>
+                <span>{t('publicFooter.cta')} →</span>
+              </a>
+            ) : <span />}
+            {footerRole && <span data-footer-role="">{footerRole}</span>}
+          </footer>
+        )}
+        {showBranding && pageLook.theme !== 'cartel' && !footerRow && (
           <footer className="mt-12 pb-10 text-center">
             <a
               href={badgeRefCode ? `/?ref=${badgeRefCode}` : '/?ref=badge'}
@@ -3550,6 +3601,8 @@ export function EditableProfileView({
             </a>
           </footer>
         )}
+        {/* SHOWCASE.LOOK.1 — room under the page's last item for a docked link. */}
+        {dockRoom > 0 && <div aria-hidden="true" data-dock-room="" style={{ height: `calc(${dockRoom}px + env(safe-area-inset-bottom, 0px))` }} />}
       </div>
 
       {/* Hidden file input for profile photo upload */}
@@ -3561,6 +3614,8 @@ export function EditableProfileView({
         onChange={handlePhotoSelect}
       />
     </div>
+    </TaglineSizeContext.Provider>
+    </EmailFieldContext.Provider>
     </MediaFrameContext.Provider>
     </LookPaletteContext.Provider>
     </LookThemeContext.Provider>

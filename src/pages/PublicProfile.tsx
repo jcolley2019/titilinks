@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { lazy, Suspense, useState, useEffect, useMemo, useCallback } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { hopPath } from '@/lib/adult-gate';
@@ -37,6 +37,10 @@ import { retryRead } from '@/lib/retry-read';
 import { parseHandleSegment } from '@/lib/link-versions';
 import { resolveLook } from '@/lib/page-look';
 import { BackToEditor } from '@/components/BackToEditor';
+import { DOCK, dockedLinkId, findDockedLink, withoutDockedLink } from '@/lib/showcase';
+
+// SHOWCASE.LOOK.1 — the docked link: only a page that docks one downloads it.
+const DockedBar = lazy(() => import('@/components/DockedBar'));
 
 type Page = Tables<'pages'>;
 type Mode = Tables<'modes'>;
@@ -152,6 +156,13 @@ export default function PublicProfile() {
     [ownerBranding.plan, blocksByMode, selectedMode],
   );
   const stickyCtaEnabled = stickyCtaByMode[selectedMode] ?? false;
+  // SHOWCASE.LOOK.1 — the docked link (Pro: a plan without it resolves to none).
+  // The bar carries it, so the page does not draw it a second time in its block.
+  const docked = useMemo(
+    () => findDockedLink(blocks, dockedLinkId(page?.theme_json, selectedMode, ownerBranding.plan)),
+    [blocks, page?.theme_json, selectedMode, ownerBranding.plan],
+  );
+  const pageBlocks = useMemo(() => (docked ? withoutDockedLink(blocks, docked.item.id) : blocks), [blocks, docked]);
 
   // Scroll-to-top visibility
   const [showScrollTop, setShowScrollTop] = useState(false);
@@ -686,8 +697,9 @@ export default function PublicProfile() {
         </AnimatePresence>
         <EditableProfileView
           page={page}
-          blocks={blocks}
+          blocks={pageBlocks}
           editMode={false}
+          dockRoom={docked ? DOCK.room : 0}
           showBranding={!can(ownerBranding.plan, 'removeBranding') || ownerBranding.show_badge}
           badgeRefCode={ownerBranding.referral_code}
           onBlockEdit={() => {}}
@@ -699,6 +711,17 @@ export default function PublicProfile() {
           onOutboundClick={handleOutboundClick}
           visitorPlan={ownerBranding.plan}
         />
+        {docked && (
+          <Suspense fallback={null}>
+            <DockedBar
+              item={docked.item}
+              blockId={docked.block.id}
+              themeJson={page.theme_json}
+              activePageId={selectedMode}
+              onOutboundClick={handleOutboundClick}
+            />
+          </Suspense>
+        )}
         <AdultGateModal
           open={!!pendingAdultLink}
           onOpenChange={(o) => { if (!o) handleAdultCancel(); }}

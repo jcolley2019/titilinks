@@ -1716,6 +1716,19 @@ export function ProfileDashboard({
     );
   };
 
+  // SHOWCASE.LOOK.1 — a block editor that owns a PAGE-level look option (the
+  // email field's Style, the docked link) writes it here, over the freshest
+  // themeJson, through writeLookOptions like every other look write.
+  const saveLookOption = async (options: Parameters<typeof writeLookOptions>[1]): Promise<boolean> => {
+    const { error } = await supabase
+      .from('pages')
+      .update({ theme_json: writeLookOptions(themeJson, options) as unknown as Json })
+      .eq('id', pageId);
+    if (error) { toast.error(t('dashboard.couldNotSave')); return false; }
+    onRefresh();
+    return true;
+  };
+
   const renderEditor = () => {
     if (!activeBlockId || !activeBlockType) return null;
 
@@ -1798,11 +1811,11 @@ export function ProfileDashboard({
             />
           );
         }
-        return <LinksEditor {...editorProps} directItemId={directItemId} directNew={directNew} onDraftChange={onDraftChange} avatarUrl={avatarUrl} pageAnimation={pageAnimation} themeJson={themeJson} activePageId={selectedMode} />;
+        return <LinksEditor {...editorProps} directItemId={directItemId} directNew={directNew} onDraftChange={onDraftChange} avatarUrl={avatarUrl} pageAnimation={pageAnimation} themeJson={themeJson} activePageId={selectedMode} onDockSave={(value) => saveLookOption({ dockedLink: value })} />;
       case 'product_cards':
         return <ProductCardsEditor {...editorProps} />;
       case 'email_subscribe':
-        return <EmailSubscribeEditor {...editorProps} />;
+        return <EmailSubscribeEditor {...editorProps} emailField={resolveLook(themeJson, activePageId).emailField} onEmailFieldSave={(value) => saveLookOption({ emailField: value })} />;
       case 'gallery':
         return <GalleryEditor {...editorProps} onDraftChange={onGalleryDraftChange} />;
       case 'carousel':

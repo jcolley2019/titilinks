@@ -20,6 +20,7 @@ import {
   writeGalleryLayout,
 } from '../src/lib/premium-themes';
 import { clearLook, clearLookTheme, resolveLook, writeLookTheme } from '../src/lib/page-look';
+import { productLayoutOf } from '../src/lib/showcase';
 
 let passed = 0;
 const ok = (m) => { passed++; console.log('ok - ' + m); };
@@ -35,7 +36,7 @@ const BLOCKS_FOR_SWITCH = [
 // ── The registry ────────────────────────────────────────────────────────────
 const POSTER = premiumThemeById('cartel');
 assert.ok(POSTER, "the theme 'cartel' is in the registry");
-assert.deepEqual(PREMIUM_THEMES.map((theme) => theme.id), ['cartel', 'hoja', 'pase', 'creditos'], 'four themes: Poster, Sheet, Ticket, then Credits');
+assert.deepEqual(PREMIUM_THEMES.map((theme) => theme.id), ['cartel', 'hoja', 'pase', 'creditos', 'vitrina'], 'five themes: Poster, Sheet, Ticket, Credits, then Showcase');
 assert.equal(POSTER.name, 'Poster');
 assert.equal(POSTER.nameKey, 'premium.cartel.name');
 // SHEET.LOOK.1 — the second theme.
@@ -53,7 +54,7 @@ assert.ok(TICKET, "the theme 'pase' is in the registry");
 assert.equal(TICKET.name, 'Ticket');
 assert.equal(TICKET.nameKey, 'premium.pase.name');
 assert.equal(TICKET.descKey, 'premium.pase.desc');
-assert.equal(premiumThemeById('vitrina'), undefined);
+assert.equal(premiumThemeById('mostrador'), undefined);
 assert.equal(premiumThemeById(undefined), undefined);
 const PAIRS = {
   musician: ['#FFD60A', '#0A0A0A'],
@@ -534,6 +535,126 @@ for (const [id, [tint, ink]] of Object.entries(CREDITS_PAIRS)) {
   const styFree = resolveLook(style, 'page1', 'free');
   assert.deepEqual([styFree.theme, styFree.lettering, styFree.roleLine, styFree.mediaFrame], [null, 'normal', 'off', 'standard']);
   ok('switching: Credits over Poster, Sheet and Ticket, each of them over Credits, a free Layout and a free Style over Credits each resolve to one whole page');
+}
+
+// ── Showcase (SHOWCASE.LOOK.1) ──────────────────────────────────────────────
+{
+  const SHOWCASE = premiumThemeById('vitrina');
+  const displayOf = (b) => { try { return JSON.parse(b.title).display; } catch { return undefined; } };
+  assert.ok(SHOWCASE, "the theme 'vitrina' is in the registry");
+  assert.deepEqual([SHOWCASE.name, SHOWCASE.nameKey, SHOWCASE.descKey], ['Showcase', 'premium.vitrina.name', 'premium.vitrina.desc']);
+  const SHOWCASE_OPTIONS = {
+    photoTreatment: 'clean', namePlacement: 'below', nameAlign: 'left', handlePosition: 'beside', iconsPlacement: 'beside',
+    iconsAlign: 'right', taglineSize: 'headline', emailField: 'underline', roleLine: 'footer',
+  };
+  assert.deepEqual(SHOWCASE.options, SHOWCASE_OPTIONS);
+  assert.deepEqual([SHOWCASE.pageStyle, SHOWCASE.linkStyle, SHOWCASE.eventsDisplay, SHOWCASE.galleryLayout, SHOWCASE.productLayout, SHOWCASE.font, SHOWCASE.nameFont, SHOWCASE.remembersExample, SHOWCASE.docksWhatsApp],
+    ['hero', 'buttons', undefined, undefined, 'mosaic', 'dmsans', undefined, undefined, true]);
+  // Page, text, accent and the text on it.
+  const SHOWCASE_COLOURS = {
+    shop: ['#050505', '#EDEBE6', undefined, undefined],
+    creator: ['#F2EFE8', '#141414', '#B03A22', '#FFFFFF'],
+    coach: ['#050505', '#FFFFFF', '#D8FF3D', '#0A0A0A'],
+    photographer: ['#050505', '#EDEBE6', undefined, undefined],
+  };
+  assert.deepEqual(SHOWCASE.examples.map((e) => e.id), Object.keys(SHOWCASE_COLOURS));
+  assert.deepEqual(SHOWCASE.examples.map((e) => e.nameKey), ['premium.example.shop', 'premium.example.creator', 'premium.example.coach', 'premium.example.photographer']);
+  for (const [id, [tint, ink, accent, onAccent]] of Object.entries(SHOWCASE_COLOURS)) {
+    const example = premiumExampleById(SHOWCASE, id);
+    assert.deepEqual([example.tint, example.ink, example.accent, example.onAccent], [tint, ink, accent, onAccent], `showcase ${id}: colours`);
+    const before = clone(RAW);
+    const built = buildPremiumThemeJson(RAW, SHOWCASE, example, 'page1');
+    assert.deepEqual(RAW, before, `showcase ${id}: the raw theme_json is not mutated`);
+    // The short line the creator typed is kept (it shows at the footer's right); nothing is docked without the page's blocks.
+    assert.deepEqual(built.look, { v: 1, theme: 'vitrina', options: { ...SHOWCASE_OPTIONS, roleText: 'Mexico City' } }, `showcase ${id}: look`);
+    assert.deepEqual([built.typography.font, built.typography.display_font, built.typography.font_everywhere, built.typography.text_color], ['dmsans', 'dmsans', true, ink]);
+    assert.deepEqual([built.background.type, built.background.solid_color], ['solid', tint]);
+    assert.deepEqual([built.buttons.fill_color, built.buttons.text_color], [accent ?? ink, accent ? onAccent : tint], `showcase ${id}: buttons`);
+    assert.equal(built.pages.page1.style, 'hero');
+    for (const key of UNTOUCHED) assert.deepEqual(built[key], RAW[key], `showcase ${id}: ${key} is left exactly as it is`);
+    const pro = resolveLook(built, 'page1', 'pro');
+    assert.deepEqual([pro.theme, pro.pageStyle, pro.photoTreatment, pro.namePlacement, pro.nameAlign, pro.handlePosition, pro.iconsPlacement, pro.iconsAlign, pro.taglineSize, pro.emailField, pro.roleLine, pro.roleText, pro.dockedLink, pro.nameFont],
+      ['vitrina', 'hero', 'clean', 'below', 'left', 'beside', 'beside', 'right', 'headline', 'underline', 'footer', 'Mexico City', 'off', 'dmsans'], `showcase ${id}: resolved on Pro`);
+    // A Free owner's visitors: today's fade, bio, email field and icons; no theme, no short line. The free rearrangements stay.
+    for (const plan of ['free', null]) {
+      const free = resolveLook(built, 'page1', plan);
+      assert.deepEqual([free.theme, free.photoTreatment, free.taglineSize, free.emailField, free.roleLine, free.iconsPlacement, free.dockedLink, free.namePlacement, free.nameAlign, free.handlePosition, free.iconsAlign],
+        [null, 'fade', 'normal', 'boxed', 'off', 'under', 'off', 'below', 'left', 'beside', 'right'], `showcase ${id}: resolved on ${String(plan)}`);
+    }
+    ok(`Showcase built theme_json by value: ${id} (${tint} / ${ink}${accent ? ` / ${accent}` : ''}); untouched keys stay`);
+  }
+
+  // Docking on Apply: with the page's blocks, the first WhatsApp link when nothing is docked; otherwise nothing.
+  const LINKS = [
+    { id: 'off', type: 'links', is_enabled: false, items: [{ id: 'w0', url: 'https://wa.me/1555' }] },
+    { id: 'a', type: 'links', is_enabled: true, items: [{ id: 'x1', url: 'https://example.com' }, { id: 'w1', url: 'https://wa.me/15550100' }, { id: 'w2', url: 'https://api.whatsapp.com/send?phone=1' }] },
+    { id: 'p', type: 'product_cards', is_enabled: true, items: [{ id: 'w3', url: 'https://wa.me/1' }] },
+  ];
+  const shop = premiumExampleById(SHOWCASE, 'shop');
+  const lookOf = (built) => resolveLook(built, 'page1', 'pro');
+  assert.equal(lookOf(buildPremiumThemeJson(RAW, SHOWCASE, shop, 'page1', LINKS)).dockedLink, 'w1', 'the first WhatsApp link of a links block that is on');
+  assert.equal(lookOf(buildPremiumThemeJson(RAW, SHOWCASE, shop, 'page1', [LINKS[0], LINKS[2]])).dockedLink, 'off', 'no WhatsApp link on the page: nothing is docked');
+  assert.equal(lookOf(buildPremiumThemeJson(RAW, SHOWCASE, shop, 'page1', [])).dockedLink, 'off');
+  const docked = { ...RAW, look: { v: 1, options: { dockedLink: 'x1' } } };
+  assert.equal(lookOf(buildPremiumThemeJson(docked, SHOWCASE, shop, 'page1', LINKS)).dockedLink, 'x1', 'a link already docked stays docked');
+  assert.equal(lookOf(buildPremiumThemeJson({ ...RAW, look: { v: 1, options: { dockedLink: 'gone' } } }, SHOWCASE, shop, 'page1', LINKS)).dockedLink, 'w1', 'a docked link that is no longer on the page is replaced');
+  // The other themes keep a docked link, and never dock one themselves.
+  for (const other of [POSTER, SHEET, TICKET, CREDITS]) {
+    assert.equal(other.docksWhatsApp, undefined);
+    assert.equal(other.productLayout, undefined);
+    const ex = other.examples[0];
+    assert.equal(lookOf(buildPremiumThemeJson(RAW, other, ex, 'page1', LINKS)).dockedLink, 'off', `${other.name} docks nothing`);
+    assert.equal(lookOf(buildPremiumThemeJson(docked, other, ex, 'page1', LINKS)).dockedLink, 'x1', `${other.name} keeps the docked link`);
+    assert.equal(lookOf(buildPremiumThemeJson(docked, other, ex, 'page1')).dockedLink, 'x1');
+  }
+  ok('Showcase docks the first WhatsApp link when nothing is docked; a docked link is kept by every theme, and dropped once its link is gone');
+
+  // The blocks: every product block is a mosaic (its other settings kept); links stay Cards & buttons; the rest is not touched.
+  const PRODUCTS = { id: 'p1', type: 'product_cards', title: JSON.stringify({ layout: 'filmstrip', autoScroll: false, speed: 'fast', showPrice: true, showBuy: false }), items: [{ id: 'i' }] };
+  const START = [...BLOCKS_FOR_SWITCH, PRODUCTS, { id: 'p2', type: 'product_cards', title: null, items: [] }, { id: 'g', type: 'gallery', title: JSON.stringify({ layout: 'grid' }), items: [] }];
+  const before = clone(START);
+  const worn = wearPremiumBlocks(SHOWCASE, START);
+  assert.deepEqual(START, before, 'the blocks are not mutated');
+  assert.deepEqual(JSON.parse(worn[4].title), { layout: 'mosaic', autoScroll: false, speed: 'fast', showPrice: true, showBuy: false });
+  assert.equal(worn[4].items, START[4].items);
+  assert.deepEqual(JSON.parse(worn[5].title), { layout: 'mosaic' });
+  assert.deepEqual(worn.filter((b) => b.type === 'links').map(displayOf), [undefined, undefined], 'links are Cards & buttons');
+  for (const i of [1, 3, 6]) assert.equal(worn[i], START[i], `${START[i].type} block ${START[i].id} is the same object`);
+  assert.deepEqual(premiumBlockChanges(SHOWCASE, START).map((c) => c.id), ['c', 'p1', 'p2']);
+  assert.deepEqual(premiumBlockChanges(SHOWCASE, worn), [], 'applying Showcase twice changes nothing more');
+  for (const plan of ['free', null]) assert.equal(productLayoutOf(worn[4].title, plan), 'grid', 'a mosaic is a grid without premium themes');
+  assert.equal(productLayoutOf(worn[4].title, 'pro'), 'mosaic');
+
+  // Switching: Showcase over each of the others and each over Showcase is that theme whole.
+  const showcase = buildPremiumThemeJson(RAW, SHOWCASE, shop, 'page1');
+  for (const [other, exampleId] of [[POSTER, 'musician'], [SHEET, 'creator'], [TICKET, 'coach'], [CREDITS, 'actor']]) {
+    const built = buildPremiumThemeJson(RAW, other, premiumExampleById(other, exampleId), 'page1');
+    assert.deepEqual(buildPremiumThemeJson(built, SHOWCASE, shop, 'page1'), showcase, `Showcase over ${other.name} = Showcase over the page it started from`);
+    const over = buildPremiumThemeJson(showcase, other, premiumExampleById(other, exampleId), 'page1');
+    assert.deepEqual(over, built, `${other.name} over Showcase = ${other.name} over the page it started from`);
+    const r = resolveLook(over, 'page1', 'pro');
+    assert.deepEqual([r.theme, r.photoTreatment === 'clean', r.taglineSize, r.emailField, r.roleLine === 'footer', r.handlePosition],
+      [other.id, false, 'normal', 'boxed', false, 'under'], `${other.name} over Showcase: nothing of Showcase is left in the look`);
+    // The blocks: the other theme's links; a product block made a mosaic stays one (a layout of any page).
+    const blocksOver = wearPremiumBlocks(other, worn);
+    assert.deepEqual(blocksOver.filter((b) => b.type === 'links').map(displayOf), wearPremiumBlocks(other, START).filter((b) => b.type === 'links').map(displayOf), `${other.name} over Showcase: its own links`);
+    assert.equal(productLayoutOf(blocksOver[4].title), 'mosaic');
+    assert.deepEqual(wearPremiumBlocks(SHOWCASE, blocksOver).filter((b) => b.type === 'links').map(displayOf), [undefined, undefined], `Showcase over ${other.name}: Cards & buttons again`);
+  }
+  // A free Layout over Showcase (clearLook): no record; today's fade, bio, email field and footer, nothing docked.
+  const withDock = buildPremiumThemeJson(RAW, SHOWCASE, shop, 'page1', LINKS);
+  const lay = resolveLook(clearLook(withDock), 'page1', 'pro');
+  assert.ok(!('look' in clearLook(withDock)));
+  assert.deepEqual([lay.theme, lay.photoTreatment, lay.namePlacement, lay.handlePosition, lay.iconsPlacement, lay.taglineSize, lay.emailField, lay.roleLine, lay.dockedLink],
+    [null, 'fade', 'page', 'under', 'under', 'normal', 'boxed', 'off', 'off']);
+  // A free Style over Showcase (clearLookTheme): the name goes and its lettering with it; the options, the docked link included, stay.
+  const style = clearLookTheme(withDock);
+  assert.deepEqual(style.look, { v: 1, options: { ...SHOWCASE_OPTIONS, roleText: 'Mexico City', dockedLink: 'w1' } });
+  const sty = resolveLook(style, 'page1', 'pro');
+  assert.deepEqual([sty.theme, sty.photoTreatment, sty.taglineSize, sty.emailField, sty.roleLine, sty.dockedLink], [null, 'clean', 'headline', 'underline', 'footer', 'w1']);
+  const styFree = resolveLook(style, 'page1', 'free');
+  assert.deepEqual([styFree.theme, styFree.photoTreatment, styFree.taglineSize, styFree.emailField, styFree.roleLine, styFree.dockedLink], [null, 'fade', 'normal', 'boxed', 'off', 'off']);
+  ok('switching: Showcase over the four others, each of them over Showcase, a free Layout and a free Style over Showcase each resolve to one whole page');
 }
 
 // ── The look writers (src/lib/page-look.ts) ─────────────────────────────────

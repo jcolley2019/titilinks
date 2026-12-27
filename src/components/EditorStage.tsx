@@ -14,7 +14,7 @@
 // TL.ONB.STAGE.2: every editing callback is OPTIONAL and the chrome is
 // switchable, so a read-only caller (onboarding) mounts the same stage with
 // no handlers. Every default reproduces the editor's output exactly.
-import { useState, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { lazy, Suspense, useState, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { DEVICE_PRESETS, resolveDevicePreset } from '@/lib/device-presets';
 import { useLanguage } from '@/hooks/useLanguage';
 import { EditableProfileView } from '@/components/EditableProfileView';
@@ -23,6 +23,7 @@ import { LinkMenu } from '@/components/LinkMenu';
 import { pinsPhotoStyle, resolveEffectivePageStyle } from '@/lib/surface';
 import { resolveLook, resolveLookWithDraft } from '@/lib/page-look';
 import { visiblePageCount } from '@/lib/plan-gate';
+import { DOCK, dockedLinkId, findDockedLink, withoutDockedLink } from '@/lib/showcase';
 import { cn } from '@/lib/utils';
 import type { Plan } from '@/lib/entitlements';
 import type { BlockWithItems, ClickHandler } from '@/components/blocks/types';
@@ -30,6 +31,9 @@ import type { HeaderDraft } from '@/lib/header-draft';
 import type { ThemeJson } from '@/lib/theme-defaults';
 import type { HeroFraming } from '@/lib/hero-framing';
 import type { Tables } from '@/integrations/supabase/types';
+
+// SHOWCASE.LOOK.1 — the docked link, as on the public page (a chunk of its own).
+const DockedBar = lazy(() => import('@/components/DockedBar'));
 
 /** EDITOR.LINK.1 — below this much room (px) the pill drops its link text. */
 const LINK_TEXT_MIN = 80;
@@ -156,6 +160,10 @@ export function EditorStage({
   const shownPage = tryOn?.page ?? page;
   const shownPlan = tryOn ? tryOn.plan : visitorPlan;
   const shownHeaderDraft = tryOn ? null : headerDraft;
+  // SHOWCASE.LOOK.1 — the docked link, in the Visitor view and a try-on only
+  // (never on the edit canvas): the same rule as the public page.
+  const seenBlocks = tryOn ? tryOn.blocks : visitorBlocks;
+  const docked = isVisitor ? findDockedLink(seenBlocks, dockedLinkId(shownPage.theme_json, selectedMode, shownPlan)) : null;
   // The try-on bar is pinned to the bottom of the frame, OUTSIDE the scroller
   // (WebKit misplaces a sticky child of a scroller under the stage's scale), and
   // a spacer of its height ends the scroller so the page's end scrolls clear.
@@ -415,7 +423,8 @@ export function EditorStage({
               drafts remain visible in visitor mode. */}
           <EditableProfileView
             page={shownPage}
-            blocks={tryOn ? tryOn.blocks : isVisitor ? visitorBlocks : editBlocks}
+            blocks={docked ? withoutDockedLink(seenBlocks, docked.item.id) : tryOn ? tryOn.blocks : isVisitor ? visitorBlocks : editBlocks}
+            dockRoom={docked ? DOCK.room : 0}
             headerDraft={shownHeaderDraft}
             themeDraft={tryOn ? null : themeDraft}
             editMode={!isVisitor}
@@ -443,6 +452,20 @@ export function EditorStage({
               scrolls clear of it. */}
           {tryOn && <div aria-hidden="true" style={{ height: tryOnBarHeight }} />}
         </div>
+        {/* SHOWCASE.LOOK.1: the docked link, inside the frame, above the try-on bar. */}
+        {docked && (
+          <Suspense fallback={null}>
+            <DockedBar
+              item={docked.item}
+              blockId={docked.block.id}
+              themeJson={shownPage.theme_json}
+              activePageId={selectedMode}
+              position="absolute"
+              lift={tryOn ? tryOnBarHeight : 0}
+              onOutboundClick={onVisitorOutbound}
+            />
+          </Suspense>
+        )}
         {/* PREMIUM.TAB.1: the try-on bar, on the frame's bottom edge (the frame
             clips it to its round corners). */}
         {tryOn && (

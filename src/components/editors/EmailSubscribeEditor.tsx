@@ -19,6 +19,12 @@ import { useEntitlements } from '@/hooks/useEntitlements';
 import { useDirtyBaseline } from '@/hooks/useDirtyBaseline';
 import { translateContent } from '@/lib/content-i18n';
 import { cn } from '@/lib/utils';
+import { usePlanLock } from '@/hooks/usePlanLock';
+import { StyleChoice } from './StyleChoice';
+import { EMAIL_LABEL_MAX, EMAIL_LINE_MAX } from '@/lib/showcase';
+
+/** SHOWCASE.LOOK.1 — how the page draws its email field (look option emailField). */
+type EmailField = 'boxed' | 'underline';
 
 interface EmailSubscribeConfig {
   title: string;
@@ -28,6 +34,9 @@ interface EmailSubscribeConfig {
   redirect_url: string;
   collect_name: boolean;
   name_placeholder: string;
+  /** SHOWCASE.LOOK.1 — two optional lines: a small label over the title, a short line under it. */
+  small_label?: string;
+  short_line?: string;
 }
 
 const DEFAULT_CONFIG: EmailSubscribeConfig = {
@@ -46,10 +55,27 @@ interface EmailSubscribeEditorProps {
   onOpenChange: (open: boolean) => void;
   onSave?: () => void;
   panelMode?: boolean;
+  /** SHOWCASE.LOOK.1 — the page's saved email field look, and its writer (the
+   *  option is page-level: theme_json.look). Resolves false when the write failed. */
+  emailField?: EmailField;
+  onEmailFieldSave?: (value: EmailField) => Promise<boolean>;
 }
 
-export function EmailSubscribeEditor({ blockId, open, onOpenChange, onSave, panelMode }: EmailSubscribeEditorProps) {
+export function EmailSubscribeEditor({ blockId, open, onOpenChange, onSave, panelMode, emailField = 'boxed', onEmailFieldSave }: EmailSubscribeEditorProps) {
   const { t } = useLanguage();
+  const planLock = usePlanLock();
+  // SHOWCASE.LOOK.1 — Style: Boxed (today's) or Underline (Pro). It is saved
+  // with the rest, on Save. An Underline saved on a plan that has lapsed stays
+  // selected (and can be picked again); it is still what is stored.
+  const [fieldLook, setFieldLook] = useState<EmailField>(emailField);
+  useEffect(() => { if (open) setFieldLook(emailField); }, [open, emailField]);
+  const underlineLocked = planLock.lookLocked('emailField', 'underline');
+  const chooseFieldLook = (next: EmailField) => {
+    if (next === fieldLook) return;
+    if (next === 'underline' && underlineLocked && emailField !== 'underline') { planLock.upsell('showcasePieces'); return; }
+    setFieldLook(next);
+  };
+  const fieldLookDirty = fieldLook !== emailField;
   // ES.FIX.1 STEP 3: the live preview mirrors EmailSubscribeBlock — each stored
   // config value routes through content-i18n. Input fields keep raw values.
   const tc = (text: string | null | undefined) => translateContent(text, t);
@@ -140,6 +166,9 @@ export function EmailSubscribeEditor({ blockId, open, onOpenChange, onSave, pane
         setExistingItemId(inserted.id);
       }
 
+      // The Style is the page's, not the block's: one write to the page's look.
+      if (fieldLookDirty && onEmailFieldSave && !(await onEmailFieldSave(fieldLook))) throw new Error(t('emailSubscribeEditor.saveFailed'));
+
       markClean(config);
       toast.success(t('emailSubscribeEditor.saveSuccess'));
       onSave?.();
@@ -166,6 +195,30 @@ export function EmailSubscribeEditor({ blockId, open, onOpenChange, onSave, pane
               <span>{t('emailSubscribeEditor.freeNotice')}</span>
             </div>
           )}
+          {/* SHOWCASE.LOOK.1 — Style, then the small label over the title. */}
+          {onEmailFieldSave && (
+            <StyleChoice
+              testId="email-style"
+              label={t('linkStyle.style')}
+              value={fieldLook}
+              onChoose={chooseFieldLook}
+              lockHint={planLock.hint('showcasePieces')}
+              options={[
+                { value: 'boxed', label: t('showcase.boxed') },
+                { value: 'underline', label: t('showcase.underline'), locked: underlineLocked },
+              ]}
+            />
+          )}
+          <div className="space-y-2">
+            <Label htmlFor="small-label">{t('showcase.smallLabelOptional')}</Label>
+            <Input
+              id="small-label"
+              data-testid="email-small-label"
+              value={config.small_label ?? ''}
+              onChange={(e) => setConfig({ ...config, small_label: e.target.value })}
+              maxLength={EMAIL_LABEL_MAX}
+            />
+          </div>
           {/* Title */}
           <div className="space-y-2">
             <Label htmlFor="title">{t('emailSubscribeEditor.titleLabel')}</Label>
@@ -175,6 +228,17 @@ export function EmailSubscribeEditor({ blockId, open, onOpenChange, onSave, pane
               onChange={(e) => setConfig({ ...config, title: e.target.value })}
               placeholder={t('emailSubscribeEditor.titlePlaceholder')}
               maxLength={100}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="short-line">{t('showcase.shortLineOptional')}</Label>
+            <Input
+              id="short-line"
+              data-testid="email-short-line"
+              value={config.short_line ?? ''}
+              onChange={(e) => setConfig({ ...config, short_line: e.target.value })}
+              maxLength={EMAIL_LINE_MAX}
             />
           </div>
 
@@ -311,7 +375,7 @@ export function EmailSubscribeEditor({ blockId, open, onOpenChange, onSave, pane
         </Button>
         <Button
           onClick={handleSave}
-          disabled={saving || loading || !isDirty}
+          disabled={saving || loading || !(isDirty || fieldLookDirty)}
           className="flex-1 h-12 rounded-xl bg-[#C9A55C] text-black font-semibold hover:bg-[#C9A55C]/90 disabled:opacity-40"
         >
           {saving ? (

@@ -67,6 +67,7 @@ import { linkThumbBox } from '@/lib/link-thumb-box';
 import { usePastedImage } from '@/hooks/usePastedImage';
 import { usePlanLock } from '@/hooks/usePlanLock';
 import { PlanLockTag } from '@/components/PlanLock';
+import { clearDockedLink, dockedLinkId } from '@/lib/showcase';
 import { StyledLinks } from '@/components/blocks/link-styles/StyledLinks';
 import { pageBase } from '@/components/blocks/link-styles/shared';
 import type { BlockItem as PageItem } from '@/components/blocks/types';
@@ -492,6 +493,8 @@ function LinkDetailPanel({
   linkStyle: blockLinkStyle,
   sheetTheme,
   ticketTheme,
+  showcaseTheme,
+  dock,
   pageTheme,
   numberOf,
 }: {
@@ -518,6 +521,13 @@ function LinkDetailPanel({
   /** TICKET.LOOK.1: the page wears the Ticket theme at the owner's plan (a
    *  Wallet cards block's featured link is then the open card on top). */
   ticketTheme?: boolean;
+  /** SHOWCASE.LOOK.1: the page wears the Showcase theme at the owner's plan (a
+   *  small link in a pair with no picture is then a text tile, with a short line). */
+  showcaseTheme?: boolean;
+  /** SHOWCASE.LOOK.1: "Dock this link at the bottom" (Pro). `docked` is the id
+   *  the page's look names; `onChange` hears the draft id to dock on Save, null
+   *  for none, or undefined for no change. Absent → no switch. */
+  dock?: { docked: string | null; locked: boolean; hint: string; upsell: () => void; onChange: (id: string | null | undefined) => void };
   /** The page's own theme — what a styled link takes its colours from. */
   pageTheme: ThemeJson;
   /** A link's place in the block, from 1 (the next free one for a new link). */
@@ -566,6 +576,11 @@ function LinkDetailPanel({
   // loaded / last saved, and is locked while a save is in flight.
   const [saving, setSaving] = useState(false);
   const { isDirty, markClean } = useDirtyBaseline({ a: cardA, b: cardB }, (c) => dirtyKey(c.a, c.b));
+  // SHOWCASE.LOOK.1 — the dock switch's draft: undefined until it is touched.
+  // One link at a time: docking this one takes the place of any other.
+  const [dockDraft, setDockDraft] = useState<string | null | undefined>(undefined);
+  const dockedNow = dockDraft === undefined ? dock?.docked ?? null : dockDraft;
+  const dockDirty = dockDraft !== undefined && dockDraft !== (dock?.docked ?? null);
   const [confirmRevert, setConfirmRevert] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   // Cards vs Buttons is DERIVED from the primary card's size — a single
@@ -1570,6 +1585,9 @@ function LinkDetailPanel({
               shown. Small cards (pair mode) and Small buttons never paint one. */}
           {(styled ? isWallet : !isPair && (active.size === 'medium'
             || (active.size === 'big' && !!active.image_url && active.style_json?.hide_title !== true))) && subtitleField}
+          {/* SHOWCASE.LOOK.1 — on a Showcase page a small link in a pair with no
+              picture is a text tile: its short line shows there, so it is edited here. */}
+          {!styled && isPair && showcaseTheme && !active.image_url && subtitleField}
 
           {/* LINK.STYLE.1 — the short label at the end of the link's line.
               POSTER.PIECES.1 — on the featured card it is the small label above
@@ -1586,6 +1604,29 @@ function LinkDetailPanel({
                 placeholder={tc(sample[activeKey]?.hints.badge) || undefined}
                 maxLength={LINK_LABEL_MAX}
                 className="h-10"
+              />
+            </div>
+          )}
+
+          {/* SHOWCASE.LOOK.1 — dock this link above the bottom of the page (Pro).
+              Locked: the upsell, and nothing changes; a docked link can still be undocked. */}
+          {dock && (
+            <div className="flex items-center justify-between gap-3 py-1">
+              <span id="link-dock-label" className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
+                <span className="min-w-0 truncate">{t('showcase.dock')}</span>
+                {dock.locked && <PlanLockTag hint={dock.hint} />}
+              </span>
+              <Switch
+                data-testid="link-dock"
+                aria-labelledby="link-dock-label"
+                checked={dockedNow === active.id}
+                onCheckedChange={(on) => {
+                  if (on && dock.locked) { dock.upsell(); return; }
+                  // Off on a link that is not the docked one changes nothing: another link's dock stays.
+                  const next = on ? active.id : dock.docked === active.id ? null : undefined;
+                  setDockDraft(next);
+                  dock.onChange(next);
+                }}
               />
             </div>
           )}
@@ -2079,7 +2120,7 @@ function LinkDetailPanel({
           </Button>
           <Button
             onClick={handleSave}
-            disabled={saving || !isDirty}
+            disabled={saving || !(isDirty || dockDirty)}
             data-testid="link-detail-save"
             className="flex-1 h-12 rounded-xl bg-[#C9A55C] text-[#0e0c09] hover:bg-[#C9A55C]/90 font-semibold"
           >
@@ -2137,13 +2178,17 @@ interface LinksEditorProps {
    *  the preview of a styled link takes the page's own colours. */
   themeJson?: unknown;
   activePageId?: PageId;
+  /** SHOWCASE.LOOK.1 — writes the page's docked link (an item id, or 'off') to
+   *  its look. Resolves false when the write failed. Absent → no dock switch. */
+  onDockSave?: (value: string) => Promise<boolean>;
 }
 
-export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, directItemId, directNew, onDraftChange, avatarUrl, pageAnimation, themeJson, activePageId = 'page1' }: LinksEditorProps) {
+export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, directItemId, directNew, onDraftChange, avatarUrl, pageAnimation, themeJson, activePageId = 'page1', onDockSave }: LinksEditorProps) {
   const { t } = useLanguage();
   // LINK.STYLE.1: the block's stored title, and the style it gives at the
   // owner's plan (what is saved, while the plan is still loading).
-  const { lookPlan } = usePlanLock();
+  const planLock = usePlanLock();
+  const { lookPlan } = planLock;
   const [blockTitle, setBlockTitle] = useState<string | null>(null);
   const linkStyle = resolveLinkStyle(blockTitle, lookPlan);
   const styled = linkStyle !== 'buttons';
@@ -2154,6 +2199,20 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
   // TICKET.LOOK.1 — the page wears the Ticket theme: a Wallet cards block's
   // featured link is then the open card on top of the stack.
   const ticketTheme = pageLook.theme === 'pase' && pageLook.pageStyle !== 'sheet';
+  // SHOWCASE.LOOK.1 — the Showcase theme (text tiles), and the docked link: the
+  // id the page's look names as saved, the switch's draft, and its one writer.
+  const showcaseTheme = pageLook.theme === 'vitrina' && pageLook.pageStyle !== 'sheet';
+  const savedDock = dockedLinkId(themeJson, activePageId);
+  const dockIntent = useRef<string | null | undefined>(undefined);
+  const dockLocked = planLock.lookLocked('dockedLink', '00000000-0000-4000-8000-000000000000');
+  /** After a save: the draft id the switch named becomes the saved row's id, and the page's look is written once. */
+  const applyDock = async (drafts: (LinkItem | null)[], saved: SavedCards | null) => {
+    const want = dockIntent.current;
+    if (want === undefined || !saved || !onDockSave) return;
+    dockIntent.current = undefined;
+    const real = want === null ? null : drafts[0]?.id === want ? saved.primary.id : drafts[1]?.id === want ? saved.partner?.id ?? null : want;
+    if (real !== savedDock) await onDockSave(real ?? 'off');
+  };
   /** This block draws one featured link apart from the rest. */
   const featuresLink = linkStyle === 'index' || (linkStyle === 'grouped' && sheetTheme) || (linkStyle === 'wallet' && ticketTheme);
   /** SHEET.LOOK.1 — the style ONE link is drawn in (its own, where links mix). */
@@ -2497,6 +2556,8 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
     try {
       const { error } = await supabase.from('block_items').delete().eq('id', itemId);
       if (error) throw error;
+      // SHOWCASE.LOOK.1 — deleting the docked link clears the dock.
+      if (onDockSave && clearDockedLink(themeJson, itemId) !== themeJson) await onDockSave('off');
       toast.success(t('linksEditor.linkDeleted'));
       onSave?.();
       onOpenChange(false);
@@ -2529,6 +2590,14 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
           linkStyle={linkStyle}
           sheetTheme={sheetTheme}
           ticketTheme={ticketTheme}
+          showcaseTheme={showcaseTheme}
+          dock={directMode && onDockSave ? {
+            docked: savedDock,
+            locked: dockLocked,
+            hint: planLock.hint('showcasePieces'),
+            upsell: () => planLock.upsell('showcasePieces'),
+            onChange: (id) => { dockIntent.current = id; },
+          } : undefined}
           pageTheme={withEffectivePageStyle(getThemeWithDefaults(themeJson), themeJson, activePageId)}
           numberOf={numberOf}
           isNew={isNewItem}
@@ -2541,7 +2610,11 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
             ? () => onOpenChange(false)
             : () => { setView('list'); setEditingItem(null); }}
           onSave={directMode
-            ? (primary, partner) => (partner ? saveSmallPair(primary, partner) : saveSingleItem(primary))
+            ? async (primary, partner) => {
+                const saved = await (partner ? saveSmallPair(primary, partner) : saveSingleItem(primary));
+                await applyDock([primary, partner], saved);
+                return saved;
+              }
             : (primary) => {
                 // POSTER.PIECES.1: one featured link per block, here too.
                 const single = (list: LinkItem[]) => (featuresLink && isFeaturedCard(primary.style_json)

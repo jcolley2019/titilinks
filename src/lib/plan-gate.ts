@@ -115,18 +115,33 @@ function stripProDisplay<T extends string | null | undefined>(
   return JSON.stringify(rest);
 }
 
+/** SHOWCASE.LOOK.1 — a product block's title JSON without a Pro `layout` (the
+ *  mosaic): it is drawn as Grid, what an absent layout means. Every other key
+ *  stays; a title with a free layout comes back untouched (same string). */
+function stripProLayout<T extends string | null | undefined>(title: T): T | string {
+  if (!title) return title;
+  let parsed: unknown;
+  try { parsed = JSON.parse(title); } catch { return title; }
+  if (!isObj(parsed) || !isLookProValue('productLayout', parsed.layout)) return title;
+  const rest = { ...parsed };
+  delete rest.layout;
+  return JSON.stringify(rest);
+}
+
 /** LINK.STYLE.1 — a links block with its Pro link style off: Cards & buttons.
  *  POSTER.PIECES.1 — and a text block that is a Moving strip is plain text, an
  *  events block that is a Dates list is cards. (A link's featured card needs no
  *  rule of its own: it is drawn only by Song rows, which is off already.)
  *  SHEET.LOOK.1 — and a link drawn as a list row among boxes is a box again
  *  (its style_json.card; the stored row is untouched, this is a copy).
+ *  SHOWCASE.LOOK.1 — and a product block laid out as a mosaic is a grid.
  *  Any other block, and one that has no style, comes back as it is. */
 function withoutBlockStyle<B extends { type: string; title?: string | null; items?: Array<{ style_json?: unknown }> }>(block: B): B {
   const title =
     block.type === 'links' ? writeLinkStyle(block.title, 'buttons')
     : block.type === 'text' ? stripProDisplay(block.title, 'textDisplay')
     : block.type === 'events' ? stripProDisplay(block.title, 'eventsDisplay')
+    : block.type === 'product_cards' ? stripProLayout(block.title)
     : block.title;
   let items = block.items;
   if (block.type === 'links' && items) {

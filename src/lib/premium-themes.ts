@@ -9,10 +9,11 @@
 // render time, so a later change to a theme's defaults can never restyle a live
 // page behind its owner's back.
 //
-// Four themes today: 'cartel', shown as "Poster", (SHEET.LOOK.1) 'hoja', shown
+// Five themes today: 'cartel', shown as "Poster", (SHEET.LOOK.1) 'hoja', shown
 // as "Sheet", (TICKET.LOOK.1) 'pase', shown as "Ticket", and (CREDITS.LOOK.1)
-// 'creditos', shown as "Credits". The other two are entries to add to
-// PREMIUM_THEMES; nothing else in this file names a theme.
+// 'creditos', shown as "Credits", and (SHOWCASE.LOOK.1) 'vitrina', shown as
+// "Showcase". The last one is an entry to add to PREMIUM_THEMES; nothing else in
+// this file names a theme.
 //
 // The two builders are pure, and the Preview (Editor.tsx's try-on) hands their
 // result straight to the visitor view, so a preview is exactly what Apply saves.
@@ -26,6 +27,7 @@ import { can } from '@/lib/entitlements';
 import { parseEventsBlockConfig, withEventsLook, type EventsDisplay } from '@/lib/event-fields';
 import { STACK_COLORS, writeLinkStyle, type LinkStyle } from '@/lib/link-styles';
 import { resolveLook, writeLookTheme, type LookOptionsPatch, type LookThemeId } from '@/lib/page-look';
+import { firstWhatsAppLinkId, findDockedLink, writeProductLayout, type DockBlock, type ProductLayout } from '@/lib/showcase';
 import type { PageId, PageStyle } from '@/lib/theme-defaults';
 
 /** The gallery layouts a block's title JSON can name ('full' is the absent value). */
@@ -79,6 +81,12 @@ export interface PremiumTheme {
   /** CREDITS.LOOK.1 — the layout of every gallery block (absent: galleries are
    *  left as they are). Their auto-scroll and speed are kept. */
   galleryLayout?: GalleryLayout;
+  /** SHOWCASE.LOOK.1 — the layout of every product block (absent: they are left
+   *  as they are). Their other settings are kept. */
+  productLayout?: ProductLayout;
+  /** SHOWCASE.LOOK.1 — when the page has nothing docked, Apply docks its first
+   *  WhatsApp link (a page with none docks nothing). */
+  docksWhatsApp?: boolean;
   /** The first example is the one a screen opens on. */
   examples: readonly PremiumExample[];
 }
@@ -194,6 +202,40 @@ export const PREMIUM_THEMES: readonly PremiumTheme[] = [
       { id: 'creator', nameKey: 'premium.example.creator', tint: '#F2EFE8', ink: '#141414' },
     ],
   },
+  // SHOWCASE.LOOK.1 — Showcase: the photo with a clean lower edge, the name as a
+  // small wordmark on one row with the @handle and the icons, the bio as a
+  // headline, the products as a mosaic, the email block as one underline, and
+  // one link docked at the bottom of the screen. A hero page; the links stay
+  // Cards & buttons (under this theme a small paired link without a picture is
+  // a text tile). A short line the creator typed shows at the footer's right.
+  {
+    id: 'vitrina',
+    name: 'Showcase',
+    nameKey: 'premium.vitrina.name',
+    descKey: 'premium.vitrina.desc',
+    options: {
+      photoTreatment: 'clean',
+      namePlacement: 'below',
+      nameAlign: 'left',
+      handlePosition: 'beside',
+      iconsPlacement: 'beside',
+      iconsAlign: 'right',
+      taglineSize: 'headline',
+      emailField: 'underline',
+      roleLine: 'footer',
+    },
+    font: 'dmsans',
+    pageStyle: 'hero',
+    linkStyle: 'buttons',
+    productLayout: 'mosaic',
+    docksWhatsApp: true,
+    examples: [
+      { id: 'shop', nameKey: 'premium.example.shop', tint: '#050505', ink: '#EDEBE6' },
+      { id: 'creator', nameKey: 'premium.example.creator', tint: '#F2EFE8', ink: '#141414', accent: '#B03A22', onAccent: '#FFFFFF' },
+      { id: 'coach', nameKey: 'premium.example.coach', tint: '#050505', ink: '#FFFFFF', accent: '#D8FF3D', onAccent: '#0A0A0A' },
+      { id: 'photographer', nameKey: 'premium.example.photographer', tint: '#050505', ink: '#EDEBE6' },
+    ],
+  },
 ];
 
 /** A theme and one of its examples, by id: what a creator has picked on a
@@ -221,8 +263,13 @@ export function premiumExampleById(theme: PremiumTheme, id: unknown): PremiumExa
  *
  *   • look       = { v: 1, theme, options } — the theme's options REPLACE the
  *                  saved ones; only a short line the creator already typed
- *                  (roleText) is kept. One is never invented. A theme that
- *                  remembers its example adds `palette`, the example's id.
+ *                  (roleText) and the link they docked (dockedLink) are kept.
+ *                  A short line is never invented. A theme that remembers its
+ *                  example adds `palette`, the example's id. SHOWCASE.LOOK.1:
+ *                  with `blocks` (the ACTIVE page's), a docked link that is no
+ *                  longer one of them is dropped, and a theme that docks
+ *                  WhatsApp docks the page's first WhatsApp link when nothing
+ *                  is docked.
  *   • typography — font = the theme's font, display_font = its name font
  *                  (the same font unless the theme names another),
  *                  font_everywhere true, text_color = ink. Every other key stays.
@@ -242,10 +289,17 @@ export function buildPremiumThemeJson(
   theme: PremiumTheme,
   example: PremiumExample,
   activePageId: PageId,
+  blocks?: readonly DockBlock[],
 ): Obj {
   const saved = isObj(raw) ? raw : {};
   // No plan = what is saved (page-look.ts is the one reader of the record).
-  const roleText = resolveLook(saved, activePageId).roleText;
+  const savedLook = resolveLook(saved, activePageId);
+  const roleText = savedLook.roleText;
+  let docked = savedLook.dockedLink === 'off' ? null : savedLook.dockedLink;
+  if (blocks) {
+    if (docked && !findDockedLink(blocks, docked)) docked = null;
+    if (!docked && theme.docksWhatsApp) docked = firstWhatsAppLinkId(blocks);
+  }
   const pages = isObj(saved.pages) ? saved.pages : {};
   const activePage = isObj(pages[activePageId]) ? pages[activePageId] : {};
 
@@ -276,7 +330,7 @@ export function buildPremiumThemeJson(
   return writeLookTheme(
     next,
     theme.id,
-    { ...theme.options, ...(roleText ? { roleText } : {}) },
+    { ...theme.options, ...(roleText ? { roleText } : {}), ...(docked ? { dockedLink: docked } : {}) },
     theme.remembersExample ? example.id : null,
   );
 }
@@ -306,8 +360,9 @@ export function writeGalleryLayout<T extends string | null | undefined>(title: T
 
 /**
  * A block's title once the theme is applied: a links block's title JSON gets
- * the theme's link style, an events block's its events display and a gallery
- * block's its layout (when the theme has one), every other key kept. Any other
+ * the theme's link style, an events block's its events display, a gallery
+ * block's its layout and a product block's its layout (when the theme has one),
+ * every other key kept. Any other
  * block's title comes back as it is (the same value).
  */
 export function premiumBlockTitle(theme: PremiumTheme, block: PremiumBlock): string | null | undefined {
@@ -316,6 +371,7 @@ export function premiumBlockTitle(theme: PremiumTheme, block: PremiumBlock): str
     return JSON.stringify(withEventsLook(parseEventsBlockConfig(block.title), { display: theme.eventsDisplay }));
   }
   if (block.type === 'gallery' && theme.galleryLayout) return writeGalleryLayout(block.title, theme.galleryLayout);
+  if (block.type === 'product_cards' && theme.productLayout) return writeProductLayout(block.title, theme.productLayout);
   return block.title;
 }
 
@@ -333,7 +389,7 @@ export function wearPremiumBlocks<B extends PremiumBlock>(theme: PremiumTheme, b
   return out.some((block, i) => block !== blocks[i]) ? out : blocks;
 }
 
-/** The title writes Apply sends: one per links, events or gallery block whose title changes. */
+/** The title writes Apply sends: one per links, events, gallery or product block whose title changes. */
 export function premiumBlockChanges<B extends PremiumBlock & { id: string }>(
   theme: PremiumTheme,
   blocks: readonly B[],
@@ -435,22 +491,41 @@ export async function applyPremiumTheme(
         .eq('id', pageId)
         .single();
       if (pageErr) throw pageErr;
-      const { data: modes, error: modesErr } = await client.from('modes').select('id').eq('page_id', pageId);
+      const { data: modes, error: modesErr } = await client.from('modes').select('id, type').eq('page_id', pageId);
       if (modesErr) throw modesErr;
       const modeIds = (modes ?? []).map((mode) => mode.id);
-      let blocks: Array<{ id: string; type: string; title: string | null }> = [];
+      let blocks: Array<{ id: string; type: string; title: string | null; mode_id: string; is_enabled: boolean | null; order_index: number | null }> = [];
       if (modeIds.length) {
         const { data, error: blocksErr } = await client
           .from('blocks')
-          .select('id, type, title')
+          .select('id, type, title, mode_id, is_enabled, order_index')
           .in('mode_id', modeIds)
-          .in('type', theme.galleryLayout ? ['links', 'events', 'gallery'] : ['links', 'events']);
+          .in('type', ['links', 'events', ...(theme.galleryLayout ? ['gallery' as const] : []), ...(theme.productLayout ? ['product_cards' as const] : [])]);
         if (blocksErr) throw blocksErr;
         blocks = data ?? [];
       }
+      // SHOWCASE.LOOK.1 — the ACTIVE page's links, in page order: what the
+      // docked link is checked against, and where a WhatsApp link is looked for.
+      const activeMode = (modes ?? []).find((mode) => mode.type === activePageId)?.id ?? (activePageId === 'page1' ? modeIds[0] : undefined);
+      const linkBlocks = blocks
+        .filter((block) => block.type === 'links' && block.mode_id === activeMode)
+        .sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0));
+      let dockBlocks: DockBlock[] = [];
+      if (linkBlocks.length) {
+        const { data: linkItems, error: itemsErr } = await client
+          .from('block_items')
+          .select('id, block_id, url, order_index')
+          .in('block_id', linkBlocks.map((block) => block.id));
+        if (itemsErr) throw itemsErr;
+        const rows = [...(linkItems ?? [])].sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0));
+        dockBlocks = linkBlocks.map((block) => ({
+          id: block.id, type: block.type, is_enabled: block.is_enabled,
+          items: rows.filter((row) => row.block_id === block.id).map((row) => ({ id: row.id, url: row.url })),
+        }));
+      }
 
       // 3) ONE theme_json update.
-      const nextTheme = buildPremiumThemeJson(pageRow?.theme_json, theme, example, activePageId);
+      const nextTheme = buildPremiumThemeJson(pageRow?.theme_json, theme, example, activePageId, dockBlocks);
       const { error: themeErr } = await client
         .from('pages')
         // The column's generated type is Json; the built object is plain JSON.

@@ -40,6 +40,15 @@ import creditsFilmmakerEn from '@/assets/premium/credits-filmmaker-en.webp';
 import creditsFilmmakerEs from '@/assets/premium/credits-filmmaker-es.webp';
 import creditsCreatorEn from '@/assets/premium/credits-creator-en.webp';
 import creditsCreatorEs from '@/assets/premium/credits-creator-es.webp';
+// SHOWCASE.LOOK.1 — the Showcase theme's four examples.
+import showcaseShopEn from '@/assets/premium/showcase-shop-en.webp';
+import showcaseShopEs from '@/assets/premium/showcase-shop-es.webp';
+import showcaseCreatorEn from '@/assets/premium/showcase-creator-en.webp';
+import showcaseCreatorEs from '@/assets/premium/showcase-creator-es.webp';
+import showcaseCoachEn from '@/assets/premium/showcase-coach-en.webp';
+import showcaseCoachEs from '@/assets/premium/showcase-coach-es.webp';
+import showcasePhotographerEn from '@/assets/premium/showcase-photographer-en.webp';
+import showcasePhotographerEs from '@/assets/premium/showcase-photographer-es.webp';
 
 /** `<theme id>/<example id>` → the picture in English and in Spanish. */
 const PICTURES: Record<string, { en: string; es: string }> = {
@@ -59,6 +68,10 @@ const PICTURES: Record<string, { en: string; es: string }> = {
   'creditos/musician': { en: creditsMusicianEn, es: creditsMusicianEs },
   'creditos/filmmaker': { en: creditsFilmmakerEn, es: creditsFilmmakerEs },
   'creditos/creator': { en: creditsCreatorEn, es: creditsCreatorEs },
+  'vitrina/shop': { en: showcaseShopEn, es: showcaseShopEs },
+  'vitrina/creator': { en: showcaseCreatorEn, es: showcaseCreatorEs },
+  'vitrina/coach': { en: showcaseCoachEn, es: showcaseCoachEs },
+  'vitrina/photographer': { en: showcasePhotographerEn, es: showcasePhotographerEs },
 };
 
 /** An example's picture in the viewer's language; undefined when none was made. */

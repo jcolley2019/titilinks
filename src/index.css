@@ -1502,6 +1502,203 @@
     font-synthesis-weight: none;
   }
 
+  /* SHOWCASE.LOOK.1 — the Showcase look.
+     (1) The photo's clean lower edge (photoTreatment 'clean') is drawn by
+         EditableProfileView: the fade layer is left out.
+     (2) The product mosaic (a product block's Layout "Mosaic"): the first
+         product wide, the rest in pairs, a last one alone wide. 12px from the
+         page's sides (the blocks' own 16px, less 4), 6px apart, corners 6. A
+         tile keeps its shape at every width: 366 by 184 wide, 180 by 196 in a
+         pair. The caption sits over the picture on a dark fade, in light text
+         whatever the page colour; a product with no picture sits on a surface
+         a little off the page colour, its caption in the page's text colour. */
+  .mosaic { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; margin-inline: -4px; text-align: left; }
+  .mosaic-tile {
+    position: relative; display: block; overflow: hidden; border-radius: 6px;
+    color: #EDEBE6; text-decoration: none; line-height: 1.3;
+  }
+  .mosaic-tile[data-mosaic-tile="wide"] { grid-column: span 2; }
+  .mosaic-tile[data-mosaic-picture="no"] {
+    background: color-mix(in srgb, var(--mosaic-ink) 5%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mosaic-ink) 13%, transparent);
+    color: var(--mosaic-ink);
+  }
+  .mosaic-tile:focus-visible, .text-tile:focus-visible, .docked-bar:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  .mosaic-shade { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0, 0, 0, 0) 28%, rgba(0, 0, 0, 0.64) 64%, rgba(0, 0, 0, 0.9)); pointer-events: none; }
+  .mosaic-cap { position: absolute; left: 14px; right: 14px; bottom: 12px; display: block; }
+  [data-mosaic-tile="wide"] > .mosaic-cap { right: 62px; }
+  .mosaic-cap > small { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.17em; text-transform: uppercase; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .mosaic-cap > b {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+    margin-top: 3px; font-size: 17px; font-weight: 400; letter-spacing: -0.012em; line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  [data-mosaic-tile="wide"] > .mosaic-cap > b { font-size: 25px; font-weight: 300; letter-spacing: -0.022em; }
+  .mosaic-cap > [data-mosaic-price] { display: block; margin-top: 2px; font-size: 14px; font-variant-numeric: tabular-nums; opacity: 0.86; }
+  .mosaic-cap > [data-mosaic-price] > s { margin-left: 7px; opacity: 0.72; }
+  .mosaic-go {
+    position: absolute; right: 12px; bottom: 12px; width: 38px; height: 38px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--mosaic-btn); color: var(--mosaic-on-btn);
+  }
+  .mosaic-adult {
+    position: absolute; top: 8px; right: 8px; display: flex; align-items: center; gap: 2px;
+    padding: 2px 6px; border-radius: 4px; background: rgba(239, 68, 68, 0.9); color: #fff;
+    font-size: 10px; font-weight: 600;
+  }
+
+  /* (3) A text tile (the Showcase theme): a small link in a pair that has no
+         picture. 78px tall, corners 6, a surface a little off the page colour
+         with a 1px line; the title at 16px, the short line at 13px in the text
+         colour at 68%, an up-right arrow at the right. */
+  .text-tile {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 8px;
+    min-width: 0; height: 78px; padding: 13px 12px 13px 14px; border-radius: 6px;
+    background: color-mix(in srgb, currentColor 5%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 13%, transparent);
+    text-align: left; text-decoration: none; line-height: 1.3;
+  }
+  .text-tile > svg { flex: none; }
+  .text-tile-words { min-width: 0; }
+  .text-tile-words > b, .text-tile-words > small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .text-tile-words > b { font-size: 16px; font-weight: 400; letter-spacing: -0.01em; }
+  .text-tile-words > small { margin-top: 1px; font-size: 13px; color: color-mix(in srgb, currentColor 68%, transparent); }
+
+  /* (4) The email field as one underline (emailField 'underline', a page-level
+         option): a small label, the title as a headline, a short line, then the
+         field: the placeholder at the left and the button as bold words with an
+         arrow, on one 1px line. A name field is a second underline above. All
+         of it is the page's text colour. The block starts 46px under the one
+         before it (the blocks' own 12px, plus 34). */
+  .email-line { text-align: left; line-height: 1.3; }
+  section:not(:first-child) > .email-line { margin-top: 34px; }
+  .email-line-label { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.17em; text-transform: uppercase; color: color-mix(in srgb, currentColor 68%, transparent); }
+  .email-line-title { margin: 0; font-size: 30px; font-weight: 300; letter-spacing: -0.028em; line-height: 1.1; overflow-wrap: anywhere; }
+  .email-line-text { max-width: 310px; margin: 0; font-size: 15px; line-height: 1.45; color: color-mix(in srgb, currentColor 68%, transparent); }
+  .email-line > * + * { margin-top: 8px; }
+  .email-line > .email-line-form, .email-line > .email-line-done { margin-top: 22px; }
+  .email-line > :first-child { margin-top: 0; }
+  /* (One column that may shrink, and an input with no width of its own: Safari
+     would size the row to the input's default width and push the button out.) */
+  .email-line-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .email-line-field, .email-line-done {
+    display: flex; align-items: center; gap: 12px; padding-bottom: 12px;
+    border-bottom: 1px solid color-mix(in srgb, currentColor 50%, transparent);
+  }
+  .email-line-field:focus-within { border-bottom-color: currentColor; }
+  .email-line-field > input {
+    flex: 1 1 0; width: 0; min-width: 0; height: 24px; padding: 0; border: 0; border-radius: 0; outline: 0;
+    background: transparent; color: inherit; font: inherit; font-size: 17px; text-shadow: inherit;
+  }
+  .email-line-field > input::placeholder { color: color-mix(in srgb, currentColor 68%, transparent); opacity: 1; }
+  .email-line-field > button {
+    flex: none; display: flex; align-items: center; gap: 6px;
+    min-height: 44px; margin-block: -10px; padding: 0; border: 0; background: none;
+    color: inherit; font: inherit; font-size: 15px; font-weight: 600; text-shadow: inherit; cursor: pointer;
+  }
+  .email-line-field > button:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 4px; }
+  .email-line-field > button:disabled { opacity: 0.6; }
+  .email-line-done { margin: 0; font-size: 17px; }
+  .email-line-error { margin: -8px 0 0; font-size: 13.5px; font-weight: 600; }
+
+  /* (5) The bio as a headline (taglineSize 'headline'): the page's font at 32px,
+         weight 300, at the left, no wider than 340px. */
+  .bio-headline {
+    max-width: 340px; margin: 0;
+    font-size: 32px; font-weight: 300; line-height: 1.1; letter-spacing: -0.028em;
+    text-align: left; overflow-wrap: anywhere;
+  }
+
+  /* (6) The footer as a row (the Showcase theme, and roleLine 'footer'): today's
+         two lines at the left, the short line the owner typed at the right, in
+         the text colour at 68%. It starts 34px under the last block (the
+         blocks' own 80px bottom padding is taken back). */
+  .row-footer {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 16px;
+    margin-top: -46px; padding: 0 16px 26px;
+    font-size: 12.5px; line-height: 1.3; text-align: left;
+  }
+  .row-footer > a { flex: none; display: flex; flex-direction: column; gap: 2px; color: color-mix(in srgb, currentColor 68%, transparent); text-decoration: none; }
+  .row-footer > a > span:last-child { color: color-mix(in srgb, currentColor 100%, transparent); font-weight: 500; }
+  .row-footer > [data-footer-role] { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: color-mix(in srgb, currentColor 68%, transparent); }
+
+  /* (7) The docked link (look option dockedLink, any page style): one link of
+         the page as a 58px pill above the bottom of the screen, 12px from the
+         page column's sides. A blurred surface (dark on a dark page, light on
+         a light one), a hairline and a shadow; the icon, the title, a note,
+         and a 42px round arrow in the button colour. It sits above the page
+         and below the header, the lightbox, the 18+ gate and every dialog. It
+         slides up once; no motion under prefers-reduced-motion. */
+  .docked-wrap { left: 0; right: 0; z-index: 40; margin-inline: auto; max-width: 640px; pointer-events: none; }
+  .docked-bar {
+    display: flex; align-items: center; gap: 11px; padding: 0 8px 0 20px; border-radius: 29px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(34, 34, 34, 0.74);
+    -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+    font-size: 16px; line-height: 1.3; text-align: left; text-decoration: none;
+    pointer-events: auto;
+    animation: docked-rise 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .docked-bar[data-docked-bar="light"] {
+    border-color: rgba(0, 0, 0, 0.1);
+    background: rgba(255, 255, 255, 0.8);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
+  }
+  .docked-bar > svg, .docked-icon-image { flex: none; }
+  .docked-icon-image { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; }
+  .docked-bar > b { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 16px; font-weight: 500; letter-spacing: -0.01em; }
+  .docked-bar > small { flex: none; max-width: 40%; margin-left: auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; color: color-mix(in srgb, currentColor 84%, transparent); }
+  .docked-go {
+    flex: none; width: 42px; height: 42px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--dock-btn); color: var(--dock-on-btn);
+  }
+  .docked-bar > b + .docked-go { margin-left: auto; }
+  @keyframes docked-rise { from { opacity: 0; transform: translateY(24px); } }
+  @media (prefers-reduced-motion: reduce) { .docked-bar { animation: none; } }
+
+  /* (8) The Showcase theme's own lettering and spacing. The page wrapper carries
+         data-look-theme="vitrina" when the page's look resolves to that theme
+         at the owner's plan, on every page style but Sheet.
+     One row under the photo: the name as a wordmark (its own font, DM Sans as
+     applied, 13px, weight 600, capitals, .22em), the @handle beside it at
+     13.5px in the text colour at 68%, and plain icons at the right end (17px
+     glyphs, 17px apart, each a 34 by 44 tap box). The icons' slot comes first
+     in the markup and floats right; a long name wraps under them and lets the
+     @handle drop to its own line. A size the creator picked is inline and
+     stays. */
+  [data-look-theme="vitrina"] [data-name-scrim] { display: block !important; margin-inline: -0.5rem; padding-top: 8px !important; text-align: left !important; line-height: 18px; }
+  [data-look-theme="vitrina"] [data-name-scrim] > h1 {
+    display: inline; margin-right: 12px;
+    font-weight: 600; line-height: 18px !important; letter-spacing: 0.22em; text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+  [data-look-theme="vitrina"] :is([data-name-scrim] > h1, [data-name-card] input)[style*="font-size: 28px"] { font-size: 13px !important; }
+  [data-look-theme="vitrina"] [data-name-card] input { font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; }
+  [data-look-theme="vitrina"] [data-name-scrim] > p { display: inline-block; font-family: inherit !important; line-height: 18px; white-space: nowrap; vertical-align: baseline; }
+  [data-look-theme="vitrina"] [data-name-scrim] > p[style*="font-size: 14px"] { font-size: 13.5px !important; }
+  [data-look-theme="vitrina"] [data-name-scrim] { --handle-default: color-mix(in srgb, currentColor 68%, transparent) !important; }
+  [data-look-theme="vitrina"] [data-name-scrim] > .row-icons { float: right; max-width: 100%; margin: -13px -8.5px -13px 12px; }
+  [data-look-theme="vitrina"] [data-name-scrim] > .row-icons [data-icon-row] { gap: 0; }
+  [data-look-theme="vitrina"] [data-name-scrim] > .row-icons [data-icon-row] > :not([data-icon-trailing]) {
+    flex: none; width: 34px !important; height: 44px !important; margin-right: 0 !important; border-radius: 0;
+    background: transparent !important; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none;
+  }
+  [data-look-theme="vitrina"] [data-name-scrim] > .row-icons [data-icon-row] > :not([data-icon-trailing]) > svg { width: 17px; height: 17px; color: inherit !important; fill: currentColor; }
+  /* Under the photo, on the page's own colour, the photo's legibility shadow has
+     nothing left to do. (A full-screen page has no panel colour and keeps it:
+     its inline background reads "transparent" in Chromium and "none" in WebKit.) */
+  [data-look-theme="vitrina"] > [data-testid="hero-sticky"] + div:not([style*="background: transparent"], [style*="background: none"]) [data-name-scrim] > :is(h1, p) { text-shadow: none !important; }
+  /* The bio headline starts 16px under the row; the block after it 24px under it. */
+  [data-look-theme="vitrina"] section > .bio-headline { margin-bottom: 12px; }
+  [data-look-theme="vitrina"] section:first-child > .bio-headline { margin-top: -10px; }
+  [data-look-theme="vitrina"] section:first-child > .mosaic { margin-top: -2px; }
+  /* Text tiles sit in the mosaic's own grid: 12px from the sides, 6px apart, and 6px under a mosaic. */
+  [data-look-theme="vitrina"] .lb-row:has(.text-tile) { gap: 6px; margin-inline: -4px; }
+  [data-look-theme="vitrina"] .lb-row:has(.text-tile) + .lb-row:has(.text-tile) { margin-top: 6px; }
+  [data-look-theme="vitrina"] section:has(> .mosaic) + section:has(.text-tile) { margin-top: -6px; }
+
   /* Reduced motion */
   @media (prefers-reduced-motion: reduce) {
     .lb-velvet,

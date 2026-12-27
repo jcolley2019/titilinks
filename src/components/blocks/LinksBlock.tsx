@@ -38,6 +38,7 @@ import { useLookTheme } from '@/components/sheet-look';
 import { GroupedList } from './link-styles/GroupedList';
 import { MainLink } from './link-styles/MainLink';
 import { StyledLinks } from './link-styles/StyledLinks';
+import { TextTile } from '@/components/showcase-look';
 import type { BlockItem, ThemedBlockProps } from './types';
 
 // Optional edit-mode props. When absent, the block renders byte-identical to
@@ -368,6 +369,21 @@ export function LinksBlock({
     );
   };
 
+  // SHOWCASE.LOOK.1 — one half of a pair. Under the Showcase theme a small link
+  // in a pair that has no picture is a text tile (its title, its short line, an
+  // arrow); with a picture, and on every other page, it is today's small card.
+  const pairCard = (item: BlockItem) => (lookTheme === 'vitrina' && !item.image_url
+    ? (
+      <TextTile
+        href={gatedHref(item.url, item.is_adult, editMode)}
+        title={tc(displayLabel(item.label, item.url))}
+        line={[item.is_adult ? '18+' : '', item.subtitle ? tc(item.subtitle) : ''].filter(Boolean).join(' · ') || undefined}
+        color={theme.typography.text_color}
+        onClick={(e) => handleClick(e, item)}
+      />
+    )
+    : buildLinkButton(item, 'small', 'half'));
+
   // Pair consecutive Small cards into half-width rows; an unpaired Small falls
   // back to a full-width Big. Shared by both render paths so preview == live.
   const layout = planLinkLayout(block.items, resolveSize);
@@ -383,8 +399,8 @@ export function LinksBlock({
       if (row.kind === 'pair') {
         return (
           <div key={`${row.items[0].id}-${row.items[1].id}`} className="lb-row">
-            {sortable(row.items[0], buildLinkButton(row.items[0], 'small', 'half'))}
-            {sortable(row.items[1], buildLinkButton(row.items[1], 'small', 'half'))}
+            {sortable(row.items[0], pairCard(row.items[0]))}
+            {sortable(row.items[1], pairCard(row.items[1]))}
           </div>
         );
       }
@@ -419,8 +435,8 @@ export function LinksBlock({
           if (row.kind === 'pair') {
             return (
               <div key={`${row.items[0].id}-${row.items[1].id}`} className="lb-row">
-                {buildLinkButton(row.items[0], 'small', 'half')}
-                {buildLinkButton(row.items[1], 'small', 'half')}
+                {pairCard(row.items[0])}
+                {pairCard(row.items[1])}
               </div>
             );
           }
@@ -450,10 +466,10 @@ export function LinksBlock({
               return (
                 <div key={`${row.items[0].id}-${row.items[1].id}`} className="lb-row">
                   <SortableLinkItem item={row.items[0]} onItemEdit={onItemEdit} onItemDelete={onItemDelete}>
-                    {buildLinkButton(row.items[0], 'small', 'half')}
+                    {pairCard(row.items[0])}
                   </SortableLinkItem>
                   <SortableLinkItem item={row.items[1]} onItemEdit={onItemEdit} onItemDelete={onItemDelete}>
-                    {buildLinkButton(row.items[1], 'small', 'half')}
+                    {pairCard(row.items[1])}
                   </SortableLinkItem>
                 </div>
               );

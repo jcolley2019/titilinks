@@ -68,7 +68,8 @@ const NAME_PLACEMENTS = ['page', 'below', 'photo'] as const;
 const NAME_ALIGNS = ['left', 'center', 'right'] as const;
 const NAME_SCALES = ['normal', 'wordmark', 'large', 'poster'] as const;
 const LETTERINGS = ['normal', 'caps', 'wide'] as const;
-const ROLE_LINES = ['off', 'above', 'beside'] as const;
+// SHOWCASE.LOOK.1: 'footer' = the short line at the right end of the page's footer.
+const ROLE_LINES = ['off', 'above', 'beside', 'footer'] as const;
 const ON_OFF = ['on', 'off'] as const;
 const HANDLE_POSITIONS = ['under', 'beside'] as const;
 const TAGLINE_SIZES = ['small', 'normal', 'large', 'headline'] as const;
@@ -87,6 +88,8 @@ const PRODUCT_LAYOUTS = ['full', 'filmstrip', 'grid', 'mosaic'] as const;
 /** Every option's value type, by option key. */
 export interface LookValues {
   pageStyle: StoredPageStyle;
+  /** SHOWCASE.LOOK.1 — 'clean': a hero page's photo ends in a straight line (no
+   *  fade layer). Pro, so a Free owner's visitors keep today's fade. */
   photoTreatment: (typeof PHOTO_TREATMENTS)[number];
   /** SHEET.LOOK.1 — the top edge of a Sheet page's panel: a straight line,
    *  round corners, or a short fade into the photo. Read only on a Sheet page. */
@@ -109,6 +112,8 @@ export interface LookValues {
   handlePosition: (typeof HANDLE_POSITIONS)[number];
   /** EDITOR.LINK.1 — the Save contact button in the page's header row. */
   saveContact: (typeof ON_OFF)[number];
+  /** SHOWCASE.LOOK.1 — 'headline' (Pro): the bio as a large light headline.
+   *  'small' and 'large' are not built and render as normal. */
   taglineSize: (typeof TAGLINE_SIZES)[number];
   followButton: (typeof ON_OFF)[number];
   statusPill: (typeof STATUS_PILLS)[number];
@@ -119,7 +124,8 @@ export interface LookValues {
   iconsStyle: (typeof ICON_STYLES)[number];
   iconsAlign: (typeof ICON_ALIGNS)[number];
   iconsPlacement: (typeof ICON_PLACEMENTS)[number];
-  /** 'off', or the id of the links item the docked bar carries. */
+  /** 'off', or the id of the links item the docked bar carries (SHOWCASE.LOOK.1;
+   *  read through src/lib/docked-link.ts). */
   dockedLink: string;
   emailField: (typeof EMAIL_FIELDS)[number];
   mediaFrame: (typeof MEDIA_FRAMES)[number];
@@ -182,7 +188,7 @@ export const LOOK_OPTIONS: { readonly [K in LookOptionKey]: LookOptionDef } = {
     fallback: { sheet: 'full_bleed', band: 'hero' }, panel: 'Pages', brick: 'F7, M1',
   },
   photoTreatment: {
-    home: { at: 'look' }, choices: PHOTO_TREATMENTS, today: 'fade', pro: ['shade', 'twoTone'],
+    home: { at: 'look' }, choices: PHOTO_TREATMENTS, today: 'fade', pro: ['clean', 'shade', 'twoTone'],
     panel: 'Pages', brick: 'F2, F8',
   },
   sheetEdge: {
@@ -210,7 +216,7 @@ export const LOOK_OPTIONS: { readonly [K in LookOptionKey]: LookOptionDef } = {
     panel: 'Layout', brick: 'F5',
   },
   roleLine: {
-    home: { at: 'look' }, choices: ROLE_LINES, today: 'off', pro: ['above', 'beside'],
+    home: { at: 'look' }, choices: ROLE_LINES, today: 'off', pro: ['above', 'beside', 'footer'],
     panel: 'Layout', brick: 'F5',
   },
   roleText: {
@@ -230,7 +236,7 @@ export const LOOK_OPTIONS: { readonly [K in LookOptionKey]: LookOptionDef } = {
     panel: 'Name & Handle', brick: 'EDITOR.LINK.1',
   },
   taglineSize: {
-    home: { at: 'look' }, choices: TAGLINE_SIZES, today: 'normal', pro: [],
+    home: { at: 'look' }, choices: TAGLINE_SIZES, today: 'normal', pro: ['headline'],
     panel: 'Bio editor', brick: 'F5',
   },
   followButton: {
