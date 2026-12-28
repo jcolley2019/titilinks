@@ -15,7 +15,7 @@ export interface CountryCode {
   dial: string;
   /** Flag emoji. */
   flag: string;
-  /** Country name (wa.me is language-agnostic; one label serves EN + ES). */
+  /** Fallback country name; screens show countryName(). */
   name: string;
 }
 
@@ -45,6 +45,15 @@ export const WHATSAPP_COUNTRIES: CountryCode[] = [
   { iso: 'CA', dial: '1', flag: '🇨🇦', name: 'Canada' },
   { iso: 'GB', dial: '44', flag: '🇬🇧', name: 'United Kingdom' },
 ];
+
+/** The country's name in the app language, from the browser. */
+export function countryName(c: Pick<CountryCode, 'iso' | 'name'>, language: string): string {
+  try {
+    return new Intl.DisplayNames([language], { type: 'region' }).of(c.iso) ?? c.name;
+  } catch {
+    return c.name;
+  }
+}
 
 /** Default country: Colombia (+57) in a Spanish session, US (+1) otherwise. */
 export const WA_DEFAULT_ISO_ES = 'CO';

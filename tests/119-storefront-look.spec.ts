@@ -281,10 +281,10 @@ const WORDS = {
   es: {
     open: 'Abierto ahora · cierra 20:00', closedToday: 'Cerrado · abre 8:00', closedDay: 'Cerrado · abre el lunes', today: 'Hoy',
     rows: [['Lunes a viernes', '7:00 a 20:00'], ['Sábado', '8:00 a 20:00'], ['Domingo', '8:00 a 14:00']],
-    pages: 'Páginas', band: 'Banda de color', bandDesc: 'Tu nombre en una banda de color bajo tu foto.', styles: ['Hero', 'Pantalla Completa', 'Hoja', 'Banda de color'],
+    pages: 'Páginas', band: 'Banda de color', bandDesc: 'Tu nombre en una banda de color bajo tu foto.', styles: ['Portada', 'Pantalla completa', 'Hoja', 'Banda de color'],
     text: 'Texto', style: 'Estilo', hours: 'Horario', looks: ['Texto', 'Texto en movimiento', 'Línea de créditos', 'Horario'], heading: 'Título (opcional)', opening: 'Horario de atención', closed: 'Cerrado',
     days: ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'], nine: '9:00', six: '18:00',
-    zone: /^Las horas están en tu zona horaria: .+\.$/, showTag: 'Mostrar "Abierto ahora" en mi foto', save: 'Guardar',
+    zone: /^Los horarios están en tu zona horaria: .+\.$/, showTag: 'Mostrar "Abierto ahora" en mi foto', save: 'Guardar',
     links: 'Enlaces destacados', menu: 'Líneas de menú', price: 'Precio (opcional)', pro: 'La Banda de color y la etiqueta "Abierto ahora" con Pro', linkPro: 'Estilos de enlaces con Pro',
   },
 } as const;
@@ -487,7 +487,7 @@ test('the tag in another time zone, and its dot: it pulses while open, and stand
 
 test('the time zone note names the zone in the app\'s language, not its city, and Save keeps the saved zone', async ({ page }) => {
   await sized(page, 360);
-  for (const [lang, note] of [['en', 'Times are in your time zone: Mountain Time.'], ['es', 'Las horas están en tu zona horaria: hora de las Montañas Rocosas.']] as const) {
+  for (const [lang, note] of [['en', 'Times are in your time zone: Mountain Time.'], ['es', 'Los horarios están en tu zona horaria: hora de las Montañas Rocosas.']] as const) {
     const L = WORDS[lang];
     const canvas = await openCanvas(page, { blocks: [icons(2), hoursBox(L.hours)], page: 'plain', lang, now: SATURDAY_NOON });
     await openBlockEditor(page, L.text);

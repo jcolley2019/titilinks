@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { cropErrorCauseKey } from '@/lib/crop';
 import { validateHandle } from '@/lib/handle-rules';
 import type { OnboardingState } from './useOnboardingWizard';
-import { prepareImage, validateImageInput } from '@/lib/prepare-image';
+import { imageErrorText, prepareImage, validateImageInput } from '@/lib/prepare-image';
 import { beginAvatarUpload } from '@/lib/onboarding-upload';
 import type { HeroEnhance } from '@/lib/hero-enhance';
 import { HeroPhotoEditor, type HeroPhotoResult } from '@/components/HeroPhotoEditor';
@@ -121,7 +121,7 @@ export function StepYourProfile({ state, updateField, onNext, onPrev, user, t, u
     // MEDIA.PHOTO.2 — the shared gate (type + 40 MB input cap, HEIC off-iOS).
     const gate = validateImageInput(file);
     if (!gate.valid) {
-      alert(gate.error || t('onboardingFlow.invalidImageType'));
+      alert(imageErrorText(gate, t) || t('onboardingFlow.invalidImageType'));
       return;
     }
     const reader = new FileReader();

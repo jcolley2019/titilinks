@@ -485,13 +485,13 @@ export default function Editor() {
       const { error } = await supabase.from('block_items').delete().eq('id', itemId);
       if (error) throw error;
       if (revertsToLarge) {
-        toast('Now showing as a large card. Small cards come in pairs — add another in the editor to pair them.');
+        toast(t('editor.smallCardAlone'));
       } else {
-        toast.success(t('editor.linkRemoved') || 'Link removed');
+        toast.success(t('editor.linkRemoved'));
       }
     } catch (error: any) {
       console.error('Error deleting item:', error);
-      toast.error(error?.message || t('editor.failedDelete') || 'Failed to remove link');
+      toast.error(t('editor.failedDelete'));
       setAllBlocks(prev);
       fetchBlocks();
     }
@@ -579,7 +579,7 @@ export default function Editor() {
           ...nb,
           title: JSON.stringify(galleryDraft.config),
           items: galleryDraft.photos.map((p, i) => ({
-            ...(byId.get(p.id) ?? { id: p.id, block_id: b.id, label: 'Photo', url: '' }),
+            ...(byId.get(p.id) ?? { id: p.id, block_id: b.id, label: '', url: '' }),
             image_url: p.image_url,
             style_json: p.style_json,
             order_index: i,

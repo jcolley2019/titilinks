@@ -43,7 +43,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { useDirtyBaseline } from '@/hooks/useDirtyBaseline';
 import type { Tables } from '@/integrations/supabase/types';
 import { ITEM_CAPS } from '@/lib/validation';
-import { prepareImage, validateImageInput } from '@/lib/prepare-image';
+import { imageErrorText, prepareImage, validateImageInput } from '@/lib/prepare-image';
 import { removePublicObject } from '@/lib/storage-cleanup';
 import { resolveGalleryCrop, resolveGalleryMediaStyle, type GalleryCrop } from '@/lib/gallery-framing';
 import { PhotoCropSheet } from './PhotoCropSheet';
@@ -546,7 +546,7 @@ export function EventsEditor({ blockId, open, onOpenChange, onSave, panelMode, o
     // MEDIA.PHOTO.2 — shared gate; the master is bounded in pixels at upload.
     const validation = validateImageInput(file);
     if (!validation.valid) {
-      toast.error(validation.error);
+      toast.error(imageErrorText(validation, t));
       return;
     }
     const reader = new FileReader();
@@ -694,7 +694,7 @@ export function EventsEditor({ blockId, open, onOpenChange, onSave, panelMode, o
       onOpenChange(false);
     } catch (error: any) {
       console.error('Error saving events:', error);
-      toast.error(error.message || t('eventsEditor.saveFailed'));
+      toast.error(imageErrorText(error, t) || t('eventsEditor.saveFailed'));
     } finally {
       setSaving(false);
     }

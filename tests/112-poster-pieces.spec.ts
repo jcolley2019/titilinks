@@ -796,7 +796,7 @@ test('Dates list: the page font reaches it, a one-weight font is never faked bol
 
 const EVENTS = {
   en: { block: 'Events', style: 'Style', cards: 'Cards', list: 'Dates list', heading: 'Heading (optional)', placeholder: 'Dates', posters: "Posters don't show in this style.", save: 'Save', upsell: 'Moving strip and Dates list with Pro' },
-  es: { block: 'Eventos', style: 'Estilo', cards: 'Tarjetas', list: 'Lista de fechas', heading: 'Título (opcional)', placeholder: 'Fechas', posters: 'Los carteles no se muestran en este estilo.', save: 'Guardar', upsell: 'Texto en movimiento y Lista de fechas con Pro' },
+  es: { block: 'Eventos', style: 'Estilo', cards: 'Tarjetas', list: 'Lista de fechas', heading: 'Título (opcional)', placeholder: 'Fechas', posters: 'Los afiches no se muestran en este estilo.', save: 'Guardar', upsell: 'Texto en movimiento y Lista de fechas con Pro' },
 } as const;
 const eventsStyle = (page: Page, value: 'cards' | 'ledger') => panel(page).getByTestId(`events-style-${value}`);
 const headingField = (page: Page) => panel(page).locator('#events-heading');
@@ -1219,7 +1219,7 @@ test('the featured card: its own font, the page font when it is everywhere, no f
 
 const LINK = {
   en: { feature: 'Feature this link at the top', right: 'Label on the right (optional)', label: 'Label (optional)', subtitle: 'Subtitle (optional)', picture: 'Picture (optional)', replace: 'Replace', remove: 'Remove', add: 'Add photo', title: 'Title', background: 'Background', color: /customize color/i },
-  es: { feature: 'Destacar este enlace arriba', right: 'Etiqueta a la derecha (opcional)', label: 'Etiqueta (opcional)', subtitle: 'Subtítulo (opcional)', picture: 'Foto (opcional)', replace: 'Reemplazar', remove: 'Quitar', add: 'Añadir foto', title: 'Título', background: 'Fondo', color: /personalizar color/i },
+  es: { feature: 'Destacar este enlace arriba', right: 'Etiqueta a la derecha (opcional)', label: 'Etiqueta (opcional)', subtitle: 'Subtítulo (opcional)', picture: 'Foto (opcional)', replace: 'Reemplazar', remove: 'Quitar', add: 'Agregar foto', title: 'Título', background: 'Fondo', color: /personalizar color/i },
 } as const;
 
 for (const lang of ['en', 'es'] as const) {

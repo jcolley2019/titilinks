@@ -69,7 +69,7 @@ export function FeaturedMediaBlock({ block, onOutboundClick, theme, editMode }: 
     <div className="space-y-3">
       {block.title && (
         <h3 className="text-sm font-medium opacity-70" style={{ color: theme.typography.text_color }}>
-          {block.title}
+          {tc(block.title)}
         </h3>
       )}
       <div className="space-y-3">
@@ -105,7 +105,7 @@ export function FeaturedMediaBlock({ block, onOutboundClick, theme, editMode }: 
                   {item.is_adult && (
                     <div className="absolute top-2 right-2 bg-red-500/90 text-white px-2 py-1 rounded text-xs font-semibold flex items-center gap-1">
                       <ShieldAlert className="h-3 w-3" />
-                      18+
+                      {t('blockItem.adultBadge')}
                     </div>
                   )}
                   <div className="absolute bottom-0 left-0 right-0 p-4">
@@ -118,7 +118,7 @@ export function FeaturedMediaBlock({ block, onOutboundClick, theme, editMode }: 
                   {item.is_adult && (
                     <div className="absolute top-2 right-2 bg-red-500/90 text-white px-2 py-1 rounded text-xs font-semibold flex items-center gap-1">
                       <ShieldAlert className="h-3 w-3" />
-                      18+
+                      {t('blockItem.adultBadge')}
                     </div>
                   )}
                 </div>

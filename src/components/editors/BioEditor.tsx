@@ -13,7 +13,7 @@ import { Loader2, AlignLeft, AlignCenter, AlignRight, Bold } from 'lucide-react'
 import { useLanguage } from '@/hooks/useLanguage';
 import { useDirtyBaseline } from '@/hooks/useDirtyBaseline';
 import { cn } from '@/lib/utils';
-import { FONT_OPTIONS, customFontFamily, isCustomFontKey, resolveFontFamily } from '@/lib/fonts';
+import { FONT_OPTIONS, customFontFamily, fontLabel, isCustomFontKey, resolveFontFamily } from '@/lib/fonts';
 import { usePlanLock } from '@/hooks/usePlanLock';
 import { PlanLockNote } from '@/components/PlanLock';
 import type { ElementStyle, TextAlign, TextSize } from '@/lib/text-block-config';
@@ -208,7 +208,7 @@ export function BioEditor({ blockId, open, onOpenChange, onSave, panelMode, onTi
                 )}
                 {FONT_OPTIONS.map((f) => (
                   <option key={f.value} value={f.value} style={{ fontFamily: f.fontFamily, color: '#111', backgroundColor: '#fff' }}>
-                    {f.label}
+                    {fontLabel(f, t)}
                   </option>
                 ))}
               </select>

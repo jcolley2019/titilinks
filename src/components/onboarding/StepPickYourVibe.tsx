@@ -43,10 +43,10 @@ export function StepPickYourVibe({ state, updateField, onNext, onPrev, t }: Prop
     <div className="flex flex-col gap-6 flex-1 w-full max-w-lg mx-auto">
       <div className="text-center">
         <h2 className="font-display text-3xl font-bold text-white">
-          Choose Your Vibe
+          {t('onboardingFlow.vibeTitle')}
         </h2>
         <p className="text-white/60 mt-2 font-body">
-          Pick a background color or gradient. You can change everything else in the editor.
+          {t('onboardingFlow.vibeDesc')}
         </p>
       </div>
 
@@ -60,7 +60,7 @@ export function StepPickYourVibe({ state, updateField, onNext, onPrev, t }: Prop
               !isGradient ? 'bg-[#C9A55C] text-[#0e0c09]' : 'text-white/60 hover:text-white'
             }`}
           >
-            Solid
+            {t('onboardingFlow.solid')}
           </button>
           <button
             type="button"
@@ -69,7 +69,7 @@ export function StepPickYourVibe({ state, updateField, onNext, onPrev, t }: Prop
               isGradient ? 'bg-[#C9A55C] text-[#0e0c09]' : 'text-white/60 hover:text-white'
             }`}
           >
-            Gradient
+            {t('onboardingFlow.gradient')}
           </button>
         </div>
       </div>
@@ -101,7 +101,7 @@ export function StepPickYourVibe({ state, updateField, onNext, onPrev, t }: Prop
                   className="w-4 h-4 rounded-full border border-white/20"
                   style={{ background: color }}
                 />
-                {stop === 'start' ? 'Start' : 'End'}
+                {stop === 'start' ? t('onboardingFlow.gradientStart') : t('onboardingFlow.gradientEnd')}
               </button>
             );
           })}

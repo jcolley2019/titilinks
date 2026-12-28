@@ -493,7 +493,7 @@ export default function PublicProfile() {
   const handleSaveContact = () => {
     if (!page) return;
     const esc = (s: string) => String(s).replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
-    const name = page.display_name || page.handle || 'Contact';
+    const name = page.display_name || page.handle || t('content.contact');
     const lines = ['BEGIN:VCARD', 'VERSION:3.0', `FN:${esc(name)}`, `URL:${profileUrl}`];
     if (page.bio) lines.push(`NOTE:${esc(page.bio)}`);
     lines.push('END:VCARD');
@@ -530,7 +530,7 @@ export default function PublicProfile() {
   const heroInheritPublic = (page?.theme_json as any)?.pages?.page2?.heroInherit === true;
   const ogImage = (selectedMode === 'page2' && !heroInheritPublic && page2AvatarUrl)
     ? page2AvatarUrl
-    : (page?.avatar_url || 'https://www.titilinks.com/placeholder.svg');
+    : (page?.avatar_url || 'https://www.titilinks.com/og-image.png');
   // PAGES.STYLE.1: the page in view renders its OWN effective style — the
   // visitor switching pages re-derives this, so a full-bleed Page 2 keeps its
   // transparent header even when Page 1 is hero.

@@ -232,7 +232,7 @@ export default function QRCodePage() {
             </div>
 
             {/* Controls */}
-            <div className="space-y-5">
+            <div className="min-w-0 space-y-5">
               <div>
                 <Label className="text-xs font-medium text-muted-foreground">
                   {t('qr.yourPageUrl')}

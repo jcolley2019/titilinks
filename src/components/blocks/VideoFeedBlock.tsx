@@ -5,6 +5,7 @@ import { ThumbnailImage } from '@/components/ThumbnailImage';
 import type { ThemedBlockProps } from './types';
 import { cardSurface } from '@/lib/surface';
 import { safeHref } from '@/lib/safe-url';
+import { useLanguage } from '@/hooks/useLanguage';
 
 interface FeedVideo {
   video_id: string;
@@ -53,23 +54,25 @@ function formatViews(n: number | null | undefined): string | null {
   return `${n}`;
 }
 
-function formatRelative(iso: string | null | undefined): string | null {
+/** "3 weeks ago" / "hace 3 semanas"; '' = less than a minute (the caller has the words). */
+function formatRelative(iso: string | null | undefined, language: string): string | null {
   if (!iso) return null;
   const then = new Date(iso).getTime();
   if (Number.isNaN(then)) return null;
   const sec = Math.floor((Date.now() - then) / 1000);
-  const units: [number, string][] = [
+  const units: [number, Intl.RelativeTimeFormatUnit][] = [
     [31536000, 'year'], [2592000, 'month'], [604800, 'week'],
     [86400, 'day'], [3600, 'hour'], [60, 'minute'],
   ];
-  for (const [s, label] of units) {
+  for (const [s, unit] of units) {
     const v = Math.floor(sec / s);
-    if (v >= 1) return `${v} ${label}${v > 1 ? 's' : ''} ago`;
+    if (v >= 1) return new Intl.RelativeTimeFormat(language).format(-v, unit);
   }
-  return 'just now';
+  return '';
 }
 
 export function VideoFeedBlock({ block, onOutboundClick, theme }: ThemedBlockProps) {
+  const { t, language } = useLanguage();
   const { config, limit } = parseConfig(block.title);
 
   const [videos, setVideos] = useState<FeedVideo[]>([]);
@@ -164,7 +167,8 @@ export function VideoFeedBlock({ block, onOutboundClick, theme }: ThemedBlockPro
   };
 
   const views = formatViews(activeVideo.views);
-  const when = formatRelative(activeVideo.published);
+  const age = formatRelative(activeVideo.published, language);
+  const when = age === '' ? t('videoFeed.justNow') : age;
 
   return (
     <div className="space-y-3">
@@ -191,7 +195,7 @@ export function VideoFeedBlock({ block, onOutboundClick, theme }: ThemedBlockPro
                 className="text-xs opacity-60 hover:opacity-100 transition-opacity inline-flex items-center gap-1"
                 style={{ color: textColor }}
               >
-                View channel <ExternalLink className="h-3 w-3" />
+                {t('videoFeed.viewChannel')} <ExternalLink className="h-3 w-3" />
               </a>
             )}
           </div>
@@ -214,7 +218,7 @@ export function VideoFeedBlock({ block, onOutboundClick, theme }: ThemedBlockPro
               type="button"
               onClick={() => playVideo(activeVideo)}
               className="group absolute inset-0 w-full h-full text-left"
-              aria-label={`Play ${activeVideo.title}`}
+              aria-label={t('videoFeed.play').replace('{title}', () => activeVideo.title)}
             >
               <ThumbnailImage
                 src={activeVideo.thumbnail}
@@ -240,7 +244,7 @@ export function VideoFeedBlock({ block, onOutboundClick, theme }: ThemedBlockPro
       <div className="px-0.5">
         <p className="font-semibold leading-snug" style={{ color: textColor }}>{activeVideo.title}</p>
         <div className="mt-1 flex items-center gap-2 text-xs opacity-60" style={{ color: textColor }}>
-          {views && <span>{views} views</span>}
+          {views && <span>{views === '1' ? t('videoFeed.viewOne') : t('videoFeed.views').replace('{n}', views)}</span>}
           {views && when && <span>•</span>}
           {when && <span>{when}</span>}
           <a
@@ -251,7 +255,7 @@ export function VideoFeedBlock({ block, onOutboundClick, theme }: ThemedBlockPro
             className="ml-auto inline-flex items-center gap-1 opacity-80 hover:opacity-100"
             style={{ color: textColor }}
           >
-            Watch on YouTube <ExternalLink className="h-3 w-3" />
+            {t('videoFeed.watch')} <ExternalLink className="h-3 w-3" />
           </a>
         </div>
       </div>
@@ -267,7 +271,7 @@ export function VideoFeedBlock({ block, onOutboundClick, theme }: ThemedBlockPro
                 onClick={() => playVideo(v)}
                 className="relative shrink-0 w-28 overflow-hidden snap-start transition-transform active:scale-95"
                 style={{ borderRadius: '10px', outline: isActive ? `2px solid ${accent}` : '2px solid transparent' }}
-                aria-label={`Play ${v.title}`}
+                aria-label={t('videoFeed.play').replace('{title}', () => v.title)}
               >
                 <div className="relative aspect-video bg-black/30">
                   <ThumbnailImage src={v.thumbnail} alt={v.title} />

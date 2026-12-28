@@ -1,6 +1,7 @@
 import { HexColorPicker, HexColorInput } from 'react-colorful';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
+import { useLanguage } from '@/hooks/useLanguage';
 
 interface ColorPickerProps {
   /** Current hex color, e.g. "#C9A55C". */
@@ -17,12 +18,13 @@ interface ColorPickerProps {
  * closes on click-outside. Drop-in replacement for the browser's native colour input.
  */
 export function ColorPicker({ value, onChange, className }: ColorPickerProps) {
+  const { t } = useLanguage();
   return (
     <Popover>
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label="Pick a color"
+          aria-label={t('a11y.pickColor')}
           className={cn('h-10 w-10 shrink-0 cursor-pointer rounded-lg border border-border', className)}
           style={{ backgroundColor: value }}
         />

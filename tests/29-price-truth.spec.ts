@@ -147,6 +147,6 @@ test.describe('PRICE.TRUTH.1 — pricing page', () => {
     await page.addInitScript(() => localStorage.setItem('titilinks-language', 'es'));
     await page.goto('/#pricing');
     await page.waitForLoadState('networkidle');
-    await expect(page.getByText('Precio de lanzamiento — consérvalo para siempre')).toBeVisible();
+    await expect(page.getByText('Precio de lanzamiento: consérvalo para siempre')).toBeVisible();
   });
 });

@@ -438,10 +438,10 @@ export function TemplateGallery({ pageId, onApply, modeId, activePageId, themeJs
                 className="block aspect-[9/16] h-auto w-full object-cover object-top"
               />
               <span className="block p-2.5">
-                <span className="flex items-center gap-1.5">
+                <span className="-mr-1.5 flex items-center gap-1">
                   <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{t(theme.nameKey)}</span>
                   {premiumLocked && <PlanLockTag hint={t('premium.proHint')} />}
-                  <ChevronRight className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
+                  <ChevronRight className="-ml-1 h-4 w-4 flex-shrink-0 text-muted-foreground" />
                 </span>
                 <span className="block truncate text-xs text-muted-foreground">{t(theme.descKey)}</span>
               </span>

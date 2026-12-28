@@ -72,7 +72,7 @@ export function HeroCardBlock({ block }: HeroCardBlockProps) {
         {/* MEDIA.PHOTO.1: a square at the content column's full width. */}
         <ResponsiveImg
           src={item.image_url}
-          alt={item.label || 'Hero'}
+          alt={item.label && item.label !== 'Hero Card' ? tc(item.label) : t('a11y.mainPhoto')}
           className="w-full h-full object-cover"
           loading="eager"
           cssWidth={370}

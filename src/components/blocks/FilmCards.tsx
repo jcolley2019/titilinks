@@ -74,7 +74,7 @@ export function FilmCards({
               {item.is_adult && (
                 <span className="absolute top-2 right-2 bg-red-500/90 text-white px-2 py-1 rounded text-xs font-semibold flex items-center gap-1">
                   <ShieldAlert className="h-3 w-3" />
-                  18+
+                  {t('blockItem.adultBadge')}
                 </span>
               )}
             </span>

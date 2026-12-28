@@ -46,7 +46,7 @@ import {
 } from 'lucide-react';
 import type { Tables } from '@/integrations/supabase/types';
 import { ITEM_CAPS, validateUrl } from '@/lib/validation';
-import { prepareImage, validateImageInput } from '@/lib/prepare-image';
+import { imageErrorText, prepareImage, validateImageInput } from '@/lib/prepare-image';
 import { removePublicObject } from '@/lib/storage-cleanup';
 import { LINK_LABEL_MAX } from '@/lib/link-styles';
 
@@ -122,7 +122,7 @@ function SortableMediaItem({ item, onUpdate, onDelete, onImageChange, errors }: 
       // MEDIA.PHOTO.2 — shared gate; the master is bounded in pixels at upload.
       const validation = validateImageInput(file);
       if (!validation.valid) {
-        toast.error(validation.error);
+        toast.error(imageErrorText(validation, t));
         return;
       }
       onImageChange(item.id, file);
@@ -428,7 +428,7 @@ export function FeaturedMediaEditor({ blockId, open, onOpenChange, onSave, panel
       } else {
         const urlError = validateUrl(item.url);
         if (urlError) {
-          newErrors[item.id] = urlError;
+          newErrors[item.id] = t(urlError);
           valid = false;
         }
       }
@@ -541,7 +541,7 @@ export function FeaturedMediaEditor({ blockId, open, onOpenChange, onSave, panel
       onOpenChange(false);
     } catch (error: any) {
       console.error('Error saving media:', error);
-      toast.error(error.message || t('featuredMediaEditor.saveError'));
+      toast.error(imageErrorText(error, t) || t('featuredMediaEditor.saveError'));
     } finally {
       setSaving(false);
     }

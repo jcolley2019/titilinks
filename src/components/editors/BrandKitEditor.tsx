@@ -17,7 +17,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { useUserFonts } from '@/hooks/useUserFonts';
 import { useDirtyBaseline } from '@/hooks/useDirtyBaseline';
 import { usePlanLock } from '@/hooks/usePlanLock';
-import { FONT_OPTIONS, userFontOptions, resolveFontFamily, type FontOption } from '@/lib/fonts';
+import { FONT_OPTIONS, fontLabel as fontName, userFontOptions, resolveFontFamily, type FontOption } from '@/lib/fonts';
 import { applyBrandToPage, parseBrandJson, type BrandColors, type BrandKit } from '@/lib/brand';
 
 interface BrandKitEditorProps {
@@ -165,7 +165,8 @@ export function BrandKitEditor({ pageId, onRefresh }: BrandKitEditorProps) {
   const fontLabel = (key: string): string => {
     if (!key) return t('brand.fontNone');
     const all = [...userFontOptions(fonts), ...FONT_OPTIONS];
-    return all.find((o) => o.value === key)?.label ?? key;
+    const found = all.find((o) => o.value === key);
+    return found ? fontName(found, t) : key;
   };
 
   const renderFontPicker = (
@@ -211,7 +212,7 @@ export function BrandKitEditor({ pageId, onRefresh }: BrandKitEditorProps) {
                 className={`w-full text-left px-3 py-2 text-sm hover:bg-white/5 truncate ${value === o.value ? 'text-[#C9A55C]' : 'text-white'}`}
                 style={{ fontFamily: o.fontFamily }}
               >
-                {o.label}
+                {fontName(o, t)}
               </button>
             ))}
           </div>

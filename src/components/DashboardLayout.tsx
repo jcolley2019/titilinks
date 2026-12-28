@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
+import { AppHead } from '@/components/AppHead';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -282,6 +283,7 @@ export function DashboardLayout({ children, onAddContent, onViewLive, handle }: 
 
   return (
     <div className="min-h-screen bg-background">
+      <AppHead />
       {/* Desktop Sidebar */}
       <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-50 lg:block lg:w-64 lg:overflow-y-auto lg:bg-card lg:border-r lg:border-border">
         <div className="flex h-16 items-center justify-between px-6 border-b border-border">
@@ -296,7 +298,7 @@ export function DashboardLayout({ children, onAddContent, onViewLive, handle }: 
                   variant="outline"
                   className={`text-[10px] px-1.5 py-0.5 font-semibold ${planBadgeStyles[userPlan]}`}
                 >
-                  {userPlan}
+                  {t('dashLayout.planFree')}
                 </Badge>
               </PopoverTrigger>
               <PopoverContent className="w-64 p-4" align="start">
@@ -385,7 +387,7 @@ export function DashboardLayout({ children, onAddContent, onViewLive, handle }: 
                   variant="outline"
                   className={`text-[9px] px-1 py-0 font-semibold ${planBadgeStyles[userPlan]}`}
                 >
-                  {userPlan}
+                  {t('dashLayout.planFree')}
                 </Badge>
               </PopoverTrigger>
               <PopoverContent className="w-60 p-3" align="start">
@@ -429,7 +431,7 @@ export function DashboardLayout({ children, onAddContent, onViewLive, handle }: 
               onClick={onViewLive ?? (() => window.open(`/${pageHandle}`, '_blank'))}
               className="text-xs px-3 py-1.5 rounded-full border border-border text-muted-foreground active:scale-95 transition-transform"
             >
-              {t('dashLayout.live')} ↗
+              {t('dashLayout.viewLive')} ↗
             </button>
           )}
           <Button

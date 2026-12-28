@@ -86,7 +86,7 @@ export function BlocksSection() {
               </div>
             </div>
             <div className="absolute inset-x-5 bottom-5">
-              <Label>{tx('Featured media', 'Medios destacados')}</Label>
+              <Label>{tx('Featured media', 'Contenido destacado')}</Label>
               <p className="mt-1.5 font-display text-2xl font-semibold text-white">{tx('Video, front and center', 'Video, en primer plano')}</p>
             </div>
           </motion.div>
@@ -131,16 +131,16 @@ export function BlocksSection() {
             <Label>{tx('Email capture', 'Captura de correos')}</Label>
             <p className="mt-1.5 mb-3 text-sm text-white/55">{tx('Grow your list right from your page.', 'Haz crecer tu lista desde tu página.')}</p>
             <div className="flex items-center rounded-full p-1" style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: `1px solid ${HAIRLINE}` }}>
-              <span className="flex-1 truncate pl-3 text-[13px] text-white/40">you@email.com</span>
+              <span className="flex-1 truncate pl-3 text-[13px] text-white/40">{tx('you@email.com', 'tu@correo.com')}</span>
               <span className="rounded-full px-4 py-1.5 text-[13px] font-semibold" style={{ backgroundColor: GOLD, color: BG }}>
-                {tx('Join', 'Unirse')}
+                {tx('Join', 'Unirme')}
               </span>
             </div>
           </motion.div>
 
           {/* Social — wide */}
           <motion.div {...reveal(0.3)} className="col-span-2 flex flex-col justify-center rounded-3xl p-5" style={{ backgroundColor: SURFACE, border: `1px solid ${HAIRLINE}` }}>
-            <Label>{tx('Social icons', 'Iconos sociales')}</Label>
+            <Label>{tx('Social icons', 'Íconos sociales')}</Label>
             <p className="mt-1.5 mb-3 text-sm text-white/55">{tx('Every platform, one tidy row.', 'Cada plataforma, en una fila.')}</p>
             <div className="flex gap-2.5">
               {[
@@ -161,7 +161,7 @@ export function BlocksSection() {
         <motion.p {...reveal(0.1)} className="mt-8 text-center text-sm text-white/40">
           {tx(
             'Plus text, content sections, primary CTAs, YouTube feeds, music smart-links, and more.',
-            'Además de texto, secciones de contenido, botones CTA, feeds de YouTube, smart-links de música y más.'
+            'Además de texto, secciones de contenido, botones principales, videos de YouTube, enlaces inteligentes de música y más.'
           )}
         </motion.p>
       </div>

@@ -60,7 +60,7 @@ test.describe('content-i18n — onboarding seed literals resolve in Spanish', ()
     }
     // Pin a couple of concrete Spanish values so a wrong translation is loud.
     expect(translateContent('SALE', esT)).toBe('OFERTA');
-    expect(translateContent('your@email.com', esT)).toBe('tu@email.com');
+    expect(translateContent('your@email.com', esT)).toBe('tu@correo.com');
   });
 });
 
@@ -92,7 +92,8 @@ test.describe('content-i18n — a block is born in the session language', () => 
   // Mirror of the seed expression `title: t(row.titleKey)` under each language.
   const seededTitle = (key: string, lang: 'en' | 'es') => translations[lang][key] ?? key;
   // The add-block rows whose seeded title is a translatable content string.
-  const bornKeys = ['blocks.bio.title', 'blocks.gallery.title', 'blocks.text.title'];
+  // (Not the bio: "Bio" is the word in both languages, I18N.FIX.1.)
+  const bornKeys = ['blocks.gallery.title', 'blocks.text.title'];
 
   test('ES and EN sessions seed different stored titles for the same block', () => {
     for (const key of bornKeys) {
@@ -104,7 +105,8 @@ test.describe('content-i18n — a block is born in the session language', () => 
     }
     // Concrete pins so a wrong seed is loud.
     expect(seededTitle('blocks.bio.title', 'en')).toBe('Bio');
-    expect(seededTitle('blocks.bio.title', 'es')).toBe('Biografía');
+    expect(seededTitle('blocks.bio.title', 'es')).toBe('Bio');
+    expect(seededTitle('blocks.gallery.title', 'es')).toBe('Galería');
   });
 });
 

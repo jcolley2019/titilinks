@@ -31,6 +31,7 @@ import { useAnalytics } from '@/hooks/useAnalytics';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { formatDistanceToNow } from 'date-fns';
+import { es as esLocale } from 'date-fns/locale/es';
 import { linkVersionPath } from '@/lib/link-versions';
 import { LINK_DISPLAY_HOST } from '@/lib/page-url';
 
@@ -57,7 +58,7 @@ function ProGate({ locked, children }: { locked: boolean; children: React.ReactN
 
 export default function Analytics() {
   const analytics = useAnalytics();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { can } = useEntitlements();
   const canAdvanced = can('analyticsAdvanced');
 
@@ -89,7 +90,7 @@ export default function Analytics() {
       <DashboardLayout>
         <div className="flex flex-col items-center justify-center py-12">
           <AlertCircle className="h-12 w-12 text-destructive mb-4" />
-          <p className="text-muted-foreground">{analytics.error}</p>
+          <p className="text-muted-foreground">{t(analytics.error)}</p>
         </div>
       </DashboardLayout>
     );
@@ -128,7 +129,7 @@ export default function Analytics() {
               icon={<Eye className="h-5 w-5" />}
               label={analytics.pageLabels.page1}
               value={analytics.viewsByMode.page1}
-              subValue={`${analytics.clicksByMode.page1} ${t('analytics.clicks')}`}
+              subValue={`${analytics.clicksByMode.page1} ${t(analytics.clicksByMode.page1 === 1 ? 'analytics.clickOne' : 'analytics.clicks')}`}
             />
           </ProGate>
           <ProGate locked={!canAdvanced}>
@@ -136,7 +137,7 @@ export default function Analytics() {
               icon={<Eye className="h-5 w-5" />}
               label={analytics.pageLabels.page2}
               value={analytics.viewsByMode.page2}
-              subValue={`${analytics.clicksByMode.page2} ${t('analytics.clicks')}`}
+              subValue={`${analytics.clicksByMode.page2} ${t(analytics.clicksByMode.page2 === 1 ? 'analytics.clickOne' : 'analytics.clicks')}`}
             />
           </ProGate>
         </div>
@@ -355,7 +356,7 @@ export default function Analytics() {
                         </TableCell>
                         <TableCell className="text-right text-muted-foreground text-sm">
                           {link.created_at
-                            ? formatDistanceToNow(new Date(link.created_at), { addSuffix: true })
+                            ? formatDistanceToNow(new Date(link.created_at), { addSuffix: true, locale: language === 'es' ? esLocale : undefined })
                             : '—'}
                         </TableCell>
                       </TableRow>
@@ -519,8 +520,8 @@ function ModeBar({
         <span className="text-xs text-muted-foreground">{percentage}% {t('analytics.ofTraffic')}</span>
       </div>
       <div className="flex items-center justify-between text-sm">
-        <span className="text-muted-foreground">{views} {t('analytics.views')}</span>
-        <span className="text-muted-foreground">{clicks} {t('analytics.clicks')}</span>
+        <span className="text-muted-foreground">{views} {t(views === 1 ? 'analytics.viewOne' : 'analytics.views')}</span>
+        <span className="text-muted-foreground">{clicks} {t(clicks === 1 ? 'analytics.clickOne' : 'analytics.clicks')}</span>
         <span className="text-primary font-medium">{ctr}% {t('analytics.ctr')}</span>
       </div>
     </div>

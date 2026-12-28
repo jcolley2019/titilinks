@@ -25,6 +25,10 @@ export const CONTENT_MAP: Record<string, string> = {
   'Testimonials': 'content.testimonials',
   'What clients say': 'content.whatClientsSay',
 
+  // First-load samples (Editor.tsx); "Product 1", "Product 2"… are matched below.
+  'My Link': 'content.myLink',
+  'Website': 'content.website',
+
   // Product Cards
   'Product One': 'content.productOne',
   'Your best seller': 'content.yourBestSeller',
@@ -165,5 +169,17 @@ export const CONTENT_MAP: Record<string, string> = {
 export function translateContent(text: string | null | undefined, t: (key: string) => string): string {
   if (!text) return '';
   const key = CONTENT_MAP[text];
-  return key ? t(key) : text;
+  if (key) return t(key);
+  const numbered = /^Product (\d+)$/.exec(text);
+  return numbered ? t('content.productN').replace('{n}', numbered[1]) : text;
+}
+
+/**
+ * I18N.FIX.1 — what an editor FIELD shows. The starter text a field was opened
+ * with reads in the app language, as it does on the page; from the first
+ * keystroke on, the field shows exactly what was typed. Only what is shown
+ * changes: the stored text, and what Save compares, stay as they are.
+ */
+export function starterText(value: string | null | undefined, opened: string | null | undefined, t: (key: string) => string): string {
+  return value === opened ? translateContent(value, t) : value ?? '';
 }

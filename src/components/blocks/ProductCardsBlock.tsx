@@ -208,7 +208,7 @@ export function ProductCardsBlock({ block, onOutboundClick, theme, editMode }: T
               )}
               {item.is_adult && (
                 <span className="absolute bottom-2 right-2 z-[2] bg-red-500/90 text-white px-1.5 py-0.5 rounded text-[10px] font-semibold flex items-center gap-0.5">
-                  <ShieldAlert className="h-3 w-3" /> 18+
+                  <ShieldAlert className="h-3 w-3" /> {t('blockItem.adultBadge')}
                 </span>
               )}
             </div>
@@ -288,7 +288,7 @@ export function ProductCardsBlock({ block, onOutboundClick, theme, editMode }: T
         )}
         {item.is_adult && (
           <span className="absolute bottom-2 right-2 z-[2] bg-red-500/90 text-white px-1.5 py-0.5 rounded text-[10px] font-semibold flex items-center gap-0.5">
-            <ShieldAlert className="h-3 w-3" /> 18+
+            <ShieldAlert className="h-3 w-3" /> {t('blockItem.adultBadge')}
           </span>
         )}
 
@@ -369,7 +369,7 @@ export function ProductCardsBlock({ block, onOutboundClick, theme, editMode }: T
             )}
           </span>
           {item.is_adult && (
-            <span className="mosaic-adult"><ShieldAlert className="h-3 w-3" /> 18+</span>
+            <span className="mosaic-adult"><ShieldAlert className="h-3 w-3" /> {t('blockItem.adultBadge')}</span>
           )}
           {shape === 'wide' && (
             <span aria-hidden="true" data-mosaic-go="" className="mosaic-go"><ArrowUpRight size={18} strokeWidth={2} /></span>
@@ -464,7 +464,7 @@ export function ProductCardsBlock({ block, onOutboundClick, theme, editMode }: T
                 )}
                 {item.badge && <span data-shop-badge="" className="shop-card-badge">{tc(item.badge)}</span>}
                 {onSale && <span className="shop-card-sale">-{discountPct(item.price!, item.compare_at_price!)}%</span>}
-                {item.is_adult && <span className="shop-card-adult"><ShieldAlert className="h-3 w-3" /> 18+</span>}
+                {item.is_adult && <span className="shop-card-adult"><ShieldAlert className="h-3 w-3" /> {t('blockItem.adultBadge')}</span>}
               </span>
               {item.label && <b data-shop-name="">{tc(item.label)}</b>}
               {cfg.showPrice && item.price != null && (

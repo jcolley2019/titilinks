@@ -74,9 +74,10 @@ export function DeleteAccountCard() {
 
     if (!deleted) {
       setDeleting(false);
+      console.error('[delete-account] failed:', error);
       toast({
         title: t('danger.failed'),
-        description: error ?? undefined,
+        description: t('danger.failedDesc'),
         variant: 'destructive',
       });
       return;

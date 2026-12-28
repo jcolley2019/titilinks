@@ -6,7 +6,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
 import { toast } from 'sonner';
-import { prepareImage, validateImageInput } from '@/lib/prepare-image';
+import { imageErrorText, prepareImage, validateImageInput } from '@/lib/prepare-image';
 
 interface ThumbnailUploadProps {
   value?: string | null;
@@ -52,7 +52,7 @@ export function ThumbnailUpload({ value, onChange, label, size = 'sm', renderTri
     // input is bounded at 40 MB, the stored master in pixels (below).
     const gate = validateImageInput(file);
     if (!gate.valid) {
-      toast.error(gate.error || t('thumbnailUpload.invalidType'));
+      toast.error(imageErrorText(gate, t) || t('thumbnailUpload.invalidType'));
       return;
     }
 
@@ -78,7 +78,7 @@ export function ThumbnailUpload({ value, onChange, label, size = 'sm', renderTri
       toast.success(t('thumbnailUpload.uploaded'));
     } catch (error) {
       console.error('Upload error:', error);
-      toast.error(t('thumbnailUpload.uploadFailed'));
+      toast.error(imageErrorText(error, t) || t('thumbnailUpload.uploadFailed'));
     } finally {
       setUploading(false);
       if (fileInputRef.current) {

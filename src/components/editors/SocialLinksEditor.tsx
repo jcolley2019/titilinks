@@ -48,7 +48,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { useDirtyBaseline } from '@/hooks/useDirtyBaseline';
 import type { Tables } from '@/integrations/supabase/types';
 import { ITEM_CAPS, validateUrl } from '@/lib/validation';
-import { PLATFORM_CATALOG as PLATFORM_CATEGORIES, PICKER_CATALOG } from '@/lib/platform-catalog';
+import { PLATFORM_CATALOG as PLATFORM_CATEGORIES, PICKER_CATALOG, platformHint } from '@/lib/platform-catalog';
 import { isAdultPlatformLabel } from '@/lib/adult-gate';
 import { planSocialSave } from '@/lib/social-save';
 
@@ -243,7 +243,7 @@ function SortableItem({ item, onUpdate, onDelete, errors }: SortableItemProps) {
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">URL *</Label>
+              <Label className="text-xs">{t('featuredMediaEditor.urlField')}</Label>
               <Input
                 value={item.url}
                 onChange={(e) => onUpdate(item.id, 'url', e.target.value)}
@@ -312,6 +312,7 @@ function PlatformPickerRow({
   className: string;
   hintPrefix?: string;
 }) {
+  const { t } = useLanguage();
   return (
     <button
       type="button"
@@ -328,7 +329,7 @@ function PlatformPickerRow({
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium truncate">{platform.label}</p>
         <p className="text-xs text-muted-foreground truncate">
-          {added ? addedLabel : `${hintPrefix}${platform.placeholder ?? ''}`}
+          {added ? addedLabel : `${hintPrefix}${platformHint(platform, t)}`}
         </p>
       </div>
       {added && <Check className="h-4 w-4 text-[#C9A55C] flex-shrink-0" />}
@@ -449,7 +450,7 @@ export function SocialLinksEditor({ blockId, open, onOpenChange, onSave, panelMo
     }
     const newItem: SocialItem = {
       id: `new-${Date.now()}-${Math.random()}`,
-      label: 'Custom Link',
+      label: t('socialLinksEditor.customLink'),
       url: '',
       subtitle: '',
       badge: '',
@@ -502,7 +503,7 @@ export function SocialLinksEditor({ blockId, open, onOpenChange, onSave, panelMo
         // still applies only where the creator actually typed a destination.
         const urlError = validateUrl(item.url);
         if (urlError) {
-          newErrors[item.id] = urlError;
+          newErrors[item.id] = t(urlError);
           valid = false;
         }
       }
@@ -599,7 +600,7 @@ export function SocialLinksEditor({ blockId, open, onOpenChange, onSave, panelMo
       onOpenChange(false);
     } catch (error: any) {
       console.error('Error saving social links:', error);
-      toast.error(error.message || t('socialLinksEditor.saveFailed'));
+      toast.error(t('socialLinksEditor.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -805,9 +806,9 @@ export function SocialLinksEditor({ blockId, open, onOpenChange, onSave, panelMo
                 </div>
                 {search && (
                   <p className="text-xs text-muted-foreground mt-2">
-                    {PICKER_CATALOG.flatMap(c => c.platforms).filter(p =>
+                    {t('socialLinksEditor.platformsFound').replace('{n}', String(PICKER_CATALOG.flatMap(c => c.platforms).filter(p =>
                       p.label.toLowerCase().includes(search.toLowerCase())
-                    ).length} {t('socialLinksEditor.platformsFound')}
+                    ).length))}
                   </p>
                 )}
               </div>
@@ -862,7 +863,7 @@ export function SocialLinksEditor({ blockId, open, onOpenChange, onSave, panelMo
                               {CATEGORY_LABEL_KEY[category.label] ? t(CATEGORY_LABEL_KEY[category.label]) : category.label}
                             </p>
                             <p className="text-xs text-muted-foreground">
-                              {category.platforms.length} {t('socialLinksEditor.platforms')}
+                              {category.platforms.length} {t(category.platforms.length === 1 ? 'socialLinksEditor.platformOne' : 'socialLinksEditor.platforms')}
                             </p>
                           </div>
                         </div>

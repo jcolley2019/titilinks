@@ -358,9 +358,9 @@ export function LinksBlock({
         {...linkVisuals(item, profileAvatar)}
         meta={
           item.is_adult && item.badge
-            ? `18+ · ${tc(item.badge)}`
+            ? `${t('blockItem.adultBadge')} · ${tc(item.badge)}`
             : item.is_adult
-            ? '18+'
+            ? t('blockItem.adultBadge')
             : item.badge
             ? tc(item.badge)
             : undefined
@@ -395,7 +395,7 @@ export function LinksBlock({
       <TextTile
         href={gatedHref(item.url, item.is_adult, editMode)}
         title={tc(displayLabel(item.label, item.url))}
-        line={[item.is_adult ? '18+' : '', item.subtitle ? tc(item.subtitle) : ''].filter(Boolean).join(' · ') || undefined}
+        line={[item.is_adult ? t('blockItem.adultBadge') : '', item.subtitle ? tc(item.subtitle) : ''].filter(Boolean).join(' · ') || undefined}
         color={theme.typography.text_color}
         onClick={(e) => handleClick(e, item)}
       />

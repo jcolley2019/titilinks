@@ -31,10 +31,11 @@ const isHex = (c: unknown): c is string => typeof c === 'string' && HEX.test(c);
 /** A link's words, as the page says them. */
 export function linkTexts(item: BlockItem, t: (key: string) => string) {
   const badge = item.badge ? translateContent(item.badge, t) : '';
+  const adult = t('blockItem.adultBadge');
   return {
     title: translateContent(displayLabel(item.label, item.url), t),
     subtitle: item.subtitle ? translateContent(item.subtitle, t) : '',
-    label: item.is_adult ? (badge ? `18+ · ${badge}` : '18+') : badge,
+    label: item.is_adult ? (badge ? `${adult} · ${badge}` : adult) : badge,
   };
 }
 

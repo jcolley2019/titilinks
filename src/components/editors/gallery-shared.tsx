@@ -163,7 +163,7 @@ export interface UseApplyLayoutParams {
  * advance a flow only when the apply actually landed. Gallery callers ignore it.
  */
 export function useApplyLayout({ pageId, modeId, activePageId, themeJson, onApply }: UseApplyLayoutParams) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [applyingPreset, setApplyingPreset] = useState<string | null>(null);
   const [appliedPreset, setAppliedPreset] = useState<string | null>(null);
   // TPL.5 TASK 1: synchronous hard lock against a double-fire.
@@ -209,6 +209,7 @@ export function useApplyLayout({ pageId, modeId, activePageId, themeJson, onAppl
             pageStyle,
             preset,
             autoSnapshotName: t('snapshots.autoBeforeTemplate').replace('{name}', preset.name),
+            language,
           },
           {
             capture: async (...args: Parameters<typeof captureSnapshot>) => {

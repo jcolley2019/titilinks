@@ -34,7 +34,7 @@ import { toast } from 'sonner';
 import { Loader2, Image as ImageIcon, Plus, Trash2, GripVertical } from 'lucide-react';
 import type { Tables } from '@/integrations/supabase/types';
 import { ITEM_CAPS } from '@/lib/validation';
-import { prepareImage, validateImageInput } from '@/lib/prepare-image';
+import { imageErrorText, prepareImage, validateImageInput } from '@/lib/prepare-image';
 import { removePublicObject } from '@/lib/storage-cleanup';
 import { resolveGalleryCrop, resolveGalleryMediaStyle, type GalleryCrop } from '@/lib/gallery-framing';
 import { PhotoCropSheet } from './PhotoCropSheet';
@@ -257,7 +257,7 @@ export function GalleryEditor({ blockId, open, onOpenChange, onSave, panelMode, 
       // per-site cap is gone, the master is bounded in pixels at upload.
       const validation = validateImageInput(file);
       if (!validation.valid) {
-        toast.error(`${file.name}: ${validation.error}`);
+        toast.error(`${file.name}: ${imageErrorText(validation, t)}`);
         return;
       }
 
@@ -395,7 +395,7 @@ export function GalleryEditor({ blockId, open, onOpenChange, onSave, panelMode, 
         if (isNew) {
           const { error } = await supabase.from('block_items').insert({
             block_id: blockId,
-            label: 'Photo',
+            label: '',
             url: '',
             image_url: photo.image_url,
             order_index: i,
@@ -435,7 +435,7 @@ export function GalleryEditor({ blockId, open, onOpenChange, onSave, panelMode, 
       onOpenChange(false);
     } catch (error: any) {
       console.error('Error saving gallery:', error);
-      toast.error(error.message || t('galleryEditor.saveFailed'));
+      toast.error(imageErrorText(error, t) || t('galleryEditor.saveFailed'));
     } finally {
       setSaving(false);
     }

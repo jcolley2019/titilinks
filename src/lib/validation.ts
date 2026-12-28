@@ -101,7 +101,11 @@ export const IMAGE_SIZE_LIMITS = {
 
 export interface ImageValidationResult {
   valid: boolean;
+  /** English, for the console and the unit tests. The screen shows `errorKey`. */
   error?: string;
+  /** The word-list key of the same message; `{n}` in it is `maxMb`. */
+  errorKey?: string;
+  maxMb?: number;
 }
 
 export interface ImageValidationOptions {
@@ -117,7 +121,7 @@ export function validateImageFile(
   // Check file size
   if (file.size > maxSize) {
     const sizeMB = Math.round(maxSize / (1024 * 1024));
-    return { valid: false, error: `Image must be less than ${sizeMB}MB` };
+    return { valid: false, error: `Image must be less than ${sizeMB}MB`, errorKey: 'image.tooLarge', maxMb: sizeMB };
   }
 
   const ext = file.name.split('.').pop()?.toLowerCase();
@@ -133,7 +137,7 @@ export function validateImageFile(
 
   // Check file type
   if (!ALLOWED_IMAGE_TYPES.includes(file.type as typeof ALLOWED_IMAGE_TYPES[number])) {
-    return { valid: false, error: allowedTypesMsg };
+    return { valid: false, error: allowedTypesMsg, errorKey: opts.allowHeic ? 'image.typeHeic' : 'thumbnailUpload.invalidType' };
   }
 
   // Check file extension as backup
@@ -143,6 +147,7 @@ export function validateImageFile(
       error: opts.allowHeic
         ? 'Invalid file extension. Use .jpg, .png, .gif, .webp, or .heic'
         : 'Invalid file extension. Use .jpg, .png, .gif, or .webp',
+      errorKey: opts.allowHeic ? 'image.extensionHeic' : 'image.extension',
     };
   }
 
@@ -197,17 +202,18 @@ export function isValidUrl(url: string): boolean {
   }
 }
 
+/** Returns the word-list key of the problem (never the text), or null when the link is fine. */
 export function validateUrl(url: string): string | null {
   if (!url.trim()) {
-    return 'URL is required';
+    return 'primaryCtaEditor.errUrlRequired';
   }
   if (!url.startsWith('http://') && !url.startsWith('https://')) {
-    return 'URL must include protocol (http:// or https://)';
+    return 'primaryCtaEditor.errUrlProtocol';
   }
   try {
     new URL(url);
     return null;
   } catch {
-    return 'Please enter a valid URL';
+    return 'primaryCtaEditor.errUrlInvalid';
   }
 }

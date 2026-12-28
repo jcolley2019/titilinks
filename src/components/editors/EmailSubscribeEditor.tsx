@@ -17,7 +17,7 @@ import { Loader2, Mail, Check, Lock } from 'lucide-react';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useDirtyBaseline } from '@/hooks/useDirtyBaseline';
-import { translateContent } from '@/lib/content-i18n';
+import { starterText, translateContent } from '@/lib/content-i18n';
 import { cn } from '@/lib/utils';
 import { usePlanLock } from '@/hooks/usePlanLock';
 import { StyleChoice } from './StyleChoice';
@@ -84,6 +84,8 @@ export function EmailSubscribeEditor({ blockId, open, onOpenChange, onSave, pane
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [config, setConfig] = useState<EmailSubscribeConfig>(DEFAULT_CONFIG);
+  /** The texts the panel was opened with (see starterText). */
+  const [opened, setOpened] = useState<EmailSubscribeConfig>(DEFAULT_CONFIG);
   const [existingItemId, setExistingItemId] = useState<string | null>(null);
   // TL.EDIT.DIRTY.1 — Save is live only when the config differs from what was
   // loaded / last saved.
@@ -115,9 +117,11 @@ export function EmailSubscribeEditor({ blockId, open, onOpenChange, onSave, pane
           try {
             const parsed = JSON.parse(data.badge);
             setConfig({ ...DEFAULT_CONFIG, ...parsed });
+            setOpened({ ...DEFAULT_CONFIG, ...parsed });
             markClean({ ...DEFAULT_CONFIG, ...parsed });
           } catch {
             setConfig(DEFAULT_CONFIG);
+            setOpened(DEFAULT_CONFIG);
             markClean(DEFAULT_CONFIG);
           }
         } else {
@@ -126,6 +130,7 @@ export function EmailSubscribeEditor({ blockId, open, onOpenChange, onSave, pane
       } else {
         setExistingItemId(null);
         setConfig(DEFAULT_CONFIG);
+        setOpened(DEFAULT_CONFIG);
         markClean(DEFAULT_CONFIG);
       }
     } catch (error) {
@@ -175,7 +180,7 @@ export function EmailSubscribeEditor({ blockId, open, onOpenChange, onSave, pane
       onOpenChange(false);
     } catch (error: any) {
       console.error('Error saving:', error);
-      toast.error(error.message || t('emailSubscribeEditor.saveFailed'));
+      toast.error(t('emailSubscribeEditor.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -224,7 +229,7 @@ export function EmailSubscribeEditor({ blockId, open, onOpenChange, onSave, pane
             <Label htmlFor="title">{t('emailSubscribeEditor.titleLabel')}</Label>
             <Input
               id="title"
-              value={config.title}
+              value={starterText(config.title, opened.title, t)}
               onChange={(e) => setConfig({ ...config, title: e.target.value })}
               placeholder={t('emailSubscribeEditor.titlePlaceholder')}
               maxLength={100}
@@ -263,7 +268,7 @@ export function EmailSubscribeEditor({ blockId, open, onOpenChange, onSave, pane
               <Label htmlFor="name-placeholder">{t('emailSubscribeEditor.namePlaceholderLabel')}</Label>
               <Input
                 id="name-placeholder"
-                value={config.name_placeholder}
+                value={starterText(config.name_placeholder, opened.name_placeholder, t)}
                 onChange={(e) => setConfig({ ...config, name_placeholder: e.target.value })}
                 placeholder={t('emailSubscribeEditor.namePlaceholder')}
                 maxLength={50}
@@ -276,7 +281,7 @@ export function EmailSubscribeEditor({ blockId, open, onOpenChange, onSave, pane
             <Label htmlFor="placeholder">{t('emailSubscribeEditor.emailPlaceholderLabel')}</Label>
             <Input
               id="placeholder"
-              value={config.placeholder}
+              value={starterText(config.placeholder, opened.placeholder, t)}
               onChange={(e) => setConfig({ ...config, placeholder: e.target.value })}
               placeholder={t('emailSubscribeEditor.emailPlaceholder')}
               maxLength={50}
@@ -288,7 +293,7 @@ export function EmailSubscribeEditor({ blockId, open, onOpenChange, onSave, pane
             <Label htmlFor="button-label">{t('emailSubscribeEditor.buttonLabel')}</Label>
             <Input
               id="button-label"
-              value={config.button_label}
+              value={starterText(config.button_label, opened.button_label, t)}
               onChange={(e) => setConfig({ ...config, button_label: e.target.value })}
               placeholder={t('emailSubscribeEditor.subscribe')}
               maxLength={30}
@@ -300,7 +305,7 @@ export function EmailSubscribeEditor({ blockId, open, onOpenChange, onSave, pane
             <Label htmlFor="success-message">{t('emailSubscribeEditor.successMessageLabel')}</Label>
             <Textarea
               id="success-message"
-              value={config.success_message}
+              value={starterText(config.success_message, opened.success_message, t)}
               onChange={(e) => setConfig({ ...config, success_message: e.target.value })}
               placeholder={t('emailSubscribeEditor.successMessagePlaceholder')}
               maxLength={200}

@@ -61,7 +61,7 @@ export function PrimaryCtaBlock({ block, onOutboundClick, theme, editMode }: The
         animation={blockStyle.animation}
         title={tc(shownLabel)}
         subtitle={item.subtitle ? tc(item.subtitle) : undefined}
-        meta={item.is_adult ? '18+' : undefined}
+        meta={item.is_adult ? t('blockItem.adultBadge') : undefined}
         size={item.subtitle ? 'medium' : 'button'}
         onClick={handleClick}
       />

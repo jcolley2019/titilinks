@@ -129,7 +129,9 @@ export function EmailSubscribeBlock({ block, theme, pageId }: EmailSubscribeBloc
           }, 1500);
         }
       } else {
-        setError(result.error || t('emailSubscribe.errorGeneric'));
+        // The server answers in English: show our own line, keep its words in the console.
+        console.error('Subscribe refused:', result.error);
+        setError(t(result.error === 'Invalid email format' ? 'emailSubscribe.errorInvalidEmail' : 'emailSubscribe.errorGeneric'));
       }
     } catch (err: any) {
       console.error('Subscribe error:', err);
@@ -204,7 +206,7 @@ export function EmailSubscribeBlock({ block, theme, pageId }: EmailSubscribeBloc
             {tc(config.success_message)}
           </p>
         ) : (
-          <form onSubmit={handleSubmit} className="email-line-form">
+          <form onSubmit={handleSubmit} noValidate className="email-line-form">
             {config.collect_name && (
               <div className="email-line-field">
                 <input
@@ -294,7 +296,7 @@ export function EmailSubscribeBlock({ block, theme, pageId }: EmailSubscribeBloc
         </p>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-2">
+      <form onSubmit={handleSubmit} noValidate className="space-y-2">
         {config.collect_name && (
           <input
             type="text"

@@ -55,14 +55,29 @@ export interface PrepareImageOptions {
   maxEdge?: number;
 }
 
-/** A refusal the caller can toast verbatim: `message` is the user-facing text. */
+/** A refusal the caller can show with `imageErrorText`; `message` is English, for the console. */
 export class PrepareImageError extends Error {
   readonly code: 'type' | 'size' | 'decode' | 'encode';
-  constructor(code: PrepareImageError['code'], message: string) {
+  /** The word-list key of `message`; `{n}` in it is `maxMb`. */
+  readonly errorKey: string;
+  readonly maxMb?: number;
+  constructor(code: PrepareImageError['code'], message: string, errorKey: string, maxMb?: number) {
     super(message);
     this.name = 'PrepareImageError';
     this.code = code;
+    this.errorKey = errorKey;
+    this.maxMb = maxMb;
   }
+}
+
+/**
+ * I18N.FIX.1 — the text to show for a refused or unreadable picture: a
+ * validateImageInput result or a caught PrepareImageError. Anything else (a
+ * database or network error) gives '', so the caller falls back to its own line.
+ */
+export function imageErrorText(problem: unknown, t: (key: string) => string): string {
+  const { errorKey, maxMb } = (problem ?? {}) as { errorKey?: string; maxMb?: number };
+  return errorKey ? t(errorKey).replace('{n}', String(maxMb ?? '')) : '';
 }
 
 /**
@@ -103,10 +118,10 @@ async function heicToJpeg(file: File): Promise<File> {
   try {
     out = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.95 });
   } catch {
-    throw new PrepareImageError('decode', 'Could not read this HEIC photo. Try exporting it as JPEG.');
+    throw new PrepareImageError('decode', 'Could not read this HEIC photo. Try exporting it as JPEG.', 'image.heicUnreadable');
   }
   const blob = Array.isArray(out) ? out[0] : out;
-  if (!blob) throw new PrepareImageError('decode', 'Could not read this HEIC photo. Try exporting it as JPEG.');
+  if (!blob) throw new PrepareImageError('decode', 'Could not read this HEIC photo. Try exporting it as JPEG.', 'image.heicUnreadable');
   return new File([blob], stemOf(file.name) + '.jpg', { type: 'image/jpeg' });
 }
 
@@ -151,7 +166,7 @@ async function decodeOriented(file: File): Promise<Decoded> {
     return { source: img, width: img.naturalWidth, height: img.naturalHeight, release: () => URL.revokeObjectURL(url) };
   } catch {
     URL.revokeObjectURL(url);
-    throw new PrepareImageError('decode', 'Could not read this image. Try a JPEG, PNG or WebP.');
+    throw new PrepareImageError('decode', 'Could not read this image. Try a JPEG, PNG or WebP.', 'image.unreadable');
   }
 }
 
@@ -178,7 +193,7 @@ function encode(canvas: HTMLCanvasElement, stem: string): Promise<File> {
         }
         canvas.toBlob(
           (jpeg) => {
-            if (!jpeg) { reject(new PrepareImageError('encode', 'Could not process this image.')); return; }
+            if (!jpeg) { reject(new PrepareImageError('encode', 'Could not process this image.', 'image.unprocessable')); return; }
             resolve(new File([jpeg], `${stem}.jpg`, { type: 'image/jpeg' }));
           },
           'image/jpeg',
@@ -193,13 +208,13 @@ function encode(canvas: HTMLCanvasElement, stem: string): Promise<File> {
 
 /**
  * Gate → (HEIC→JPEG) → decode oriented → bound → re-encode. Throws
- * PrepareImageError with a user-facing message; callers toast `err.message`.
+ * PrepareImageError; callers show `imageErrorText(err, t)`.
  */
 export async function prepareImage(file: File, opts: PrepareImageOptions = {}): Promise<PreparedImage> {
   const gate = validateImageInput(file);
   if (!gate.valid) {
     const oversize = file.size > INPUT_MAX_BYTES || (file.type === 'image/gif' && file.size > GIF_MAX_BYTES);
-    throw new PrepareImageError(oversize ? 'size' : 'type', gate.error || 'Invalid image');
+    throw new PrepareImageError(oversize ? 'size' : 'type', gate.error || 'Invalid image', gate.errorKey ?? 'image.unreadable', gate.maxMb);
   }
 
   if (file.type === 'image/gif') {
@@ -217,7 +232,7 @@ export async function prepareImage(file: File, opts: PrepareImageOptions = {}): 
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d');
-    if (!ctx) throw new PrepareImageError('encode', 'Could not process this image.');
+    if (!ctx) throw new PrepareImageError('encode', 'Could not process this image.', 'image.unprocessable');
     ctx.drawImage(decoded.source, 0, 0, decoded.width, decoded.height, 0, 0, width, height);
     const out = await encode(canvas, stemOf(file.name));
     return { file: out, width, height, passthrough: false };

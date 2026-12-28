@@ -53,9 +53,9 @@ export default function Settings() {
       // 409 from create-portal-session = a paid plan with no Stripe customer
       // (e.g. granted by hand). Point them at pricing rather than a dead portal.
       const noAccount = status === 409;
+      if (!noAccount) console.error('[billing] portal failed:', error);
       toast({
         title: noAccount ? t('settings.billingNoAccount') : t('settings.billingPortalError'),
-        description: noAccount ? undefined : error,
         variant: 'destructive',
       });
     }
@@ -219,7 +219,7 @@ export default function Settings() {
               <div className="min-w-0">
                 <Label className="text-base font-medium">{t('settings.billingCurrentPlan')}</Label>
                 <p className="truncate text-sm text-muted-foreground" data-testid="settings-current-plan">
-                  {entitlements.label}
+                  {entitlements.label === 'Free' ? t('dashLayout.planFree') : entitlements.label}
                 </p>
               </div>
               {isPaid ? (

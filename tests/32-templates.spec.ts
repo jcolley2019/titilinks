@@ -145,7 +145,7 @@ test.describe('TPL.PAGE.1/2 — Templates gallery', () => {
     await bootLang(page, 'es');
     await page.goto('/templates');
     await expect(page.getByTestId('tpl-chip-all')).toContainText('Todas');
-    await expect(page.getByTestId('tpl-chip-creator')).toContainText('Creador');
-    await expect(page.getByTestId('tpl-start-athlete')).toContainText('Empieza con este estilo');
+    await expect(page.getByTestId('tpl-chip-creator')).toContainText('Creación');
+    await expect(page.getByTestId('tpl-start-athlete')).toContainText('Empezar con este estilo');
   });
 });

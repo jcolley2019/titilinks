@@ -48,7 +48,7 @@ import { useDirtyBaseline } from '@/hooks/useDirtyBaseline';
 import { translateContent } from '@/lib/content-i18n';
 import type { Tables } from '@/integrations/supabase/types';
 import { ITEM_CAPS, validateUrl } from '@/lib/validation';
-import { prepareImage, validateImageInput } from '@/lib/prepare-image';
+import { imageErrorText, prepareImage, validateImageInput } from '@/lib/prepare-image';
 import { cn, randomUUID } from '@/lib/utils';
 
 const MAX_ITEMS = ITEM_CAPS.content_section;
@@ -123,7 +123,7 @@ function SortableContentItem({ item, onUpdate, onDelete, onImageChange, error }:
       // MEDIA.PHOTO.2 — shared gate; the master is bounded in pixels at upload.
       const validation = validateImageInput(file);
       if (!validation.valid) {
-        toast.error(validation.error);
+        toast.error(imageErrorText(validation, t));
         return;
       }
       onImageChange(item.id, file);
@@ -428,7 +428,7 @@ export function ContentSectionEditor({ blockId, open, onOpenChange, onSave, pane
       } else {
         const urlError = validateUrl(item.url);
         if (urlError) {
-          newErrors[item.id] = urlError;
+          newErrors[item.id] = t(urlError);
           valid = false;
         }
       }
@@ -536,7 +536,7 @@ export function ContentSectionEditor({ blockId, open, onOpenChange, onSave, pane
       onOpenChange(false);
     } catch (error: any) {
       console.error('Error saving:', error);
-      toast.error(error.message || t('contentSectionEditor.saveFailed'));
+      toast.error(imageErrorText(error, t) || t('contentSectionEditor.saveFailed'));
     } finally {
       setSaving(false);
     }

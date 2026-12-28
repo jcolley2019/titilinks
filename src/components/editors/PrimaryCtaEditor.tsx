@@ -265,7 +265,7 @@ export function PrimaryCtaEditor({ blockId, open, onOpenChange, onSave, panelMod
       onOpenChange(false);
     } catch (error: any) {
       console.error('Error saving block item:', error);
-      toast.error(error.message || t('primaryCtaEditor.saveFailed'));
+      toast.error(t('primaryCtaEditor.saveFailed'));
     } finally {
       setSaving(false);
     }

@@ -22,7 +22,7 @@ import { parseHandleSegment } from './link-versions';
 import { isEffectivelyGated } from './adult-gate';
 
 export const SITE = 'https://www.titilinks.com';
-const PLACEHOLDER_IMAGE = `${SITE}/placeholder.svg`;
+const PLACEHOLDER_IMAGE = `${SITE}/og-image.png`;
 const DEFAULT_DESCRIPTION = 'Check out my links, products, and more on TitiLinks.';
 const MAX_DESCRIPTION = 160;
 const MAX_LINKS = 30;

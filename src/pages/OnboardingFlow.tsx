@@ -22,6 +22,7 @@ import { EditorStage } from '@/components/EditorStage';
 import { BLOCK_PRESETS } from '@/lib/block-presets';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { AppHead } from '@/components/AppHead';
 
 const slideVariants = {
   enter: (direction: number) => ({ x: direction > 0 ? 80 : -80, opacity: 0 }),
@@ -649,6 +650,7 @@ export default function OnboardingFlow() {
   if (isLgUp) {
     return (
       <div data-testid="onboarding-desktop" className="relative min-h-screen bg-[#0e0c09] text-white">
+        <AppHead />
         <aside data-testid="onboarding-panel" className="fixed top-0 bottom-0 left-0 z-20 flex w-[560px] flex-col border-r border-white/5 bg-[#0e0c09]">
           <div className="flex items-center gap-4 border-b border-white/5 px-6 py-4">
             {wordmark}
@@ -676,6 +678,7 @@ export default function OnboardingFlow() {
 
   return (
     <div className="relative isolate min-h-screen bg-[#0e0c09] text-white flex flex-col">
+      <AppHead />
       {/* ONB.10: live page preview — once a photo is picked, the wizard
           backdrop becomes the page being built, per chosen style. */}
       {state.avatarPreview && state.currentStep >= 2 && (

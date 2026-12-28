@@ -147,7 +147,8 @@ export function blogBodyWithCta(post: Pick<BlogPost, 'lang' | 'body'>): string {
 
 // ─── Builder ────────────────────────────────────────────────────────────────
 
-const OG_IMAGE = `${SITE}/og-image.png`;
+/** The share picture carries words, so each language has its own. */
+const OG_IMAGE: Record<MarketingLang, string> = { en: `${SITE}/og-image.png`, es: `${SITE}/og-image-es.png` };
 const OG_LOCALE: Record<MarketingLang, string> = { en: 'en_US', es: 'es_LA' };
 const SUFFIX = ' | TitiLinks';
 
@@ -207,20 +208,20 @@ function pricing(lang: MarketingLang, t: T) {
     proLine: `${t('pricing.pro')} — ${proTerms}`,
     proTerms,
     offers: [
-      { '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'USD' },
+      { '@type': 'Offer', name: t('seo.offer.free'), price: '0', priceCurrency: 'USD' },
       {
         '@type': 'Offer',
-        name: 'Pro (annual)',
+        name: t('seo.offer.annual'),
         price: annual,
         priceCurrency: 'USD',
-        description: `per month, billed annually ($${annualTotal}/year); founding price`,
+        description: t('seo.offer.annualDesc').replace('{total}', annualTotal),
       },
       {
         '@type': 'Offer',
-        name: 'Pro (monthly)',
+        name: t('seo.offer.monthly'),
         price: monthly,
         priceCurrency: 'USD',
-        description: `per month; founding price; list price ${PRO_ANCHOR_PRICE}/month`,
+        description: t('seo.offer.monthlyDesc').replace('{anchor}', () => PRO_ANCHOR_PRICE),
       },
     ],
   };
@@ -261,13 +262,13 @@ function headBlock(
     `<meta property="og:type" content="${ogType}" data-rh="true" />`,
     `<meta property="og:site_name" content="TitiLinks" data-rh="true" />`,
     `<meta property="og:locale" content="${OG_LOCALE[lang]}" data-rh="true" />`,
-    `<meta property="og:image" content="${OG_IMAGE}" data-rh="true" />`,
+    `<meta property="og:image" content="${OG_IMAGE[lang]}" data-rh="true" />`,
     `<meta property="og:image:width" content="1200" data-rh="true" />`,
     `<meta property="og:image:height" content="630" data-rh="true" />`,
     `<meta name="twitter:card" content="summary_large_image" data-rh="true" />`,
     `<meta name="twitter:title" content="${e(m.title)}" data-rh="true" />`,
     `<meta name="twitter:description" content="${e(m.description)}" data-rh="true" />`,
-    `<meta name="twitter:image" content="${OG_IMAGE}" data-rh="true" />`,
+    `<meta name="twitter:image" content="${OG_IMAGE[lang]}" data-rh="true" />`,
     jsonLdScript(jsonLd),
   ].map((tag) => `    ${tag}`).join('\n');
 }

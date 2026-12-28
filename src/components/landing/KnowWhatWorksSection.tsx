@@ -57,7 +57,7 @@ export function KnowWhatWorksSection() {
     tx('Click-through rate', 'Tasa de clics'),
     tx('Top destinations, ranked', 'Destinos principales, ordenados'),
     tx('Traffic by source — TikTok, Instagram, direct', 'Tráfico por fuente: TikTok, Instagram, directo'),
-    tx('Short-link & goal tracking', 'Seguimiento de short-links y metas'),
+    tx('Short-link & goal tracking', 'Seguimiento de enlaces cortos y metas'),
   ];
 
   return (
@@ -74,7 +74,7 @@ export function KnowWhatWorksSection() {
           {/* Header */}
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em]" style={{ color: GOLD }}>
-              {tx('Analytics', 'Analíticas')}
+              {tx('Analytics', 'Estadísticas')}
             </p>
             <div className="flex items-center gap-2">
               <span className="rounded-full px-2.5 py-0.5 text-[10px] font-medium text-white/55" style={{ backgroundColor: 'rgba(255,255,255,0.06)' }}>
@@ -133,11 +133,11 @@ export function KnowWhatWorksSection() {
           <div className="mb-5 flex items-center gap-3">
             <span className="h-px w-7" style={{ backgroundColor: GOLD }} />
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em]" style={{ color: GOLD }}>
-              {tx('Know what works', 'Conoce qué funciona')}
+              {tx('Know what works', 'Descubre qué funciona')}
             </p>
           </div>
           <h2 className="font-display text-4xl font-semibold leading-[1.05] text-white sm:text-5xl">
-            {tx('Know what’s ', 'Sabe qué está ')}
+            {tx('Know what’s ', 'Descubre qué está ')}
             <span style={{ color: GOLD }}>{tx('working', 'funcionando')}</span>.
           </h2>
           <p className="mt-5 max-w-md text-base text-white/55 sm:text-lg">
@@ -147,7 +147,7 @@ export function KnowWhatWorksSection() {
             )}
           </p>
           <p className="mt-3 text-sm font-medium" style={{ color: GOLD }}>
-            {tx('Included with Pro & Business.', 'Incluido con Pro y Business.')}
+            {tx('Included with Pro & Business.', 'Incluido en Pro y Negocio.')}
           </p>
           <ul className="mt-7 flex flex-col gap-3">
             {features.map((f, i) => (

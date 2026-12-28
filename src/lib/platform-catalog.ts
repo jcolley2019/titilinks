@@ -103,6 +103,24 @@ export const PLATFORM_CATALOG: CatalogCategory[] = [
   },
 ];
 
+// I18N.FIX.1 — the picker's grey line in the app language, built from the last
+// words of the English `placeholder` above ("TikTok username" → "Usuario de
+// TikTok"), so a new platform needs no second list.
+const HINT_PATTERNS: [RegExp, string][] = [
+  [/(username|handle|\$cashtag)$/, 'platformHint.username'],
+  [/profile (URL|link)$/, 'platformHint.profile'],
+  [/channel URL$/, 'platformHint.channel'],
+  [/number$/, 'platformHint.number'],
+  [/invite URL$/, 'platformHint.invite'],
+  [/(shop URL|store URL|store slug)$/, 'platformHint.store'],
+];
+
+export function platformHint(platform: { label: string; placeholder?: string }, t: (key: string) => string): string {
+  if (!platform.placeholder) return '';
+  const key = HINT_PATTERNS.find(([end]) => end.test(platform.placeholder ?? ''))?.[1] ?? 'platformHint.link';
+  return t(key).replace('{platform}', platform.label);
+}
+
 // TL.PLAT.HIDE.1 — what the pickers (SocialLinksEditor, StepAddYourLinks)
 // iterate. Derived from PLATFORM_CATALOG, never a second list: hidden
 // platforms are filtered out and a category left empty is dropped. Preset

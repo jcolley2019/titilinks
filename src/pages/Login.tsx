@@ -8,6 +8,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useOnboardingStatus } from '@/hooks/useOnboardingStatus';
 import { useAlreadySubscribedHandler } from '@/hooks/useAlreadySubscribed';
 import { useLanguage } from '@/hooks/useLanguage';
+import { AppHead } from '@/components/AppHead';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -17,6 +18,14 @@ import { PENDING_TEMPLATE_KEY, TPL_PRESETS } from '@/lib/tpl-presets';
 import { consumePendingCheckout, startCheckout } from '@/lib/billing';
 import { claimPendingReferral } from '@/lib/referrals';
 import { z } from 'zod';
+
+/** The sign-in service answers in English: show our own line, keep its words in the console. */
+function authErrorText(error: { message: string }, t: (key: string) => string): string {
+  console.error('[login]', error.message);
+  if (/not confirmed/i.test(error.message)) return t('login.errorEmailNotConfirmed');
+  if (/rate limit|too many|security purposes/i.test(error.message)) return t('login.errorTooMany');
+  return t('login.errorGeneric');
+}
 
 /**
  * `page="signup"` (SEO.TITILINKS.MONEYPAGE.1) renders the signup MONEY page at
@@ -144,7 +153,7 @@ export default function Login({ page }: { page?: 'signup' } = {}) {
           if (error.message.includes('already registered')) {
             setError(t('login.errorAlreadyRegistered'));
           } else {
-            setError(error.message);
+            setError(authErrorText(error, t));
           }
         } else if (confirmationRequired) {
           setConfirmationSent(true);
@@ -156,7 +165,7 @@ export default function Login({ page }: { page?: 'signup' } = {}) {
             setError(t('login.errorInvalidCredentials'));
             setOfferSignup(true);
           } else {
-            setError(error.message);
+            setError(authErrorText(error, t));
             setOfferSignup(false);
           }
         }
@@ -180,7 +189,7 @@ export default function Login({ page }: { page?: 'signup' } = {}) {
     try {
       const { error } = await resetPassword(email);
       if (error) {
-        setError(error.message);
+        setError(authErrorText(error, t));
       } else {
         setResetSent(true);
       }
@@ -195,10 +204,11 @@ export default function Login({ page }: { page?: 'signup' } = {}) {
     try {
       const { error } = await signInWithGoogle();
       if (error) {
-        setError(error.message);
+        setError(authErrorText(error, t));
       }
     } catch (err: any) {
-      setError(err?.message || t('login.errorGoogleFailed'));
+      console.error('[login] google sign-in failed:', err);
+      setError(t('login.errorGoogleFailed'));
     } finally {
       setGoogleLoading(false);
     }
@@ -220,6 +230,7 @@ export default function Login({ page }: { page?: 'signup' } = {}) {
         transition={{ duration: 0.4 }}
         className="w-full max-w-md"
       >
+        {!moneyPage && <AppHead />}
         {moneyPage && (
           <Helmet>
             <html lang={pageLang} />
@@ -297,7 +308,7 @@ export default function Login({ page }: { page?: 'signup' } = {}) {
                       const { error } = await signUp(email, password);
                       setLoading(false);
                       if (error) {
-                        setError(error.message);
+                        setError(authErrorText(error, t));
                       }
                     }}
                     disabled={loading}
@@ -443,7 +454,7 @@ export default function Login({ page }: { page?: 'signup' } = {}) {
                       <button
                         type="button"
                         onClick={() => setShowPassword((v) => !v)}
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        aria-label={showPassword ? t('login.hidePassword') : t('login.showPassword')}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                       >
                         {showPassword ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}

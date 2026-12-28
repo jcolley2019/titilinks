@@ -52,12 +52,13 @@ import {
   WA_DEFAULT_ISO_EN,
   isWhatsAppUrl,
   composeWhatsAppUrl,
+  countryName,
   parseWhatsAppUrl,
 } from '@/lib/whatsapp';
 import { isAdultPlatformLabel, isAdultUrl } from '@/lib/adult-gate';
 import { cleanPulledTitle, displayLabel, labelFromUrl, looksLikeUrl } from '@/lib/link-label';
 import { openSampleDraft, type SampleHints } from '@/lib/sample-draft';
-import { translateContent } from '@/lib/content-i18n';
+import { starterText, translateContent } from '@/lib/content-i18n';
 import { findPartnerId } from '@/lib/link-layout';
 import { cn } from '@/lib/utils';
 import { PhotoCropSheet } from './PhotoCropSheet';
@@ -288,7 +289,7 @@ function WhatsAppBuilder({
   onChange: (url: string) => void;
   defaultIso: string;
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const initial = useRef(parseWhatsAppUrl(value, defaultIso)).current;
   const [iso, setIso] = useState(initial.iso);
   const [number, setNumber] = useState(initial.number);
@@ -325,7 +326,7 @@ function WhatsAppBuilder({
             <SelectContent>
               {WHATSAPP_COUNTRIES.map((c) => (
                 <SelectItem key={c.iso} value={c.iso}>
-                  <span className="truncate">{c.flag} {c.name} +{c.dial}</span>
+                  <span className="truncate">{c.flag} {countryName(c, language)} +{c.dial}</span>
                 </SelectItem>
               ))}
             </SelectContent>
@@ -605,6 +606,8 @@ function LinkDetailPanel({
   const activeIsB = activeSlot === 'b' && cardB != null;
   const activeKey: 'a' | 'b' = activeIsB ? 'b' : 'a';
   const active = activeIsB ? (cardB as LinkItem) : cardA;
+  /** The texts the active slot was opened with (see starterText). */
+  const opened = activeIsB ? firstOpen.b?.card : firstOpen.a.card;
   // POSTER.PIECES.1 — Song rows only: this link is the one drawn first, as the
   // big card. Its subtitle and picture show on that card, so their fields do
   // too; switched off they are hidden again and stay saved.
@@ -1039,7 +1042,7 @@ function LinkDetailPanel({
                     style={fitted ? { background: fitted.background } : undefined}
                   >
                     <span className="block truncate text-[13px] font-bold" style={{ color: fitted ? fitted.color : card.title_color || '#ffffff' }}>
-                      {previewLabel(card)}
+                      {tc(previewLabel(card))}
                     </span>
                   </div>
                 )}
@@ -1067,7 +1070,7 @@ function LinkDetailPanel({
                 style={{ background: 'linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.72) 72%, rgba(0,0,0,0.85) 100%)' }}
               >
                 <span className="text-[13px] font-bold text-white" style={{ textShadow: '0 2px 8px rgba(0,0,0,0.5)' }}>
-                  {previewLabel(card)}
+                  {tc(previewLabel(card))}
                 </span>
               </div>
             )}
@@ -1205,7 +1208,7 @@ function LinkDetailPanel({
       <Label className="text-sm">{t('primaryCtaEditor.subtitle')}</Label>
       <ClearableInput
         data-testid="link-subtitle"
-        value={active.subtitle || ''}
+        value={starterText(active.subtitle, opened?.subtitle, t)}
         onChange={(e) => update('subtitle', e.target.value)}
         onClear={() => update('subtitle', '')}
         placeholder={tc(sample[activeKey]?.hints.subtitle) || t('linksEditor.subtitlePlaceholder')}
@@ -1246,7 +1249,7 @@ function LinkDetailPanel({
               theme={pageTheme}
               number={numberOf(active.id)}
               avatarUrl={avatarUrl}
-              item={{ ...active, label: previewLabel(active) || t('linksEditor.title') }}
+              item={{ ...active, label: tc(previewLabel(active)) || t('linksEditor.title') }}
             />
           ) : isPair ? (
             <>
@@ -1303,8 +1306,8 @@ function LinkDetailPanel({
                         blockStyle={previewBlockStyle}
                         fillGradient={gradFor(active)}
                         titleColor={active.title_color || undefined}
-                        title={previewLabel(active) || t('linksEditor.title')}
-                        subtitle={active.subtitle || undefined}
+                        title={tc(previewLabel(active)) || t('linksEditor.title')}
+                        subtitle={tc(active.subtitle) || undefined}
                         size={isMedium ? 'medium' : 'button'}
                         styleJson={active.style_json}
                         {...linkVisuals(active, avatarUrl)}
@@ -1383,7 +1386,7 @@ function LinkDetailPanel({
                           textShadow: '0 2px 8px rgba(0,0,0,0.5)',
                         }}
                       >
-                        {previewLabel(active) || t('linksEditor.title')}
+                        {tc(previewLabel(active)) || t('linksEditor.title')}
                       </span>
                     </div>
                     {/* Corner = auto link/social icon (a website link shows the
@@ -1418,7 +1421,7 @@ function LinkDetailPanel({
                         : <Camera className="h-5 w-5" />}
                     </button>
                     <span className="font-semibold text-white/90 text-[15px]">
-                      {previewLabel(active) || t('linksEditor.title')}
+                      {tc(previewLabel(active)) || t('linksEditor.title')}
                     </span>
                   </div>
                 );
@@ -1444,8 +1447,8 @@ function LinkDetailPanel({
                       theme={previewTheme}
                       blockStyle={previewBlockStyle}
                       titleColor={active.title_color || undefined}
-                      title={previewLabel(active) || t('linksEditor.title')}
-                      subtitle={active.subtitle || undefined}
+                      title={tc(previewLabel(active)) || t('linksEditor.title')}
+                      subtitle={tc(active.subtitle) || undefined}
                       media={active.image_url ? { kind: 'image', src: active.image_url } : undefined}
                       socialIcon={leadingIconFor({
                         url: active.url,
@@ -1586,7 +1589,7 @@ function LinkDetailPanel({
           <div className="space-y-1">
             <Label className="text-sm">{t('linksEditor.title')}</Label>
             <ClearableInput
-              value={active.label}
+              value={starterText(active.label, opened?.label, t)}
               onChange={(e) => { unfurlState.current[activeKey].titleEdited = true; update('label', e.target.value); }}
               onClear={() => { unfurlState.current[activeKey].titleEdited = true; update('label', ''); }}
               placeholder={tc(sample[activeKey]?.hints.label) || t('linksEditor.myLink')}
@@ -1634,7 +1637,7 @@ function LinkDetailPanel({
               <Label className="text-sm">{linkStyle === 'credits' ? t('credits.smallLabel') : isFeatured && (isIndex || isMenu) ? t('poster.label') : t('linkStyle.rightLabel')}</Label>
               <ClearableInput
                 data-testid="link-right-label"
-                value={active.badge || ''}
+                value={starterText(active.badge, opened?.badge, t)}
                 onChange={(e) => update('badge', e.target.value)}
                 onClear={() => update('badge', '')}
                 placeholder={tc(sample[activeKey]?.hints.badge) || undefined}
@@ -2429,7 +2432,7 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
     }
     const urlError = validateUrl(normalizeUrl(item.url));
     if (urlError) {
-      toast.error(urlError);
+      toast.error(t(urlError));
       return null;
     }
 
@@ -2490,7 +2493,7 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
       return { primary: toLinkItem(saved), partner: null };
     } catch (error: any) {
       console.error('Error saving link:', error);
-      toast.error(error.message || t('linksEditor.failedToSave'));
+      toast.error(t('linksEditor.failedToSave'));
       return null;
     } finally {
       setSaving(false);
@@ -2545,7 +2548,7 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
     for (const it of [a, b]) {
       if (it.label.length > 100) { toast.error(t('linksEditor.titleTooLong')); return null; }
       const urlError = validateUrl(normalizeUrl(it.url));
-      if (urlError) { toast.error(urlError); return null; }
+      if (urlError) { toast.error(t(urlError)); return null; }
     }
     setSaving(true);
     try {
@@ -2578,7 +2581,7 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
       return { primary: toLinkItem(aRow), partner: toLinkItem(bRow) };
     } catch (error: any) {
       console.error('Error saving cards:', error);
-      toast.error(error.message || t('linksEditor.failedToSave'));
+      toast.error(t('linksEditor.failedToSave'));
       return null;
     } finally {
       setSaving(false);
@@ -2603,7 +2606,7 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
       onOpenChange(false);
     } catch (error: any) {
       console.error('Error deleting link:', error);
-      toast.error(error.message || t('linksEditor.failedToDelete'));
+      toast.error(t('linksEditor.failedToDelete'));
     } finally {
       setSaving(false);
     }

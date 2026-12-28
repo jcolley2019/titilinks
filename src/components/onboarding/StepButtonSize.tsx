@@ -22,13 +22,13 @@ export function StepButtonSize({ state, updateField, onNext, onPrev, t }: Props)
     { key: 'medium' as const, label: t('onboardingFlow.buttonSizeLarge'), sample: (
       <div className="w-full rounded-2xl flex items-center gap-3 px-3 text-sm font-semibold font-body" style={{ ...GLASS, minHeight: 64 }}>
         <span className="flex items-center justify-center rounded-[10px] border border-white/40 bg-white/10" style={{ width: 44, height: 44 }}><Link2 size={20} /></span>
-        <span>Title</span>
+        <span>{t('onboardingFlow.sampleTitle')}</span>
       </div>
     ) },
     { key: 'button' as const, label: t('onboardingFlow.buttonSizeSmall'), sample: (
       <div className="w-full rounded-full relative flex items-center justify-center text-sm font-semibold font-body" style={{ ...GLASS, minHeight: 44, paddingLeft: 44, paddingRight: 44 }}>
         <Link2 size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2" />
-        <span>Title</span>
+        <span>{t('onboardingFlow.sampleTitle')}</span>
       </div>
     ) },
   ];
@@ -77,7 +77,7 @@ export function StepButtonSize({ state, updateField, onNext, onPrev, t }: Props)
               }`}
             >
               <span className="block h-4 w-14" style={{ ...shapeSwatchStyle(s.key), background: 'rgba(255,255,255,0.75)' }} />
-              <span className="text-xs text-white/70 font-body">{s.label}</span>
+              <span className="text-xs text-white/70 font-body">{t(s.labelKey)}</span>
             </button>
           ))}
         </div>

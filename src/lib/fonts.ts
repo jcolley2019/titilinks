@@ -92,6 +92,12 @@ export const FONT_OPTIONS: FontOption[] = [
   { value: 'mono', label: 'Monospace', fontFamily: 'monospace' },
 ];
 
+/** A font's name on screen: font names stay as they are, "System Default" is words. */
+export function fontLabel(f: Pick<FontOption, 'value' | 'label'>, t: (key: string) => string): string {
+  if (f.value === 'mono') return t('design.monospace');
+  return f.value === 'system' ? t('design.systemDefault') : f.label;
+}
+
 // Resolve a font key to a CSS font-family.
 // Returns undefined for empty/unknown keys, so the block inherits the page's global font.
 // BRAND.1: `custom:<family>` keys resolve to the uploaded family (its

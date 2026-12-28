@@ -6,7 +6,7 @@ import { Footer } from '@/components/landing/Footer';
 import { Helmet } from 'react-helmet-async';
 import { useLanguage } from '@/hooks/useLanguage';
 import { hreflangLinks, isEsPath, marketingUrl, signupPathFor } from '@/lib/seo-marketing-html';
-import { PhoneCard, TEMPLATE_EXAMPLES, type Lang } from '@/components/PhoneMockup';
+import { PhoneCard, TEMPLATE_EXAMPLES, examplePerson, type Lang } from '@/components/PhoneMockup';
 import { TPL_CATEGORIES, type TplCategory } from '@/lib/tpl-presets';
 
 // TPL.PAGE.1 — a gallery of live phone mockups (the hero's seven plus the
@@ -120,7 +120,7 @@ export default function Templates() {
                 style={{ width: CARD_WIDTH }}
               >
                 <PhoneCard example={ex} lang={lang} displayWidth={CARD_WIDTH} />
-                <p className="mt-5 text-base font-semibold text-foreground">{ex.name}</p>
+                <p className="mt-5 text-base font-semibold text-foreground">{examplePerson(ex, lang).name}</p>
                 <Link
                   to={`${signupPathFor(pathname)}?template=${ex.presetId}`}
                   className="mt-3 w-full"

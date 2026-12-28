@@ -230,6 +230,6 @@ test.describe('icon contrast — i18n', () => {
     expect(translations.es[k], `es:${k}`).toBeTruthy();
     expect(translations.es[k]).not.toBe(translations.en[k]);
     expect(translations.en[k]).toBe('No contrast — icons would disappear');
-    expect(translations.es[k]).toBe('Sin contraste — los iconos desaparecerían');
+    expect(translations.es[k]).toBe('Sin contraste: los íconos desaparecerían');
   });
 });

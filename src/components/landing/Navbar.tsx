@@ -79,7 +79,7 @@ export function Navbar() {
         {/* Mobile controls */}
         <div className="flex items-center gap-2 md:hidden">
           <LanguageToggle />
-          <button onClick={() => setMenuOpen((v) => !v)} className="text-white/70" aria-label="Menu">
+          <button onClick={() => setMenuOpen((v) => !v)} className="text-white/70" aria-label={t('a11y.menu')}>
             {menuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
         </div>

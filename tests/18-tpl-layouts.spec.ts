@@ -277,7 +277,7 @@ test.describe('Template Gallery — Layouts + Styles (TPL.3)', () => {
     await openGallery(page, /galería de plantillas/i);
 
     // Tab labels localized.
-    await expect(page.getByTestId('gallery-tab-layouts')).toHaveText('Diseños');
+    await expect(page.getByTestId('gallery-tab-layouts')).toHaveText('Formatos');
     await expect(page.getByTestId('gallery-tab-styles')).toHaveText('Estilos');
 
     // Hovering a card reveals the shared Apply button in Spanish ("Aplicar") —

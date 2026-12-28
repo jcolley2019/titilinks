@@ -251,7 +251,7 @@ const LANGS = [
   },
   {
     lang: 'es', edit: /^editar perfil$/i, row: /^Fuentes\b/, title: 'Fuentes', subtitle: 'Tu nombre y el resto de tu página',
-    tabs: ['Tu nombre', 'Resto de la página'], sample: 'El veloz murciélago hindú comía feliz cardillo y kiwi',
+    tabs: ['Tu nombre', 'Resto de la página'], sample: 'El veloz murciélago hindú',
     customize: 'Elige fondo, colores de texto y botones', hub: 'Nombre, tamaño, color y efectos', hubTabs: null,
     hubRow: /^Nombre y usuario/,
   },

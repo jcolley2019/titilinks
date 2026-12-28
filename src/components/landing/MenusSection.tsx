@@ -128,7 +128,7 @@ function PlatformsMenu({ tx }: { tx: Tx }) {
         style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: `1px solid ${HAIRLINE}` }}
       >
         <span className="flex items-center gap-2 text-[12px] font-semibold text-white">
-          <Plus className="h-3.5 w-3.5" /> {tx('Add platform', 'Añadir plataforma')}
+          <Plus className="h-3.5 w-3.5" /> {tx('Add platform', 'Agregar plataforma')}
         </span>
         <ChevronDown className="h-3.5 w-3.5 text-white/40" />
       </div>

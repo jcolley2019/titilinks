@@ -282,7 +282,7 @@ test.describe('EDITOR.LINK.1 · 2 — the editor top bar and the link menu', () 
   test('the menu strings exist in Spanish as written', async () => {
     const es = translations.es as Record<string, string>;
     expect(es['linkMenu.title']).toBe('Copia otra versión de tu enlace');
-    expect(es['linkMenu.helper']).toBe('Todas las versiones abren la misma página. Usa una distinta en cada app para ver de dónde llegan tus visitas.');
+    expect(es['linkMenu.helper']).toBe('Todas las versiones abren la misma página. Usa una distinta en cada app para ver de dónde llegan tus visitantes.');
     expect(es['linkMenu.shortLinks']).toBe('Enlaces cortos');
     expect(es['linkMenu.manageShortLinks']).toBe('Administrar enlaces cortos');
     expect(es['linkMenu.copy']).toBe('Copiar enlace');
@@ -574,7 +574,7 @@ test.describe('EDITOR.LINK.1 · 3 — the Save contact switch', () => {
   });
 
   test('the switch label exists in Spanish as written', async () => {
-    expect((translations.es as Record<string, string>)['typoHub.showSaveContact']).toBe('Mostrar botón Guardar contacto');
+    expect((translations.es as Record<string, string>)['typoHub.showSaveContact']).toBe('Botón Guardar contacto');
     expect((translations.en as Record<string, string>)['typoHub.showSaveContact']).toBe('Show Save contact button');
   });
 });

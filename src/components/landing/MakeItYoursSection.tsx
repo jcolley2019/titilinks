@@ -10,11 +10,11 @@ const HAIRLINE = 'hsl(30 10% 16%)';
 const GOLD = '#C9A55C';
 
 const THEMES = [
-  { name: 'Gold', accent: '#C9A55C' },
-  { name: 'Sunset', accent: '#FF6B5A' },
-  { name: 'Ocean', accent: '#4FA3D1' },
-  { name: 'Violet', accent: '#B69CFF' },
-  { name: 'Emerald', accent: '#5EC2A0' },
+  { nameKey: 'landing.theme.gold', accent: '#C9A55C' },
+  { nameKey: 'landing.theme.sunset', accent: '#FF6B5A' },
+  { nameKey: 'landing.theme.ocean', accent: '#4FA3D1' },
+  { nameKey: 'landing.theme.violet', accent: '#B69CFF' },
+  { nameKey: 'landing.theme.emerald', accent: '#5EC2A0' },
 ];
 
 const FONTS = [
@@ -29,7 +29,7 @@ function PanelLabel({ children }: { children: React.ReactNode }) {
 }
 
 export function MakeItYoursSection() {
-  const { language } = useLanguage();
+  const { t, language } = useLanguage();
   const reduce = useReducedMotion();
   const tx = (en: string, es: string) => (language === 'es' ? es : en);
   const [active, setActive] = useState(0);
@@ -102,9 +102,9 @@ export function MakeItYoursSection() {
           <div className="mt-2.5 flex gap-2.5">
             {THEMES.map((th, i) => (
               <button
-                key={th.name}
+                key={th.nameKey}
                 onClick={() => setActive(i)}
-                aria-label={th.name}
+                aria-label={t(th.nameKey)}
                 className="h-9 w-9 rounded-full transition-transform hover:scale-105"
                 style={{
                   background: `linear-gradient(135deg, ${th.accent}, ${BG})`,
@@ -146,7 +146,7 @@ export function MakeItYoursSection() {
           </div>
           <div className="mt-2.5 grid grid-cols-2 gap-2">
             <div className="rounded-full py-2 text-center text-[12px] font-semibold" style={{ backgroundColor: accent, color: BG, transition: 'background 400ms ease' }}>
-              {tx('Pill', 'Pastilla')}
+              {tx('Pill', 'Píldora')}
             </div>
             <div className="rounded-full py-2 text-center text-[12px] font-semibold text-white" style={{ border: `1px solid ${accent}`, transition: 'border-color 400ms ease' }}>
               {tx('Outline', 'Contorno')}
@@ -165,7 +165,7 @@ export function MakeItYoursSection() {
             style={{ backgroundColor: accent, color: BG, transition: 'background 400ms ease' }}
           >
             <Bookmark className="h-4 w-4" />
-            {tx('Save your theme', 'Guarda tu tema')}
+            {tx('Save your theme', 'Guardar tu tema')}
           </div>
         </motion.div>
       </div>

@@ -35,12 +35,12 @@ export const proAnchorLabel = (language: string): string =>
 
 /** The founding-price chip — the promise that this rate never rises. */
 export const proFoundingLabel = (language: string): string =>
-  tx(language, 'Founding price — lock it in forever', 'Precio de lanzamiento — consérvalo para siempre');
+  tx(language, 'Founding price — lock it in forever', 'Precio de lanzamiento: consérvalo para siempre');
 
 /** Period suffix beside the price, e.g. "$7 /mo, billed annually". */
 export const proPeriodLabel = (language: string, interval: BillingInterval): string =>
   interval === 'year'
-    ? tx(language, '/mo, billed annually', '/mes, facturado anual')
+    ? tx(language, '/mo, billed annually', '/mes, facturado anualmente')
     : tx(language, '/month', '/mes');
 
 /** One-line positioning for the Pro tier. */
@@ -50,12 +50,12 @@ export const proDesc = (language: string): string =>
 /** What Pro unlocks. Mirrors ENTITLEMENTS.pro in `src/lib/entitlements.ts`. */
 export const proFeatures = (language: string): string[] => [
   tx(language, 'Two pages', 'Dos páginas'),
-  tx(language, 'Full analytics', 'Analíticas completas'),
+  tx(language, 'Full analytics', 'Estadísticas completas'),
   tx(language, 'Link animations', 'Animaciones de enlaces'),
   tx(language, 'Custom fonts & Brand Kit', 'Fuentes personalizadas y Kit de marca'),
   tx(language, 'Email subscribe block', 'Bloque de suscripción'),
   tx(language, '5 restore points', '5 puntos de restauración'),
-  tx(language, 'TitiLinks badge — optional', 'Insignia de TitiLinks — opcional'),
+  tx(language, 'TitiLinks badge — optional', 'Insignia de TitiLinks opcional'),
 ];
 
 /** Monthly ⇄ annual toggle copy, shared by both surfaces. */

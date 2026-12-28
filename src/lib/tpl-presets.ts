@@ -37,6 +37,8 @@ export interface TplItemSeed {
   label: string;              // English-canonical → CONTENT_MAP
   subtitle?: string;          // English-canonical → CONTENT_MAP
   url?: string;               // real placeholder URL ('' if none)
+  /** The same link for an English creator, where `url` carries Spanish words. */
+  url_en?: string;
   badge?: string;
   cta_label?: string;
   image_url?: string;         // '' for now; preview assets are TPL.4 scope
@@ -362,12 +364,12 @@ export const TPL_PRESETS: TplPreset[] = [
         title: 'Links',
         items: [
           // wa.me prefill: encodeURIComponent('Hola, me gustaría reservar una cita')
-          { label: 'WhatsApp', subtitle: 'Message me directly', url: 'https://wa.me/?text=Hola%2C%20me%20gustar%C3%ADa%20reservar%20una%20cita' },
+          { label: 'WhatsApp', subtitle: 'Message me directly', url: 'https://wa.me/?text=Hola%2C%20me%20gustar%C3%ADa%20reservar%20una%20cita', url_en: 'https://wa.me/?text=Hi%2C%20I%27d%20like%20to%20book%20an%20appointment' },
           { label: 'Location & Hours', url: '' },
           { label: 'Prices', url: '' },
         ],
       },
-      { type: 'email_subscribe', title: 'Stay in touch' },
+      { type: 'email_subscribe', title: 'Email Subscribe' },
       { type: 'bio', title: 'About' },
     ],
   },
@@ -412,7 +414,7 @@ export const TPL_PRESETS: TplPreset[] = [
           { label: 'Size Guide', url: '' },
         ],
       },
-      { type: 'email_subscribe', title: 'Get restock alerts' },
+      { type: 'email_subscribe', title: 'Email Subscribe' },
       { type: 'bio', title: 'About' },
     ],
   },
@@ -450,7 +452,7 @@ export const TPL_PRESETS: TplPreset[] = [
         ],
       },
       { type: 'video_feed', title: 'Videos' },
-      { type: 'email_subscribe', title: 'Join the fan list' },
+      { type: 'email_subscribe', title: 'Email Subscribe' },
       { type: 'bio', title: 'About' },
     ],
   },
@@ -486,11 +488,11 @@ export const TPL_PRESETS: TplPreset[] = [
         items: [
           { label: 'Programs', url: '' },
           // wa.me prefill: encodeURIComponent('Hola, me interesa el entrenamiento')
-          { label: 'WhatsApp', subtitle: 'Message me directly', url: 'https://wa.me/?text=Hola%2C%20me%20interesa%20el%20entrenamiento' },
+          { label: 'WhatsApp', subtitle: 'Message me directly', url: 'https://wa.me/?text=Hola%2C%20me%20interesa%20el%20entrenamiento', url_en: 'https://wa.me/?text=Hi%2C%20I%27m%20interested%20in%20training' },
         ],
       },
       { type: 'gallery', title: 'Results' },
-      { type: 'email_subscribe', title: 'Stay up to date' },
+      { type: 'email_subscribe', title: 'Email Subscribe' },
       { type: 'bio', title: 'About' },
     ],
   },
@@ -523,7 +525,7 @@ export const TPL_PRESETS: TplPreset[] = [
         title: 'Links',
         items: [
           // wa.me prefill: encodeURIComponent('Hola, quiero hacer un pedido')
-          { label: 'WhatsApp', subtitle: 'Message me directly', url: 'https://wa.me/?text=Hola%2C%20quiero%20hacer%20un%20pedido' },
+          { label: 'WhatsApp', subtitle: 'Message me directly', url: 'https://wa.me/?text=Hola%2C%20quiero%20hacer%20un%20pedido', url_en: 'https://wa.me/?text=Hi%2C%20I%27d%20like%20to%20place%20an%20order' },
           { label: 'Menu', url: '' },
           { label: 'Find Us', url: '' },
           { label: 'Hours', url: '' },
@@ -567,7 +569,7 @@ export const TPL_PRESETS: TplPreset[] = [
         ],
       },
       { type: 'video_feed', title: 'Videos' },
-      { type: 'email_subscribe', title: 'Never miss an episode' },
+      { type: 'email_subscribe', title: 'Email Subscribe' },
       { type: 'bio', title: 'About' },
     ],
   },

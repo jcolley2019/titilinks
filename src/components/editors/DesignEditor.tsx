@@ -214,7 +214,7 @@ export function DesignEditor({ pageId, themeJson, onUpdate, displayName, bio, av
     // resetting to the brand default is undoable. A capture failure aborts the
     // reset — we never overwrite the theme without a safety net first.
     try {
-      await captureSnapshot(pageId, t('snapshots.autoBeforeReset').replace('{name}', 'Default'), 'auto');
+      await captureSnapshot(pageId, t('snapshots.autoBeforeReset').replace('{name}', t('snapshots.defaultLook')), 'auto');
     } catch (snapErr) {
       console.error('[snapshots] pre-reset capture failed:', snapErr);
       toast.error(t('snapshots.autoFailed'));
@@ -665,7 +665,7 @@ export function DesignEditor({ pageId, themeJson, onUpdate, displayName, bio, av
           <TabsContent value="buttons" className="space-y-4">
             <Label className="text-sm font-medium">{t('design.buttonShape') || 'Button shape'}</Label>
             <div className="grid grid-cols-3 gap-2">
-              {BUTTON_SHAPES.map(({ key, label }) => {
+              {BUTTON_SHAPES.map(({ key, labelKey }) => {
                 const selected = (theme.buttons.shape || 'rounded') === key;
                 return (
                   <button
@@ -682,7 +682,7 @@ export function DesignEditor({ pageId, themeJson, onUpdate, displayName, bio, av
                       style={{ backgroundColor: selected ? '#C9A55C' : 'rgba(255,255,255,0.45)', ...shapeSwatchStyle(key) }}
                     />
                     <span className={cn('text-xs font-semibold', selected ? 'text-[#C9A55C]' : 'text-muted-foreground')}>
-                      {label}
+                      {t(labelKey)}
                     </span>
                   </button>
                 );

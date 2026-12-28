@@ -298,7 +298,7 @@ export function SocialIconRowEditor({ blockId, open, onOpenChange, onSave, panel
     }
     const newItem: SocialIconItem = {
       id: `new-${Date.now()}-${Math.random()}`,
-      label: 'Custom',
+      label: t('socialIconRowEditor.custom'),
       url: '',
       image_url: null,
     };
@@ -333,7 +333,7 @@ export function SocialIconRowEditor({ blockId, open, onOpenChange, onSave, panel
       } else {
         const urlError = validateUrl(item.url);
         if (urlError) {
-          newErrors[item.id] = urlError;
+          newErrors[item.id] = t(urlError);
           valid = false;
         }
       }
@@ -410,7 +410,7 @@ export function SocialIconRowEditor({ blockId, open, onOpenChange, onSave, panel
       onOpenChange(false);
     } catch (error: any) {
       console.error('Error saving:', error);
-      toast.error(error.message || t('socialIconRowEditor.saveFailed'));
+      toast.error(t('socialIconRowEditor.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -591,7 +591,7 @@ export function SocialIconRowEditor({ blockId, open, onOpenChange, onSave, panel
                       className="gap-1 h-8 text-xs"
                     >
                       <span className="w-6 flex items-center justify-center"><PlatformIcon label={preset.label} size={20} /></span>
-                      {preset.label}
+                      {preset.label === 'Website' ? t('socialIconRowEditor.website') : preset.label}
                     </Button>
                   ))}
                 </div>

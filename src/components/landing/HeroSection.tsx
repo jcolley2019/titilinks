@@ -6,6 +6,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 import {
   PhoneCard,
   EXAMPLES,
+  examplePerson,
   PHONE_BASE_W,
   PHONE_BASE_H,
   BG,
@@ -37,6 +38,7 @@ function PhoneMarquee({ lang }: { lang: Lang }) {
 
 /* Mobile: one phone that cross-fades through the examples. */
 function PhoneRotator({ lang }: { lang: Lang }) {
+  const { t } = useLanguage();
   const reduce = useReducedMotion();
   const [idx, setIdx] = useState(0);
   useEffect(() => {
@@ -65,7 +67,7 @@ function PhoneRotator({ lang }: { lang: Lang }) {
         {EXAMPLES.map((ex, i) => (
           <button
             key={ex.key}
-            aria-label={`Show ${ex.key} example`}
+            aria-label={t('a11y.showExample').replace('{name}', examplePerson(ex, lang).name)}
             onClick={() => setIdx(i)}
             className="h-2 rounded-full transition-all"
             style={{ width: i === idx ? 22 : 8, backgroundColor: i === idx ? '#C9A55C' : 'rgba(255,255,255,0.22)' }}
@@ -108,7 +110,7 @@ export function HeroSection() {
 
       <div className="relative z-10 mx-auto grid w-full max-w-6xl items-center gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-6">
         {/* Left — copy */}
-        <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
+        <div className="flex min-w-0 flex-col items-center text-center lg:items-start lg:text-left">
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
@@ -152,7 +154,7 @@ export function HeroSection() {
               <span className="whitespace-nowrap pl-4 pr-1 text-sm text-white/45 sm:text-base">titilinks.com/</span>
               <input
                 type="text"
-                aria-label="Choose your handle"
+                aria-label={t('a11y.chooseHandle')}
                 placeholder={t('hero.handlePlaceholder')}
                 className="min-w-0 flex-1 bg-transparent py-2.5 text-sm text-white outline-none placeholder:text-white/30 sm:text-base"
               />

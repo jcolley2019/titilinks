@@ -65,7 +65,7 @@ Estos son los pasos en TitiLinks:
 
 ## Cómo saber qué link funciona
 
-Lo que ves depende de tu plan. En el plan gratis, la sección Analíticas te muestra las visitas a tu página y los clics totales de los últimos 7 y 30 días. Para medir un link en particular, crea un enlace corto (titilinks.com/s/lo-que-quieras; el plan gratis incluye tres) y úsalo como destino de ese botón. Cada enlace corto cuenta sus propios clics, así que, si solo lo usas ahí, sabes cuántas veces lo tocaron.
+Lo que ves depende de tu plan. En el plan gratis, la sección Estadísticas te muestra las visitas a tu página y los clics totales de los últimos 7 y 30 días. Para medir un link en particular, crea un enlace corto (titilinks.com/s/lo-que-quieras; el plan gratis incluye tres) y úsalo como destino de ese botón. Cada enlace corto cuenta sus propios clics, así que, si solo lo usas ahí, sabes cuántas veces lo tocaron.
 
 Con otros dos enlaces cortos puedes comparar redes: crea uno para tu bio de TikTok y otro para la de Instagram, los dos hacia tu página, y después de unas semanas compara sus clics.
 

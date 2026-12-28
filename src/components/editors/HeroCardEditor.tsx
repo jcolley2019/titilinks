@@ -27,7 +27,7 @@ import {
 import { useLanguage } from '@/hooks/useLanguage';
 import { useDirtyBaseline } from '@/hooks/useDirtyBaseline';
 import { cn, randomUUID } from '@/lib/utils';
-import { prepareImage, validateImageInput } from '@/lib/prepare-image';
+import { imageErrorText, prepareImage, validateImageInput } from '@/lib/prepare-image';
 
 interface HeroCardConfig {
   headline: string;
@@ -114,7 +114,8 @@ export function HeroCardEditor({ blockId, open, onOpenChange, onSave, panelMode 
         }
         
         // Use label for headline, subtitle for subheadline
-        parsedConfig.headline = data.label || '';
+        // 'Hero Card' is what older saves stored for "no headline".
+        parsedConfig.headline = data.label === 'Hero Card' ? '' : data.label || '';
         parsedConfig.subheadline = data.subtitle || '';
         
         setConfig(parsedConfig);
@@ -139,7 +140,7 @@ export function HeroCardEditor({ blockId, open, onOpenChange, onSave, panelMode 
       // MEDIA.PHOTO.2 — shared gate; the master is bounded in pixels at upload.
       const validation = validateImageInput(file);
       if (!validation.valid) {
-        toast.error(validation.error);
+        toast.error(imageErrorText(validation, t));
         return;
       }
 
@@ -204,7 +205,7 @@ export function HeroCardEditor({ blockId, open, onOpenChange, onSave, panelMode 
 
       const itemData = {
         block_id: blockId,
-        label: config.headline || 'Hero Card',
+        label: config.headline,
         subtitle: config.subheadline || null,
         url: '#', // Hero cards don't need a URL, but field is required
         image_url: finalImageUrl,
@@ -240,7 +241,7 @@ export function HeroCardEditor({ blockId, open, onOpenChange, onSave, panelMode 
       onOpenChange(false);
     } catch (error: any) {
       console.error('Error saving hero card:', error);
-      toast.error(error.message || t('heroCardEditor.saveError'));
+      toast.error(imageErrorText(error, t) || t('heroCardEditor.saveError'));
     } finally {
       setSaving(false);
       setUploading(false);

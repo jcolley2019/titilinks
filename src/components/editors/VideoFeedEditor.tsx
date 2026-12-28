@@ -141,7 +141,10 @@ export function VideoFeedEditor({ blockId, open, onOpenChange, onSave, panelMode
       const res = data as (ResolvedFeed & { error?: string }) | null;
       const ok = res && (res.channel_id || res.playlist_id) && Array.isArray(res.videos) && res.videos.length > 0;
       if (error || !ok) {
-        setResolveError(res?.error || t('videoFeedEditor.notFound'));
+        // The server answers in English: show our own line, keep its words in the console.
+        console.error('[video-feed] resolve failed:', res?.error ?? error);
+        const status = (error as { context?: Response } | null)?.context?.status;
+        setResolveError(t(status === 429 ? 'videoFeedEditor.dailyLimit' : 'videoFeedEditor.notFound'));
       } else {
         setResolved({
           source: res!.source ?? source,
@@ -192,7 +195,8 @@ export function VideoFeedEditor({ blockId, open, onOpenChange, onSave, panelMode
       onSave?.();
       onOpenChange(false);
     } catch (e: any) {
-      toast.error(e?.message || t('videoFeedEditor.saveError'));
+      console.error('Error saving video feed:', e);
+      toast.error(t('videoFeedEditor.saveError'));
     } finally {
       setSaving(false);
     }

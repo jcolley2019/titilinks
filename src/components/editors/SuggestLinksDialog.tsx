@@ -85,7 +85,7 @@ export function SuggestLinksDialog({ open, onOpenChange, modeId, onLinksAdded }:
       }
     } catch (err: any) {
       console.error('Suggest links error:', err);
-      toast.error(err.message || t('suggestLinks.failedGenerate'));
+      toast.error(t(err?.context?.status === 429 ? 'suggestLinks.dailyLimit' : 'suggestLinks.failedGenerate'));
     } finally {
       setLoading(false);
     }
@@ -181,7 +181,7 @@ export function SuggestLinksDialog({ open, onOpenChange, modeId, onLinksAdded }:
 
       if (insertError) throw insertError;
 
-      toast.success(`${t('suggestLinks.addedLinks')} ${selectedLinks.length} ${selectedLinks.length > 1 ? t('suggestLinks.links') : t('suggestLinks.link')}`);
+      toast.success(selectedLinks.length === 1 ? t('suggestLinks.addedOne') : t('suggestLinks.addedMany').replace('{n}', String(selectedLinks.length)));
       onLinksAdded?.();
       onOpenChange(false);
       // Reset state
@@ -190,7 +190,7 @@ export function SuggestLinksDialog({ open, onOpenChange, modeId, onLinksAdded }:
       setSelected(new Set());
     } catch (err: any) {
       console.error('Error adding links:', err);
-      toast.error(err.message || t('suggestLinks.failedAdd'));
+      toast.error(t('suggestLinks.failedAdd'));
     } finally {
       setAdding(false);
     }

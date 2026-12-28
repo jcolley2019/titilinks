@@ -36,7 +36,7 @@ import { translateContent } from '@/lib/content-i18n';
 import { openSampleDraft, type SampleHints } from '@/lib/sample-draft';
 import type { Tables } from '@/integrations/supabase/types';
 import { ITEM_CAPS, validateUrl } from '@/lib/validation';
-import { prepareImage, validateImageInput } from '@/lib/prepare-image';
+import { imageErrorText, prepareImage, validateImageInput } from '@/lib/prepare-image';
 import { removePublicObject } from '@/lib/storage-cleanup';
 import { PhotoCropSheet } from './PhotoCropSheet';
 import { resolvePictureFit, writePictureFit, type PictureFitChoice } from '@/lib/picture-fit';
@@ -274,7 +274,7 @@ export function ProductCardsEditor({ blockId, open, onOpenChange, onSave, panelM
     // MEDIA.PHOTO.2 — shared gate; the master is bounded in pixels at upload.
     const validation = validateImageInput(file);
     if (!validation.valid) {
-      toast.error(validation.error);
+      toast.error(imageErrorText(validation, t));
       return;
     }
     const id = `new-${Date.now()}-${Math.random()}`;
@@ -318,7 +318,7 @@ export function ProductCardsEditor({ blockId, open, onOpenChange, onSave, panelM
   const replaceImage = (id: string, file: File) => {
     const validation = validateImageInput(file);
     if (!validation.valid) {
-      toast.error(validation.error);
+      toast.error(imageErrorText(validation, t));
       return;
     }
     const reader = new FileReader();
@@ -365,7 +365,7 @@ export function ProductCardsEditor({ blockId, open, onOpenChange, onSave, panelM
       }
       const urlError = validateUrl(item.url);
       if (urlError) {
-        toast.error(urlError);
+        toast.error(t(urlError));
         setSelectedId(item.id);
         return;
       }
@@ -453,7 +453,7 @@ export function ProductCardsEditor({ blockId, open, onOpenChange, onSave, panelM
       onOpenChange(false);
     } catch (error: any) {
       console.error('Error saving products:', error);
-      toast.error(error.message || t('productCardsEditor.failedToSave'));
+      toast.error(imageErrorText(error, t) || t('productCardsEditor.failedToSave'));
     } finally {
       setSaving(false);
     }

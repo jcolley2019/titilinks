@@ -121,7 +121,7 @@ const WORDS = {
     pro: 'Mosaic, Underline and a docked link with Pro', made: 'Made with', cta: 'Create your free page',
   },
   es: {
-    links: 'Enlaces destacados', products: 'Productos', email: 'Captura de Email', style: 'Estilo', save: 'Guardar', layouts: ['Completo', 'Tira', 'Cuadrícula', 'Mosaico'],
+    links: 'Enlaces destacados', products: 'Productos', email: 'Captura de correo', style: 'Estilo', save: 'Guardar', layouts: ['Completo', 'Tira', 'Cuadrícula', 'Mosaico'],
     boxed: 'Con caja', underline: 'Subrayado', smallLabel: 'Etiqueta pequeña (opcional)', shortLine: 'Frase corta (opcional)', dock: 'Fijar este enlace abajo',
     pro: 'Mosaico, Subrayado y un enlace fijo con Pro', made: 'Hecho con', cta: 'Crea tu página gratis',
   },

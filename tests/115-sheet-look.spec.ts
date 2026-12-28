@@ -145,7 +145,7 @@ const WORDS = {
     sheetPro: 'Sheet is a Pro style', list: 'List', linksPro: 'More link styles with Pro', save: 'Save', made: 'Made with',
   },
   es: {
-    pages: 'Páginas', styles: ['Hero', 'Pantalla Completa', 'Hoja', 'Banda de color'], sheetDesc: 'Tu foto detrás de un panel.',
+    pages: 'Páginas', styles: ['Portada', 'Pantalla completa', 'Hoja', 'Banda de color'], sheetDesc: 'Tu foto detrás de un panel.',
     edge: 'Borde del panel', edges: ['Recto', 'Redondo', 'Difuminado'], edgeHint: 'Cómo se une el panel con tu foto.',
     sheetPro: 'Hoja es un estilo Pro', list: 'Lista', linksPro: 'Más estilos de enlaces con Pro', save: 'Guardar', made: 'Hecho con',
   },

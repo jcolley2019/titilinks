@@ -124,8 +124,8 @@ const WORDS = {
   },
   es: {
     open: 'Abrir', heading: 'Fechas', count: '3 fechas', weekday: 'sáb', time: '21:00', tickets: 'Entradas', full: 'Lleno',
-    events: 'Eventos', style: 'Estilo', styles: ['Tarjetas', 'Lista de fechas', 'Talonarios'], posters: 'Los carteles no se muestran en este estilo.',
-    stubsPro: 'Talonarios con Pro', save: 'Guardar', feature: 'Destacar este enlace arriba',
+    events: 'Eventos', style: 'Estilo', styles: ['Tarjetas', 'Lista de fechas', 'Entradas'], posters: 'Los afiches no se muestran en este estilo.',
+    stubsPro: 'Estilo Entradas con Pro', save: 'Guardar', feature: 'Destacar este enlace arriba',
   },
 } as const;
 type Lang = keyof typeof WORDS;

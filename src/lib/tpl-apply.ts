@@ -140,6 +140,8 @@ export interface TplApplyOptions {
   /** Localized auto-snapshot name; defaults English-canonical from preset.name,
    *  same pattern as restoreSnapshot's autoName. */
   autoSnapshotName?: string;
+  /** The creator's app language: 'en' takes an item's English WhatsApp message. */
+  language?: string;
 }
 
 /** Injectable dependencies. Defaults preserve production behavior: the app's
@@ -254,7 +256,7 @@ export async function applyTplPreset(opts: TplApplyOptions, deps: TplApplyDeps =
         itemInserts.push({
           block_id: blockId,
           label: it.label,
-          url: it.url ?? '',
+          url: (opts.language === 'en' && it.url_en) || (it.url ?? ''),
           order_index: idx,
           ...(it.subtitle !== undefined ? { subtitle: it.subtitle } : {}),
           ...(it.badge !== undefined ? { badge: it.badge } : {}),

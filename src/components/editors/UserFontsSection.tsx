@@ -16,7 +16,7 @@ import { toast } from 'sonner';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useProUpsell } from '@/hooks/useProUpsell';
 import { useUserFonts } from '@/hooks/useUserFonts';
-import { customFontFamily, customFontKey, FONT_OPTIONS, isCustomFontKey, resolveFontFamily } from '@/lib/fonts';
+import { customFontFamily, customFontKey, FONT_OPTIONS, fontLabel, isCustomFontKey, resolveFontFamily } from '@/lib/fonts';
 import { usePlanLock } from '@/hooks/usePlanLock';
 import { PlanLockNote, PlanLockTag } from '@/components/PlanLock';
 
@@ -68,7 +68,7 @@ export function UserFontsSection({ selectedKey, isLocked, onSelect }: UserFontsS
               className="min-w-0 flex-1 truncate text-base text-white"
               style={{ fontFamily: resolveFontFamily(selectedKey) }}
             >
-              {customFontFamily(selectedKey) || FONT_OPTIONS.find((o) => o.value === selectedKey)?.label}
+              {customFontFamily(selectedKey) || FONT_OPTIONS.filter((o) => o.value === selectedKey).map((o) => fontLabel(o, t))[0]}
             </span>
             <PlanLockTag hint={planLock.hint('customFonts')} />
           </span>

@@ -126,7 +126,7 @@ export function useAnalytics(): AnalyticsData {
         }
       } catch (err) {
         console.error('Error fetching analytics:', err);
-        setError(err instanceof Error ? err.message : 'Failed to load analytics');
+        setError('analytics.loadFailed'); // a word-list key; the raw text is in the console
       } finally {
         setLoading(false);
       }

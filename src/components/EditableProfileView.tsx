@@ -4,7 +4,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { usePlanLock } from '@/hooks/usePlanLock';
 import { motion } from 'framer-motion';
 import { cropErrorCauseKey, HERO_MAX_PX } from '@/lib/crop';
-import { prepareImage, validateImageInput } from '@/lib/prepare-image';
+import { imageErrorText, prepareImage, validateImageInput } from '@/lib/prepare-image';
 import { canonicalHeroAspect, canonicalFullBleedAspect, DEFAULT_DEVICE_ID, resolveDevicePreset } from '@/lib/device-presets';
 // FIX.MEDIA.1 — the one definition of hero framing. Every hero-media surface in
 // this file resolves through it; nothing here may hardcode object-fit again.
@@ -584,6 +584,7 @@ const GALLERY_TILE_BOX = {
  *  in both paths. A crop can never leave the tile showing (TL.GAL.3b.1's fill
  *  floor), so no matte of any colour is ever behind the photo. */
 function GalleryPhoto({ src, label, styleJson, box }: { src: string; label: string | null; styleJson: unknown; box: GalleryTileBox }) {
+  const { t } = useLanguage();
   // CREDITS.LOOK.1: a wide still is cover-fitted around the same stored framing.
   const crop = box.aspect ? resolveStillMediaStyle(styleJson, box.aspect) : resolveGalleryMediaStyle(styleJson);
   // MEDIA.PHOTO.1: the renditions come off the one stored master. `src` stays
@@ -598,7 +599,7 @@ function GalleryPhoto({ src, label, styleJson, box }: { src: string; label: stri
   return (
     <ResponsiveImg
       src={src}
-      alt={label || 'Gallery photo'}
+      alt={label && label !== 'Photo' ? label : t('a11y.galleryPhoto')}
       className={crop ? 'absolute object-cover' : 'absolute inset-0 w-full h-full object-cover'}
       style={crop ?? undefined}
       loading="lazy"
@@ -787,7 +788,7 @@ function GalleryBlock({ block, theme, onEdit, onDelete }: Omit<ThemedBlockProps,
           <div key={item.id} className="relative flex-shrink-0 w-full h-full snap-center snap-always flex items-center justify-center p-4">
             {item.image_url && (
               // Rule 2: no crop, no object-cover — the original, whole.
-              <img src={item.image_url} alt={item.label || 'Photo'} className="max-w-full max-h-full object-contain rounded-lg" />
+              <img src={item.image_url} alt={item.label && item.label !== 'Photo' ? item.label : t('a11y.photo')} className="max-w-full max-h-full object-contain rounded-lg" />
             )}
             {item.label && item.label !== 'Photo' && (
               <p className="absolute bottom-6 left-0 right-0 text-center text-white/80 text-sm px-6">{item.label}</p>
@@ -1685,6 +1686,7 @@ export function HeroVideo({
   overlayOnTop?: boolean;
   overlayPortalEl?: HTMLElement | null;
 }) {
+  const { t } = useLanguage();
   const videoRef = useRef<HTMLVideoElement>(null);
   // Null until metadata arrives; the resolver covers correctly meanwhile.
   const [mediaAspect, setMediaAspect] = useState<number | null>(null);
@@ -1818,7 +1820,7 @@ export function HeroVideo({
         const replayBtn = (
           <button
             onClick={replay}
-            aria-label="Replay video"
+            aria-label={t('videoFeed.replay')}
             className={overlayOnTop
               ? 'fixed inset-0 z-[40]'
               : 'absolute inset-0 z-[6] flex items-center justify-center'}
@@ -1836,7 +1838,7 @@ export function HeroVideo({
         const soundBtn = (
         <button
           onClick={toggleSound}
-          aria-label={muted ? 'Unmute' : 'Mute'}
+          aria-label={muted ? t('videoFeed.unmute') : t('videoFeed.mute')}
           className={overlayOnTop
             ? 'fixed bottom-3 right-3 z-[40] bg-black/45 backdrop-blur-sm rounded-full p-2 transition-opacity hover:opacity-90'
             : 'absolute bottom-3 right-3 z-10 bg-black/45 backdrop-blur-sm rounded-full p-2 transition-opacity hover:opacity-90'}
@@ -2077,7 +2079,7 @@ export function EditableProfileView({
     // type, any size, raw to a public bucket. Same gate as every other site.
     const gate = validateImageInput(file);
     if (!gate.valid) {
-      toast.error(gate.error || t('editor.photo.uploadFailed'));
+      toast.error(imageErrorText(gate, t) || t('editor.photo.uploadFailed'));
       return;
     }
     // One prepare step: decode with EXIF orientation baked in, bound to the
@@ -2089,7 +2091,7 @@ export function EditableProfileView({
       prepared = (await prepareImage(file)).file;
     } catch (err) {
       console.error('[MEDIA.PHOTO.2] hero prepare failed:', err);
-      toast.error((err as Error)?.message || t('editor.photo.uploadFailed'));
+      toast.error(imageErrorText(err, t) || t('editor.photo.uploadFailed'));
       return;
     }
     const reader = new FileReader();
@@ -2271,7 +2273,7 @@ export function EditableProfileView({
       toast.error(t('editor.video.tooLarge'));
       return;
     }
-    toast('Uploading video…');
+    toast(t('dashboard.hero.uploading'));
     setPhotoSaving(true);
     try {
       const fileExt = file.name.split('.').pop() || 'mp4';

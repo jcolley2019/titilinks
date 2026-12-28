@@ -63,7 +63,8 @@ export default function Upgrade() {
       setCheckoutLoading(false);
       // 409 = already subscribed: toast + re-read the plan (→ the paid view).
       if (handleAlreadySubscribed(status)) return;
-      toast.error(t('upgrade.checkoutError'), { description: error });
+      console.error('[billing] checkout failed:', error);
+      toast.error(t('upgrade.checkoutError'));
     }
   };
 
@@ -75,9 +76,8 @@ export default function Upgrade() {
     if (error) {
       setPortalLoading(false);
       const noAccount = status === 409;
-      toast.error(noAccount ? t('settings.billingNoAccount') : t('settings.billingPortalError'), {
-        description: noAccount ? undefined : error,
-      });
+      if (!noAccount) console.error('[billing] portal failed:', error);
+      toast.error(noAccount ? t('settings.billingNoAccount') : t('settings.billingPortalError'));
     }
   };
 

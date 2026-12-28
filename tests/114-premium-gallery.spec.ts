@@ -120,7 +120,7 @@ const action = (page: Page, where: ReturnType<typeof panel>) => where.getByTestI
 
 const WORDS = {
   en: {
-    gallery: 'Template Gallery', tabs: ['Layouts', 'Styles', 'Premium'], desc: 'Big name, two-color photo', examples: 'Examples',
+    name: 'Poster', gallery: 'Template Gallery', tabs: ['Layouts', 'Styles', 'Premium'], desc: 'Big name, two-color photo', examples: 'Examples',
     names: { musician: 'Musician', creator: 'Creator', athlete: 'Athlete', shop: 'Shop' },
     note: 'Tap an example to try its colors on your page. Your own photo, links and words stay, and you can change the colors anytime in Design.',
     preview: 'Preview', apply: 'Apply', upgrade: 'Upgrade to Pro', back: 'Back',
@@ -129,13 +129,13 @@ const WORDS = {
     planError: "Couldn't check your plan. Try again.", design: 'Customize Profile',
   },
   es: {
-    gallery: 'Galería de plantillas', tabs: ['Diseños', 'Estilos', 'Premium'], desc: 'Nombre grande, foto a dos colores', examples: 'Ejemplos',
+    name: 'Afiche', gallery: 'Galería de plantillas', tabs: ['Formatos', 'Estilos', 'Premium'], desc: 'Foto a dos colores', examples: 'Ejemplos',
     names: { musician: 'Músico', creator: 'Creadora', athlete: 'Atleta', shop: 'Tienda' },
-    note: 'Toca un ejemplo para probar sus colores en tu página. Tu foto, tus enlaces y tus textos se quedan, y puedes cambiar los colores cuando quieras en Personaliza tu perfil.',
+    note: 'Toca un ejemplo para probar sus colores en tu página. Tu foto, tus enlaces y tus textos se quedan, y puedes cambiar los colores cuando quieras en Diseño.',
     preview: 'Vista previa', apply: 'Aplicar', upgrade: 'Mejorar a Pro', back: 'Volver',
-    trying: 'Probando Poster en tu página. Aún no se guarda nada.',
-    applied: 'Se aplicó Poster — copia de seguridad guardada en Instantáneas', backup: 'Antes de la plantilla: Poster',
-    planError: 'No pudimos comprobar tu plan. Inténtalo de nuevo.', design: 'Personaliza tu perfil',
+    trying: 'Probando Afiche en tu página. Aún no se guarda nada.',
+    applied: 'Se aplicó Afiche. Tu página anterior está en Copias guardadas.', backup: 'Antes de la plantilla: Afiche',
+    planError: 'No se pudo comprobar tu plan. Inténtalo de nuevo.', design: 'Diseño',
   },
 } as const;
 type Lang = keyof typeof WORDS;
@@ -302,7 +302,7 @@ for (const lang of ['en', 'es'] as const) {
       expect(c.src).toMatch(new RegExp(`poster-musician-${lang}[-.\\w]*\\.webp`));
       expect(c.natural).toEqual([480, 854]);
       expect(Math.abs(c.picture - 9 / 16)).toBeLessThan(0.01);
-      expect(c).toMatchObject({ name: 'Poster', sameRow: true, chevronLast: true, pill: false, line: W.desc, ellipsis: 'ellipsis', oneLine: 'nowrap' });
+      expect(c).toMatchObject({ name: W.name, sameRow: true, chevronLast: true, pill: false, line: W.desc, ellipsis: 'ellipsis', oneLine: 'nowrap' });
       // Two a row: the card is half the grid, less the gap.
       expect(Math.abs(c.width - (c.grid - 12) / 2)).toBeLessThan(1);
       await expect(panel(page).getByTestId('tpl-card-bar')).toHaveCount(0);
@@ -314,7 +314,7 @@ for (const lang of ['en', 'es'] as const) {
       await expect.poll(() => panel(page).getByTestId('premium-large-picture').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(480);
       await expect.poll(() => panel(page).locator('[data-testid^="premium-example-"] img').evaluateAll((imgs) => imgs.every((img) => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth === 480))).toBe(true);
       let s = await screen(page);
-      expect(s.title).toBe('Poster');
+      expect(s.title).toBe(W.name);
       expect(s.headerButtons).toBe(2);
 
       // 4.2 The selected example large: 218 by 392, corners 18, centred. Musician on opening.
@@ -412,7 +412,7 @@ for (const lang of ['en', 'es'] as const) {
       expect(v.numbered).toBeGreaterThan(0);
       // 5.3 The bar: pinned to the bottom of the page view, #0e0c09, a top rule, one centred line, two buttons.
       const b = v.bar!;
-      expect(b).toMatchObject({ bg: 'rgb(14, 12, 9)', rule: '1px', line: W.trying, lineAlign: 'center', bold: 'Poster' });
+      expect(b).toMatchObject({ bg: 'rgb(14, 12, 9)', rule: '1px', line: W.trying, lineAlign: 'center', bold: W.name });
       expect(b.buttons.map((x) => [x.text, x.kind])).toEqual([[W.back, null], [W.apply, 'apply']]);
       if (width === 1440) {
         // Inside the bottom of the phone frame, its buttons clear of the frame's round corners.
@@ -603,7 +603,7 @@ for (const lang of ['en', 'es'] as const) {
       await panel(page).getByTestId('gallery-tab-premium').click();
       const card = panel(page).getByTestId('premium-card-cartel');
       const order = await card.evaluate((el) => [...el.querySelector(':scope > span > span')!.children].map((n) => (n.getAttribute('data-testid') === 'plan-lock-tag' ? 'pill' : n.tagName === 'svg' ? 'chevron' : n.textContent)));
-      expect(order).toEqual(['Poster', 'pill', 'chevron']);
+      expect(order).toEqual([W.name, 'pill', 'chevron']);
       const fits = await card.evaluate((el) => { const row = el.querySelector(':scope > span > span') as HTMLElement; return row.scrollWidth <= row.clientWidth && row.getBoundingClientRect().right <= el.getBoundingClientRect().right; });
       expect(fits).toBe(true);
 
@@ -777,8 +777,8 @@ const SHEET_WORDS = {
     trying: 'Trying Sheet on your page. Nothing is saved yet.', applied: 'Sheet applied — backup saved in Snapshots', backup: 'Before template: Sheet',
   },
   es: {
-    name: 'Hoja', desc: 'Foto detrás de un panel suave', names: { creator: 'Creadora', coach: 'Coach', shop: 'Tienda', musician: 'Músico' },
-    trying: 'Probando Hoja en tu página. Aún no se guarda nada.', applied: 'Se aplicó Hoja — copia de seguridad guardada en Instantáneas', backup: 'Antes de la plantilla: Hoja',
+    name: 'Hoja', desc: 'Foto y panel suave', names: { creator: 'Creadora', coach: 'Coach', shop: 'Tienda', musician: 'Músico' },
+    trying: 'Probando Hoja en tu página. Aún no se guarda nada.', applied: 'Se aplicó Hoja. Tu página anterior está en Copias guardadas.', backup: 'Antes de la plantilla: Hoja',
   },
 } as const;
 async function openSheet(page: Page, lang: Lang) {
@@ -984,8 +984,8 @@ const TICKET_WORDS = {
     trying: 'Trying Ticket on your page. Nothing is saved yet.', applied: 'Ticket applied — backup saved in Snapshots', backup: 'Before template: Ticket',
   },
   es: {
-    name: 'Pase', desc: 'Tus enlaces como una pila de pases', names: { coach: 'Coach', musician: 'Músico', shop: 'Tienda', creator: 'Creadora' },
-    trying: 'Probando Pase en tu página. Aún no se guarda nada.', applied: 'Se aplicó Pase — copia de seguridad guardada en Instantáneas', backup: 'Antes de la plantilla: Pase',
+    name: 'Pase', desc: 'Enlaces como pases', names: { coach: 'Coach', musician: 'Músico', shop: 'Tienda', creator: 'Creadora' },
+    trying: 'Probando Pase en tu página. Aún no se guarda nada.', applied: 'Se aplicó Pase. Tu página anterior está en Copias guardadas.', backup: 'Antes de la plantilla: Pase',
   },
 } as const;
 async function openTicket(page: Page, lang: Lang) {
@@ -1186,8 +1186,8 @@ const CREDITS_WORDS = {
     trying: 'Trying Credits on your page. Nothing is saved yet.', applied: 'Credits applied — backup saved in Snapshots', backup: 'Before template: Credits',
   },
   es: {
-    name: 'Créditos', desc: 'Créditos de cine', names: { actor: 'Actriz', musician: 'Músico', filmmaker: 'Cineasta', creator: 'Creadora' },
-    trying: 'Probando Créditos en tu página. Aún no se guarda nada.', applied: 'Se aplicó Créditos — copia de seguridad guardada en Instantáneas', backup: 'Antes de la plantilla: Créditos',
+    name: 'Créditos', desc: 'Enlaces como en el cine', names: { actor: 'Actriz', musician: 'Músico', filmmaker: 'Cineasta', creator: 'Creadora' },
+    trying: 'Probando Créditos en tu página. Aún no se guarda nada.', applied: 'Se aplicó Créditos. Tu página anterior está en Copias guardadas.', backup: 'Antes de la plantilla: Créditos',
   },
 } as const;
 /** The page the Credits checks start from: the usual blocks, a video, and a grid gallery with its own speed. */
@@ -1421,7 +1421,7 @@ const SHOWCASE_WORDS = {
   },
   es: {
     name: 'Vitrina', desc: 'Tienda con botón fijo', names: { shop: 'Tienda', creator: 'Creadora', coach: 'Coach', photographer: 'Fotógrafo' },
-    trying: 'Probando Vitrina en tu página. Aún no se guarda nada.', applied: 'Se aplicó Vitrina — copia de seguridad guardada en Instantáneas', backup: 'Antes de la plantilla: Vitrina',
+    trying: 'Probando Vitrina en tu página. Aún no se guarda nada.', applied: 'Se aplicó Vitrina. Tu página anterior está en Copias guardadas.', backup: 'Antes de la plantilla: Vitrina',
   },
 } as const;
 /** The WhatsApp link of the page below: the fourth link of the third block. */
@@ -1690,7 +1690,7 @@ const STORE_WORDS = {
   },
   es: {
     name: 'Mostrador', desc: 'Tienda, menú y horario', names: { cafe: 'Café', salon: 'Salón', shop: 'Tienda', studio: 'Estudio' },
-    trying: 'Probando Mostrador en tu página. Aún no se guarda nada.', applied: 'Se aplicó Mostrador — copia de seguridad guardada en Instantáneas', backup: 'Antes de la plantilla: Mostrador',
+    trying: 'Probando Mostrador en tu página. Aún no se guarda nada.', applied: 'Se aplicó Mostrador. Tu página anterior está en Copias guardadas.', backup: 'Antes de la plantilla: Mostrador',
   },
 } as const;
 const SIX = ['cartel', 'hoja', 'pase', 'creditos', 'vitrina', 'mostrador'];

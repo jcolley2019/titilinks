@@ -661,7 +661,7 @@ try {
     // link" opens the new-link form. Nothing is typed; Add is never pressed.
     log('empty_page_nudge: the new-link form');
     await page
-      .getByText(lang === 'es' ? 'Agregar enlace' : 'Add link', { exact: true })
+      .getByText(lang === 'es' ? 'Agrega un enlace' : 'Add link', { exact: true })
       .filter({ visible: true })
       .first()
       .click();

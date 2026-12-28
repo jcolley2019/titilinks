@@ -235,7 +235,7 @@ export function CarouselEditor({ blockId, open, onOpenChange, onSave, panelMode 
       onOpenChange(false);
     } catch (error: any) {
       console.error('Error saving carousel:', error);
-      toast.error(error.message || t('carouselEditor.failedToSave'));
+      toast.error(t('carouselEditor.failedToSave'));
     } finally {
       setSaving(false);
     }

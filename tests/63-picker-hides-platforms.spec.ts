@@ -172,7 +172,7 @@ test.describe('TL.PLAT.HIDE.1 — editor picker', () => {
     const search = page.getByPlaceholder('Search platforms...');
 
     await search.fill('bigo');
-    await expect(page.getByText(`0 ${T['socialLinksEditor.platformsFound']}`, { exact: true })).toBeVisible();
+    await expect(page.getByText(T['socialLinksEditor.platformsFound'].replace('{n}', '0'), { exact: true })).toBeVisible();
     await expect(pickerRow(page, 'Bigo Live')).toHaveCount(0);
 
     for (const h of HIDDEN.slice(1)) {

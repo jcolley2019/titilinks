@@ -243,6 +243,6 @@ test.describe('Spanish', () => {
     await page.getByTestId('danger-confirm').click();
 
     await page.waitForURL(/\/goodbye/);
-    await expect(page.getByTestId('goodbye-title')).toHaveText(/Tu cuenta ha sido eliminada/i);
+    await expect(page.getByTestId('goodbye-title')).toHaveText(/Eliminamos tu cuenta/i);
   });
 });

@@ -29,6 +29,7 @@ const GOLD = '#C9A55C';
 // (plain link stack vs. a branded, animated page) without wiring any live
 // app state. Judgment call on placement/content — flagged for visual review.
 function FreeScreenMock() {
+  const { t } = useLanguage();
   return (
     <div className="flex h-full flex-col items-center px-5 pt-16 pb-6" style={{ backgroundColor: BG }}>
       <div className="h-16 w-16 rounded-full bg-white/10" />
@@ -39,7 +40,7 @@ function FreeScreenMock() {
           <div key={i} className="h-11 w-full rounded-xl border border-white/10 bg-white/5" />
         ))}
       </div>
-      <div className="mt-auto pt-6 text-[9px] text-white/30">Made with TitiLinks</div>
+      <div className="mt-auto pt-6 text-[9px] text-white/30">{t('publicFooter.madeWith')} TitiLinks</div>
     </div>
   );
 }
@@ -104,9 +105,9 @@ export function PricingSection() {
       setCheckoutLoading(false);
       // FRAGILE.SUB.1 — 409 = already subscribed; never a second checkout.
       if (handleAlreadySubscribed(status)) return;
+      console.error('[billing] checkout failed:', error);
       toast({
         title: tx('Could not start checkout', 'No se pudo iniciar el pago'),
-        description: error,
         variant: 'destructive',
       });
     }
@@ -117,18 +118,18 @@ export function PricingSection() {
       id: 'free',
       name: tx('Free', 'Gratis'),
       price: '$0',
-      periodLabel: tx('/forever', '/siempre'),
+      periodLabel: tx('/forever', ' para siempre'),
       desc: tx('Everything you need to launch your first page.', 'Todo para lanzar tu primera página.'),
       features: [
         tx('Unlimited links', 'Enlaces ilimitados'),
         tx('1 page', '1 página'),
-        tx('Basic analytics', 'Analíticas básicas'),
+        tx('Basic analytics', 'Estadísticas básicas'),
         tx('WhatsApp link builder', 'Creador de enlaces de WhatsApp'),
         tx('Basic themes', 'Temas básicos'),
         tx('Mobile-optimized', 'Optimizado para móvil'),
         tx('TitiLinks branding', 'Marca TitiLinks'),
       ],
-      cta: tx('Get started free', 'Empieza gratis'),
+      cta: tx('Get started free', 'Empezar gratis'),
       popular: false,
       comingSoon: false,
       founding: false,
@@ -141,14 +142,14 @@ export function PricingSection() {
       periodLabel: period,
       desc: proDesc(language),
       features: proFeatures(language),
-      cta: tx('Get started', 'Comenzar'),
+      cta: tx('Get started', 'Empezar'),
       popular: true,
       comingSoon: false,
       founding: true,
     },
     {
       id: 'business',
-      name: 'Business',
+      name: tx('Business', 'Negocio'),
       price: null,
       periodLabel: '',
       desc: tx('For teams and agencies managing creators.', 'Para equipos y agencias con varios creadores.'),
@@ -156,7 +157,7 @@ export function PricingSection() {
         tx('Everything in Pro', 'Todo lo de Pro'),
         tx('Team collaboration', 'Colaboración en equipo'),
         tx('White-label', 'Marca blanca'),
-        tx('API access', 'Acceso a API'),
+        tx('API access', 'Acceso a la API'),
         tx('Priority support', 'Soporte prioritario'),
       ],
       cta: tx('Coming soon', 'Próximamente'),
@@ -167,8 +168,8 @@ export function PricingSection() {
   ];
 
   const differentiators = [
-    tx('0% transaction fees — forever', '0% de comisión — para siempre'),
-    tx('English + Español, nativo', 'English + Español, nativo'),
+    tx('0% transaction fees — forever', '0% de comisión, para siempre'),
+    tx('English + Español, nativo', 'Inglés y español, nativo'),
     tx('WhatsApp-first for creators', 'Pensado en WhatsApp para creadores'),
   ];
 

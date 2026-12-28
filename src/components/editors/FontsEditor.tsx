@@ -37,6 +37,7 @@ import {
   resolveNameFontFamily,
   writePageFont,
   type FontOption,
+  fontLabel,
 } from '@/lib/fonts';
 import { resolveLookOption } from '@/lib/page-look';
 import type { HeaderDraft } from '@/lib/header-draft';
@@ -194,7 +195,7 @@ export function FontsEditor({ pageId, themeJson, onRefresh, onDraftChange }: Fon
                 className={`min-w-0 flex-1 ${locked ? 'opacity-50' : ''}`}
                 style={{ fontFamily: tab === 'name' ? resolveNameFontFamily(f.value) : f.fontFamily }}
               >
-                <span className={`block truncate text-base ${active ? 'text-white' : 'text-white/60'}`}>{f.label}</span>
+                <span className={`block truncate text-base ${active ? 'text-white' : 'text-white/60'}`}>{fontLabel(f, t)}</span>
                 <span className="block truncate text-xs text-white/40">{t('fonts.sample')}</span>
               </span>
               {locked && <Lock data-testid="font-row-lock" className="h-3.5 w-3.5 flex-shrink-0 text-[#C9A55C]/70" />}

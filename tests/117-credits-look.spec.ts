@@ -132,7 +132,7 @@ const WORDS = {
     smallLabel: 'Small label', shortLine: 'Short line',
   },
   es: {
-    gallery: 'Galería', links: 'Enlaces destacados', text: 'Texto', media: 'Medios Destacados', style: 'Estilo', save: 'Guardar',
+    gallery: 'Galería', links: 'Enlaces destacados', text: 'Texto', media: 'Contenido destacado', style: 'Estilo', save: 'Guardar',
     linkNames: ['Tarjetas y botones', 'Lista numerada', 'Tarjetas Wallet', 'Lista agrupada', 'Créditos'], linksPro: 'Más estilos de enlaces con Pro',
     textStyles: ['Texto', 'Texto en movimiento', 'Línea de créditos'], creditHelp: 'Un crédito por línea, como "fotografía: Nombre del estudio"', piecesPro: 'Texto en movimiento y Lista de fechas con Pro',
     smallLabel: 'Etiqueta pequeña', shortLine: 'Frase corta',

@@ -282,7 +282,7 @@ test.describe('Page Setup Wizard — AIS.0', () => {
     await page.addInitScript(() => localStorage.setItem('titilinks-language', 'es'));
     await installMocks(page, { plan: 'pro' });
     await openEditProfile(page, /editar perfil/i);
-    await openWizard(page, /configura mi página/i);
+    await openWizard(page, /configurar mi página/i);
 
     // Q1 localized.
     await expect(page.getByTestId('wizard-q1')).toContainText('¿Qué te describe mejor?');
@@ -298,7 +298,7 @@ test.describe('Page Setup Wizard — AIS.0', () => {
     // Apply → Spanish checklist.
     await page.getByTestId('wizard-top-card').getByRole('button', { name: 'Aplicar' }).click();
     await expect(page.getByTestId('wizard-done')).toBeVisible();
-    await expect(page.getByTestId('wizard-checklist')).toContainText('Añade tu número de WhatsApp');
+    await expect(page.getByTestId('wizard-checklist')).toContainText('Agrega tu número de WhatsApp');
     await expect(page.getByTestId('wizard-checklist')).toContainText('Configura tu botón de reservas');
   });
 
@@ -454,7 +454,7 @@ test.describe('Page Setup Wizard — AIS.0', () => {
     await installMocks(page, { plan: 'pro' });
     await mockReality(page, [], []);
     await openEditProfile(page, /editar perfil/i);
-    await openWizard(page, /configura mi página/i);
+    await openWizard(page, /configurar mi página/i);
 
     // Footer, localized.
     await expect(page.getByTestId('wizard-back')).toHaveText('Cancelar');
@@ -462,7 +462,7 @@ test.describe('Page Setup Wizard — AIS.0', () => {
 
     // grow_audience → socials + the retitled photo-or-video row.
     await applyAndReachDone(page, 'creator', 'grow_audience', 'Aplicar');
-    await expect(page.getByTestId('wizard-checklist')).toContainText('Añade tus redes sociales');
+    await expect(page.getByTestId('wizard-checklist')).toContainText('Agrega tus redes sociales');
     await expect(page.getByTestId('wizard-checklist')).toContainText('Sube una foto o video de perfil');
     await expect(page.getByTestId('wizard-finish')).toHaveText('Listo');
   });

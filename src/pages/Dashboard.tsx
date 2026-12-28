@@ -111,10 +111,10 @@ export default function Dashboard() {
     try {
       await navigator.clipboard.writeText(publicUrl);
       setCopied(true);
-      toast.success('Link copied');
+      toast.success(t('dash.linkCopied'));
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      toast.error('Could not copy link');
+      toast.error(t('dash.copyFailed'));
     }
   };
 
@@ -126,9 +126,9 @@ export default function Dashboard() {
   ];
 
   const quickActions = [
-    { to: '/dashboard/editor', icon: PenSquare, title: 'Edit your page', desc: 'Add links, blocks, and design' },
-    { to: '/dashboard/analytics', icon: BarChart3, title: 'Analytics', desc: 'Views, clicks, and goals' },
-    { to: '/dashboard/settings', icon: Cog, title: 'Settings', desc: 'Account and preferences' },
+    { to: '/dashboard/editor', icon: PenSquare, title: t('dash.editTitle'), desc: t('dash.editDesc') },
+    { to: '/dashboard/analytics', icon: BarChart3, title: t('dashLayout.analytics'), desc: t('dash.analyticsDesc') },
+    { to: '/dashboard/settings', icon: Cog, title: t('dashLayout.settings'), desc: t('dash.settingsDesc') },
   ];
 
   return (
@@ -173,7 +173,7 @@ export default function Dashboard() {
           <Card className="bg-card border-border">
             <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
               <div className="min-w-0">
-                <p className="text-xs text-muted-foreground mb-0.5">Your TitiLink</p>
+                <p className="text-xs text-muted-foreground mb-0.5">{t('dash.yourLink')}</p>
                 <p className="text-sm font-medium text-foreground truncate">
                   {publicUrl.replace(/^https?:\/\//, '')}
                 </p>
@@ -181,11 +181,11 @@ export default function Dashboard() {
               <div className="flex gap-2 shrink-0">
                 <Button variant="outline" size="sm" className="gap-1.5" onClick={copyLink}>
                   {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                  {copied ? 'Copied' : 'Copy'}
+                  {copied ? t('dash.copied') : t('dash.copy')}
                 </Button>
                 <Button asChild size="sm" className="gap-1.5">
                   <a href={publicUrl} target="_blank" rel="noreferrer">
-                    <ExternalLink className="h-4 w-4" /> View live
+                    <ExternalLink className="h-4 w-4" /> {t('dash.viewLive')}
                   </a>
                 </Button>
               </div>

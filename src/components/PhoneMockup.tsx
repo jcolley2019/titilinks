@@ -17,6 +17,7 @@ import {
   Plane, Film, Calendar, Play, Sparkles, MapPin, UtensilsCrossed, Clock,
   Briefcase, Mail, type LucideIcon,
 } from 'lucide-react';
+import { useLanguage } from '@/hooks/useLanguage';
 import type { TplCategory } from '@/lib/tpl-presets';
 import creatorCover from '@/assets/demo-creator.webp';
 import creatorBig from '@/assets/demo-creator-big.webp';
@@ -71,6 +72,8 @@ export type Example = {
   key: string;
   name: string;
   handle: string;
+  /** The Spanish page's own person, where the English name would read foreign. */
+  es?: { name: string; handle: string };
   followers: string;
   accent: string;
   cover: string;
@@ -81,6 +84,10 @@ export type Example = {
   category?: TplCategory;   // which category chip this persona lives under
   presetId?: string;        // TPL preset the "Start with this style" CTA applies
 };
+
+/** The person to draw: the Spanish page has its own where one is given. */
+export const examplePerson = (example: Example, lang: Lang) =>
+  (lang === 'es' && example.es) || { name: example.name, handle: example.handle };
 
 const SOCIALS: Social[] = [
   { Icon: Instagram, color: '#E1306C' },
@@ -136,6 +143,7 @@ export const EXAMPLES: Example[] = [
     key: 'musician',
     name: 'Leo Marsh',
     handle: '@leomarsh',
+    es: { name: 'Leo Márquez', handle: '@leo.marquez' },
     followers: '540K',
     accent: '#B69CFF',
     cover: musicianCover,
@@ -179,6 +187,7 @@ export const EXAMPLES: Example[] = [
     key: 'athlete',
     name: 'Jordan Hayes',
     handle: '@jhayes',
+    es: { name: 'Jordan Mena', handle: '@jordan.mena' },
     followers: '1.2M',
     accent: '#FF6B5A',
     cover: athleteCover,
@@ -227,7 +236,7 @@ export const EXAMPLES: Example[] = [
         type: 'products',
         items: [
           { img: businessP1, en: 'Glow Serum', es: 'Sérum Glow', price: '$38' },
-          { img: businessP2, en: 'Night Oil', es: 'Aceite de Noche', price: '$44' },
+          { img: businessP2, en: 'Night Oil', es: 'Aceite facial', price: '$44' },
         ],
       },
       { type: 'cta', bg: '#C9822E', fg: '#2a1602', Icon: ShoppingBag, en: 'Shop the collection', es: 'Ver la colección' },
@@ -266,6 +275,7 @@ export const TEMPLATE_EXTRAS: Example[] = [
     key: 'cafe',
     name: 'Emma Larsen',
     handle: '@emmas.cafe',
+    es: { name: 'Emma Salazar', handle: '@cafe.laesquina' },
     followers: '24K',
     accent: '#E8A44D',
     cover: demoCafe,
@@ -287,6 +297,7 @@ export const TEMPLATE_EXTRAS: Example[] = [
     key: 'photographer',
     name: 'Marcus Cole',
     handle: '@marcuscole.photo',
+    es: { name: 'Marcos Cárdenas', handle: '@marcos.foto' },
     followers: '176K',
     accent: '#7C9CC4',
     cover: demoMedia,
@@ -295,13 +306,14 @@ export const TEMPLATE_EXTRAS: Example[] = [
     presetId: 'estudio',
     blocks: [
       { type: 'gallery', imgs: [demoPhoto1, demoPhoto2, demoPhoto3, demoPhoto4] },
-      { type: 'bigcard', img: demoShoot, en: 'Watch my showreel', es: 'Mira mi showreel' },
+      { type: 'bigcard', img: demoShoot, en: 'Watch my showreel', es: 'Mira mi reel' },
     ],
   },
   {
     key: 'minimal',
     name: 'Daniel Osei',
     handle: '@danielosei',
+    es: { name: 'Daniel Rojas', handle: '@daniel.rojas' },
     followers: '12K',
     accent: '#E9E4D8',
     cover: demoMinimal,
@@ -368,6 +380,8 @@ function ImageCard({ img, title, aspect }: { img: string; title: string; aspect:
 
 function FullBleedScreen({ example, lang }: { example: Example; lang: Lang }) {
   const tx = (en: string, es: string) => (lang === 'es' ? es : en);
+  const { t } = useLanguage();
+  const person = examplePerson(example, lang);
   const fb = example.fullBleed!;
   // Match the app's real full_bleed + FS.SURFACE glass: rgba(255,255,255,0.10)
   // fill + blur, a white hairline — or a gold hairline for the framed look.
@@ -377,7 +391,7 @@ function FullBleedScreen({ example, lang }: { example: Example; lang: Lang }) {
   return (
     <div className="relative h-full w-full overflow-hidden">
       {/* Edge-to-edge photo */}
-      <img src={fb.img} alt={`${example.name} TitiLinks page`} className="absolute inset-0 h-full w-full object-cover object-top" />
+      <img src={fb.img} alt={t('a11y.creatorPage').replace('{name}', person.name)} className="absolute inset-0 h-full w-full object-cover object-top" />
       {/* Legibility scrim — light at the top so the face reads, deep at the bottom under the buttons */}
       <div className="absolute inset-0" style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.35) 0%, transparent 30%, transparent 44%, rgba(0,0,0,0.82) 100%)' }} />
 
@@ -386,9 +400,9 @@ function FullBleedScreen({ example, lang }: { example: Example; lang: Lang }) {
         {/* Identity */}
         <div className="flex flex-col items-center">
           <h3 className="font-display text-[20px] font-semibold leading-tight text-white" style={{ textShadow: '0 2px 12px rgba(0,0,0,0.7)' }}>
-            {example.name}
+            {person.name}
           </h3>
-          <p className="text-[11px] text-white/70">{example.handle}</p>
+          <p className="text-[11px] text-white/70">{person.handle}</p>
         </div>
 
         {/* Social row — glass chips */}
@@ -436,6 +450,8 @@ function FullBleedScreen({ example, lang }: { example: Example; lang: Lang }) {
 /* ── One example page inside the phone screen ───────────────────────── */
 
 function PhoneScreen({ example, lang }: { example: Example; lang: Lang }) {
+  const { t } = useLanguage();
+  const person = examplePerson(example, lang);
   if (example.fullBleed) return <FullBleedScreen example={example} lang={lang} />;
   const tx = (en: string, es: string) => (lang === 'es' ? es : en);
 
@@ -443,14 +459,14 @@ function PhoneScreen({ example, lang }: { example: Example; lang: Lang }) {
     <div className="flex h-full w-full flex-col">
       {/* Immersive cover */}
       <div className="relative h-[272px] w-full flex-shrink-0 overflow-hidden">
-        <img src={example.cover} alt={`${example.name} TitiLinks page`} className="h-full w-full object-cover object-top" />
+        <img src={example.cover} alt={t('a11y.creatorPage').replace('{name}', person.name)} className="h-full w-full object-cover object-top" />
         <div className="absolute inset-x-0 top-0 h-20" style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.5), transparent)' }} />
         <div className="absolute inset-0" style={{ background: `linear-gradient(to bottom, transparent 40%, ${BG} 100%)` }} />
         <div className="absolute inset-x-0 bottom-2.5 flex flex-col items-center">
           <h3 className="font-display text-[18px] font-semibold leading-tight text-white" style={{ textShadow: '0 2px 12px rgba(0,0,0,0.7)' }}>
-            {example.name}
+            {person.name}
           </h3>
-          <p className="text-[11px] text-white/60">{example.handle}</p>
+          <p className="text-[11px] text-white/60">{person.handle}</p>
         </div>
       </div>
 

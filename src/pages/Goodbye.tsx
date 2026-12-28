@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom';
 import { Heart } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/hooks/useLanguage';
+import { AppHead } from '@/components/AppHead';
 import { marketingPath } from '@/lib/seo-marketing-html';
 
 export default function Goodbye() {
@@ -16,6 +17,7 @@ export default function Goodbye() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
+      <AppHead />
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
