@@ -1,5 +1,6 @@
 // LINK.STYLE.1 — how a Featured Links block is drawn: Cards & buttons, Song
-// rows, Wallet cards, Grouped list or (CREDITS.LOOK.1) Credits.
+// rows, Wallet cards, Grouped list, (CREDITS.LOOK.1) Credits or
+// (STOREFRONT.LOOK.1) Menu lines.
 //
 // The choice is LOOK_OPTIONS.linkCard (src/lib/page-look.ts): the links block's
 // title JSON, field `display`. This module is the one place that field is read
@@ -11,7 +12,7 @@ import { resolveLookOption } from '@/lib/page-look';
 import { platformFromUrl } from '@/lib/platform-from-url';
 
 /** The styles that are built, in the order the style panel shows them. */
-export const LINK_STYLES = ['buttons', 'index', 'wallet', 'grouped', 'credits'] as const;
+export const LINK_STYLES = ['buttons', 'index', 'wallet', 'grouped', 'credits', 'menu'] as const;
 export type LinkStyle = (typeof LINK_STYLES)[number];
 
 type Obj = Record<string, unknown>;
@@ -29,8 +30,7 @@ function readConfig(title: string | null | undefined): Obj | null {
 }
 
 /**
- * The style a links block renders in. Absent, unknown and not-yet-built values
- * (`menu`) are 'buttons'. With a plan (null included) a Pro style the
+ * The style a links block renders in. Absent and unknown values are 'buttons'. With a plan (null included) a Pro style the
  * plan lacks is 'buttons' too; without one it is what is saved.
  */
 export function resolveLinkStyle(title: string | null | undefined, plan?: string | null): LinkStyle {

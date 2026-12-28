@@ -3,7 +3,8 @@
 // flat {font,bold,size,align} format (applies that shared style to both).
 //
 // POSTER.PIECES.1 — `display` is how the block is drawn: absent = Text,
-// 'ticker' = Moving strip, (CREDITS.LOOK.1) 'billing' = Credit line
+// 'ticker' = Moving strip, (CREDITS.LOOK.1) 'billing' = Credit line,
+// (STOREFRONT.LOOK.1) 'hours' = the page's opening hours under the heading
 // (LOOK_OPTIONS.textDisplay in src/lib/page-look.ts). This module is the one
 // place that key is read and written.
 
@@ -30,7 +31,7 @@ export interface TextConfig {
 }
 
 /** The looks that are built, in the order the editor shows them. */
-export const TEXT_DISPLAYS = ['text', 'ticker', 'billing'] as const;
+export const TEXT_DISPLAYS = ['text', 'ticker', 'billing', 'hours'] as const;
 export type TextDisplay = (typeof TEXT_DISPLAYS)[number];
 
 export const DEFAULT_HEADING_STYLE: ElementStyle = { font: '', bold: true, size: 'lg', align: 'left' };
@@ -88,8 +89,8 @@ export function parseTextConfig(raw: string | null | undefined): TextConfig {
 }
 
 /**
- * How a text block is drawn. Absent, unknown and not-yet-built values
- * (`hours`) are 'text'. With a plan (null included) a Moving strip or a Credit
+ * How a text block is drawn. Absent and unknown values are 'text'. Hours is
+ * free. With a plan (null included) a Moving strip or a Credit
  * line is 'text' on a plan without it; without one it is what is saved.
  */
 export function resolveTextDisplay(display: unknown, plan?: string | null): TextDisplay {

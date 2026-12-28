@@ -409,7 +409,7 @@ test('strip: a visitor of a Free page gets the plain text, and a value that is n
     return page.locator('h3').evaluate((el) => el.parentElement!.outerHTML);
   };
   const today = await html(undefined, 'pro');
-  for (const display of ['text', 'stamp', 'hours', 'nonsense']) expect(await html(display, 'pro'), display).toBe(today);
+  for (const display of ['text', 'stamp', 'Hours', 'nonsense']) expect(await html(display, 'pro'), display).toBe(today);
   expect(await html('ticker', 'free'), 'Free visitors get the text').toBe(await html(undefined, 'free'));
 });
 

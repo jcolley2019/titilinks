@@ -140,12 +140,12 @@ const page0 = (more: Partial<Pin> = {}): Pin => ({ blocks: std(), ...more });
 
 const WORDS = {
   en: {
-    pages: 'Pages', styles: ['Hero', 'Full Screen', 'Sheet'], sheetDesc: 'Your photo behind a panel.',
+    pages: 'Pages', styles: ['Hero', 'Full Screen', 'Sheet', 'Color band'], sheetDesc: 'Your photo behind a panel.',
     edge: 'Panel edge', edges: ['Straight', 'Round', 'Fade'], edgeHint: 'How the panel meets your photo.',
     sheetPro: 'Sheet is a Pro style', list: 'List', linksPro: 'More link styles with Pro', save: 'Save', made: 'Made with',
   },
   es: {
-    pages: 'Páginas', styles: ['Hero', 'Pantalla Completa', 'Hoja'], sheetDesc: 'Tu foto detrás de un panel.',
+    pages: 'Páginas', styles: ['Hero', 'Pantalla Completa', 'Hoja', 'Banda de color'], sheetDesc: 'Tu foto detrás de un panel.',
     edge: 'Borde del panel', edges: ['Recto', 'Redondo', 'Difuminado'], edgeHint: 'Cómo se une el panel con tu foto.',
     sheetPro: 'Hoja es un estilo Pro', list: 'Lista', linksPro: 'Más estilos de enlaces con Pro', save: 'Guardar', made: 'Hecho con',
   },
@@ -629,13 +629,13 @@ for (const lang of LANGS) {
       const canvas = await openCanvas(page, page0({ lang }));
       await openPages(page, lang);
 
-      // Three across, the same button, in this order; Sheet is the page's style.
+      // Four, two by two (STOREFRONT.LOOK.1 added Color band), the same button, in this order; Sheet is the page's style.
       const m = await menu(page);
       expect(m.styles.map((s) => s.name)).toEqual([...L.styles]);
       expect(m.styles[2].desc).toBe(L.sheetDesc);
-      expect(m.styles.map((s) => s.pressed)).toEqual(['false', 'false', 'true']);
-      expect(m.styles.map((s) => s.lock)).toEqual([0, 0, 0]);
-      expect(new Set(m.styles.map((s) => Math.round(s.y)))).toHaveProperty('size', 1);
+      expect(m.styles.map((s) => s.pressed)).toEqual(['false', 'false', 'true', 'false']);
+      expect(m.styles.map((s) => s.lock)).toEqual([0, 0, 0, 0]);
+      expect(new Set(m.styles.map((s) => Math.round(s.y)))).toHaveProperty('size', 2);
       expect(new Set(m.styles.map((s) => Math.round(s.w)))).toHaveProperty('size', 1);
       expect(new Set(m.styles.map((s) => `${s.border} ${s.radius}`))).toHaveProperty('size', 1);
       expect(m.styles.some((s) => s.cut), 'no word is cut').toBe(false);
@@ -703,8 +703,8 @@ for (const lang of LANGS) {
     await openPages(page, lang);
     const m = await menu(page);
     expect(m.styles.map((s) => s.name)).toEqual([...L.styles]);
-    expect(m.styles.map((s) => s.lock)).toEqual([0, 0, 1]);
-    expect(m.styles.map((s) => s.pressed)).toEqual(['true', 'false', 'false']);
+    expect(m.styles.map((s) => s.lock)).toEqual([0, 0, 1, 1]);
+    expect(m.styles.map((s) => s.pressed)).toEqual(['true', 'false', 'false', 'false']);
     expect(m.styles.some((s) => s.cut)).toBe(false);
     expect(m.sideways).toBeLessThanOrEqual(0);
     expect(m.widest).toBeLessThanOrEqual(m.width + 0.5);
@@ -729,7 +729,7 @@ test('Pages on a Free plan, the page already a Sheet: the saved style stays sele
   const canvas = await openCanvas(page, page0({ plan: 'free', edge: 'round' }));
   await openPages(page, 'en');
   const m = await menu(page);
-  expect(m.styles.map((s) => [s.pressed, s.lock])).toEqual([['false', 0], ['false', 0], ['true', 1]]);
+  expect(m.styles.map((s) => [s.pressed, s.lock])).toEqual([['false', 0], ['false', 0], ['true', 1], ['false', 1]]);
   await expect(edgeRow(page)).toHaveCount(0);
   await styleButton(page, 'sheet').click();
   await page.waitForTimeout(700);

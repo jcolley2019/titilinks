@@ -197,6 +197,9 @@ export interface LinkItem {
   bg_color?: string | null;
   title_color?: string | null;
   style_json?: Record<string, any> | null;
+  /** STOREFRONT.LOOK.1 — a Menu lines link's price, saved as a product's is. */
+  price?: number | null;
+  currency?: string | null;
 }
 
 /** A block_items row as the editor holds it — on load AND after a save, so a
@@ -214,6 +217,8 @@ function toLinkItem(item: BlockItem): LinkItem {
     bg_color: item.bg_color ?? null,
     title_color: item.title_color ?? null,
     style_json: (item.style_json as Record<string, any> | null) ?? null,
+    price: item.price ?? null,
+    currency: item.currency ?? null,
   };
 }
 
@@ -494,6 +499,7 @@ function LinkDetailPanel({
   sheetTheme,
   ticketTheme,
   showcaseTheme,
+  storefrontTheme,
   dock,
   pageTheme,
   numberOf,
@@ -524,6 +530,9 @@ function LinkDetailPanel({
   /** SHOWCASE.LOOK.1: the page wears the Showcase theme at the owner's plan (a
    *  small link in a pair with no picture is then a text tile, with a short line). */
   showcaseTheme?: boolean;
+  /** STOREFRONT.LOOK.1: the page wears the Storefront theme at the owner's plan (a
+   *  Menu lines block's featured link is then the featured item). */
+  storefrontTheme?: boolean;
   /** SHOWCASE.LOOK.1: "Dock this link at the bottom" (Pro). `docked` is the id
    *  the page's look names; `onChange` hears the draft id to dock on Save, null
    *  for none, or undefined for no change. Absent → no switch. */
@@ -559,6 +568,9 @@ function LinkDetailPanel({
   const styled = linkStyle !== 'buttons';
   const isWallet = linkStyle === 'wallet';
   const isGrouped = linkStyle === 'grouped';
+  // STOREFRONT.LOOK.1 — Menu lines: the name, the price and the short line under it.
+  const isMenu = linkStyle === 'menu';
+  const [priceText, setPriceText] = useState<Record<'a' | 'b', string>>(() => ({ a: item.price == null ? '' : String(item.price), b: partnerItem?.price == null ? '' : String(partnerItem.price) }));
   const [sample, setSample] = useState<Record<'a' | 'b', OpenSample | null>>({ a: firstOpen.a.sample, b: firstOpen.b?.sample ?? null });
   /** The sample this slot still is: opened from one and not touched since. */
   const untouchedSample = (slot: 'a' | 'b', card: LinkItem | null): OpenSample | null => {
@@ -602,7 +614,9 @@ function LinkDetailPanel({
   // TICKET.LOOK.1 — and on a Ticket-theme page a Wallet cards block: its
   // featured link is the open card on top of the stack. Nothing else about the
   // link's fields changes there (a wallet card already has them).
-  const canFeature = isIndex || (blockLinkStyle === 'grouped' && isGrouped && !!sheetTheme) || (blockLinkStyle === 'wallet' && isWallet && !!ticketTheme);
+  const canFeature = isIndex || (blockLinkStyle === 'grouped' && isGrouped && !!sheetTheme) || (blockLinkStyle === 'wallet' && isWallet && !!ticketTheme)
+    // STOREFRONT.LOOK.1 — and on a Storefront-theme page a Menu lines block: its featured link is the featured item.
+    || (isMenu && !!storefrontTheme);
   const isFeatured = canFeature && isFeaturedCard(active.style_json);
   const isMain = isFeatured && isGrouped;
 
@@ -1583,8 +1597,30 @@ function LinkDetailPanel({
           {/* FIRST.RUN.1 — Subtitle, shown exactly when the live card paints one:
               a Large button, or a Large card with a picture whose title is
               shown. Small cards (pair mode) and Small buttons never paint one. */}
-          {(styled ? isWallet : !isPair && (active.size === 'medium'
+          {(styled ? isWallet || (isMenu && !isFeatured) : !isPair && (active.size === 'medium'
             || (active.size === 'big' && !!active.image_url && active.style_json?.hide_title !== true))) && subtitleField}
+          {/* STOREFRONT.LOOK.1 — Menu lines: the price at the end of the line. A
+              whole number or a number with cents; empty is no price, and no dots. */}
+          {isMenu && (
+            <div className="space-y-1">
+              <Label htmlFor="link-price" className="text-sm">{t('menu.priceOptional')}</Label>
+              <ClearableInput
+                id="link-price"
+                data-testid="link-price"
+                inputMode="decimal"
+                value={priceText[activeKey]}
+                onChange={(e) => {
+                  const text = e.target.value.replace(',', '.').replace(/[^\d.]/g, '').replace(/^(\d*\.\d{0,2}).*$/, '$1').slice(0, 9);
+                  setPriceText((prev) => ({ ...prev, [activeKey]: text }));
+                  const value = text === '' || text === '.' ? null : Number(text);
+                  setActive((prev) => ({ ...prev, price: value, currency: value == null ? prev.currency ?? null : prev.currency || 'USD' }));
+                }}
+                onClear={() => { setPriceText((prev) => ({ ...prev, [activeKey]: '' })); setActive((prev) => ({ ...prev, price: null })); }}
+                placeholder="0.00"
+                className="h-10"
+              />
+            </div>
+          )}
           {/* SHOWCASE.LOOK.1 — on a Showcase page a small link in a pair with no
               picture is a text tile: its short line shows there, so it is edited here. */}
           {!styled && isPair && showcaseTheme && !active.image_url && subtitleField}
@@ -1592,10 +1628,10 @@ function LinkDetailPanel({
           {/* LINK.STYLE.1 — the short label at the end of the link's line.
               POSTER.PIECES.1 — on the featured card it is the small label above
               the title, so it loses "on the right". */}
-          {styled && (
+          {styled && (!isMenu || isFeatured) && (
             <div className="space-y-1">
               {/* CREDITS.LOOK.1 — in Credits it is the small label at the left of the row. */}
-              <Label className="text-sm">{linkStyle === 'credits' ? t('credits.smallLabel') : isFeatured && isIndex ? t('poster.label') : t('linkStyle.rightLabel')}</Label>
+              <Label className="text-sm">{linkStyle === 'credits' ? t('credits.smallLabel') : isFeatured && (isIndex || isMenu) ? t('poster.label') : t('linkStyle.rightLabel')}</Label>
               <ClearableInput
                 data-testid="link-right-label"
                 value={active.badge || ''}
@@ -2202,6 +2238,8 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
   // SHOWCASE.LOOK.1 — the Showcase theme (text tiles), and the docked link: the
   // id the page's look names as saved, the switch's draft, and its one writer.
   const showcaseTheme = pageLook.theme === 'vitrina' && pageLook.pageStyle !== 'sheet';
+  // STOREFRONT.LOOK.1 — the Storefront theme: a Menu lines block's featured link is the featured item.
+  const storefrontTheme = pageLook.theme === 'mostrador' && pageLook.pageStyle !== 'sheet';
   const savedDock = dockedLinkId(themeJson, activePageId);
   const dockIntent = useRef<string | null | undefined>(undefined);
   const dockLocked = planLock.lookLocked('dockedLink', '00000000-0000-4000-8000-000000000000');
@@ -2214,7 +2252,7 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
     if (real !== savedDock) await onDockSave(real ?? 'off');
   };
   /** This block draws one featured link apart from the rest. */
-  const featuresLink = linkStyle === 'index' || (linkStyle === 'grouped' && sheetTheme) || (linkStyle === 'wallet' && ticketTheme);
+  const featuresLink = linkStyle === 'index' || (linkStyle === 'grouped' && sheetTheme) || (linkStyle === 'wallet' && ticketTheme) || (linkStyle === 'menu' && storefrontTheme);
   /** SHEET.LOOK.1 — the style ONE link is drawn in (its own, where links mix). */
   const styleOf = (item: { style_json?: unknown } | null | undefined) => linkStyleOf(item?.style_json, linkStyle, lookPlan);
   const [loading, setLoading] = useState(true);
@@ -2376,6 +2414,8 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
         ? styleJson
         : null) as Tables<'block_items'>['style_json'],
       order_index: orderIndex,
+      // STOREFRONT.LOOK.1: only a Menu lines block writes a link's price.
+      ...(linkStyle === 'menu' ? { price: item.price ?? null, currency: item.price == null ? item.currency ?? null : item.currency || 'USD' } : null),
     };
   };
 
@@ -2591,6 +2631,7 @@ export function LinksEditor({ blockId, open, onOpenChange, onSave, panelMode, di
           sheetTheme={sheetTheme}
           ticketTheme={ticketTheme}
           showcaseTheme={showcaseTheme}
+          storefrontTheme={storefrontTheme}
           dock={directMode && onDockSave ? {
             docked: savedDock,
             locked: dockLocked,

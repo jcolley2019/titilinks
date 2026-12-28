@@ -42,8 +42,8 @@
 import { relativeLuminance } from '@/lib/contrast';
 import { can } from '@/lib/entitlements';
 import { DEFAULT_NAME_FONT, isKnownFontKey } from '@/lib/fonts';
-import { resolveEffectivePageStyle } from '@/lib/surface';
-import type { PageId, PageStyle, StoredPageStyle } from '@/lib/theme-defaults';
+import { isBandPage, resolveEffectivePageStyle } from '@/lib/surface';
+import type { PageId, StoredPageStyle } from '@/lib/theme-defaults';
 
 type PlanLike = string | null | undefined;
 type Obj = Record<string, unknown>;
@@ -314,8 +314,10 @@ export type ResolvedLook = Omit<Pick<LookValues, PageLookKey>, 'pageStyle'> & {
   /** null = no premium theme, or a plan without premiumThemes. */
   theme: LookThemeId | null;
   palette: string | null;
-  /** The page style that RENDERS — resolveEffectivePageStyle's answer, gated. */
-  pageStyle: PageStyle;
+  /** The page style that RENDERS — resolveEffectivePageStyle's answer, gated.
+   *  STOREFRONT.LOOK.1: 'band' (Color band) for a page whose own style is
+   *  'band', on a plan with premium themes; 'hero' without. */
+  pageStyle: StoredPageStyle;
 };
 
 // ── Value rules ─────────────────────────────────────────────────────────────
@@ -371,10 +373,11 @@ export function resolveLookOption<K extends LookOptionKey>(
  * lacks is replaced by its free value, and the theme by none. Never mutates
  * `themeJson`.
  *
- * The page style is resolveEffectivePageStyle's answer, so a stored style it
- * does not render yet ('band') keeps falling back exactly as it does today, on
- * every plan. SHEET.LOOK.1: 'sheet' is rendered, and it is Pro — a plan without
- * premiumThemes gets 'full_bleed', the same pinned photo with today's page on it.
+ * The page style is resolveEffectivePageStyle's answer. SHEET.LOOK.1: 'sheet'
+ * is rendered, and it is Pro — a plan without premiumThemes gets 'full_bleed',
+ * the same pinned photo with today's page on it. STOREFRONT.LOOK.1: a page whose
+ * OWN style is 'band' is a Color band page, also Pro — a plan without
+ * premiumThemes gets 'hero', what a stored 'band' always fell back to.
  */
 export function resolveLook(themeJson: unknown, activePageId: PageId, plan?: string | null): ResolvedLook {
   const raw = isObj(themeJson) ? themeJson : {};
@@ -391,7 +394,7 @@ export function resolveLook(themeJson: unknown, activePageId: PageId, plan?: str
     const def = LOOK_OPTIONS[key];
     const home = def.home;
     const saved =
-      home.at === 'pageStyle' ? resolveEffectivePageStyle(themeJson, activePageId)
+      home.at === 'pageStyle' ? (isBandPage(themeJson, activePageId) ? 'band' : resolveEffectivePageStyle(themeJson, activePageId))
       : home.at === 'typography' ? typography[home.field]
       : options[key];
     out[key] = gateValue(def, readValue(def, saved), gated);

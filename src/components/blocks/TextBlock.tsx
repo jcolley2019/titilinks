@@ -11,6 +11,7 @@ import type { Plan } from '@/lib/entitlements';
 import type { ThemedBlockProps } from './types';
 import { CreditLine } from './CreditLine';
 import { MovingStrip } from './MovingStrip';
+import { HoursList, useBusinessHours } from '@/components/storefront-look';
 
 const SIZE_CLASS: Record<ElementStyle['size'], string> = {
   sm: 'text-sm',
@@ -36,6 +37,7 @@ function elementClasses(s: ElementStyle, isHeading: boolean, visitorPlan?: Plan)
 
 export function TextBlock({ block, theme, visitorPlan }: ThemedBlockProps & { visitorPlan?: Plan }) {
   const cfg = parseTextConfig(block.title);
+  const hours = useBusinessHours();
   // POSTER.PIECES.1 — a Moving strip draws the text's lines its own way, and
   // only those: a saved heading is not drawn (stripMessages). The look
   // is what the title says: a plan without it has already had it removed
@@ -49,13 +51,27 @@ export function TextBlock({ block, theme, visitorPlan }: ThemedBlockProps & { vi
   if (display === 'billing') {
     return <CreditLine credits={billingCredits(cfg)} theme={theme} />;
   }
-  if (!cfg.heading && !cfg.body) return null;
-
   const h = elementClasses(cfg.headingStyle, true, visitorPlan);
   const b = elementClasses(cfg.bodyStyle, false, visitorPlan);
+  // STOREFRONT.LOOK.1 — Hours: the box's heading, then the page's opening hours
+  // (the saved text is not drawn). With no hours saved there is no list.
+  if (display === 'hours') {
+    if (!hours) return null;
+    return (
+      <HoursList
+        heading={cfg.heading}
+        hours={hours}
+        theme={theme}
+        headingNode={cfg.heading ? (
+          <h3 className={cn('leading-snug', h.className)} style={{ color: theme.typography.text_color, fontFamily: h.fontFamily }}>{cfg.heading}</h3>
+        ) : null}
+      />
+    );
+  }
+  if (!cfg.heading && !cfg.body) return null;
 
   return (
-    <div className="px-1 py-2">
+    <div className="px-1 py-2" data-text-block={cfg.body ? 'text' : 'heading'}>
       {cfg.heading && (
         <h3
           className={cn('leading-snug', h.className)}

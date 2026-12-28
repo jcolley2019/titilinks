@@ -33,7 +33,21 @@ export function resolveEffectivePageStyle(themeJson: unknown, activePageId: Page
   // SHEET.LOOK.1: 'sheet' is a page's own style only (the Pages menu and the
   // Sheet theme both write it there); the profile-level fallback stays as it was.
   if (own === 'full_bleed' || own === 'hero' || own === 'sheet') return own;
+  // STOREFRONT.LOOK.1: a Color band page is a hero page here, whatever the profile-level style.
+  if (own === 'band') return 'hero';
   return t.pageStyle === 'full_bleed' ? 'full_bleed' : 'hero';
+}
+
+/**
+ * STOREFRONT.LOOK.1 — true when the page's OWN stored style is 'band' (Color
+ * band). A band page is a hero page in every way but its header, so
+ * resolveEffectivePageStyle keeps answering 'hero' for it and every existing
+ * consumer is untouched; the band itself is drawn by EditableProfileView,
+ * which asks resolveLook (src/lib/page-look.ts) so the plan gate applies.
+ */
+export function isBandPage(themeJson: unknown, activePageId: PageId): boolean {
+  const t = (themeJson && typeof themeJson === 'object' ? themeJson : {}) as { pages?: PagesConfig };
+  return t.pages?.[activePageId]?.style === 'band';
 }
 
 /**

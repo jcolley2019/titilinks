@@ -11,9 +11,10 @@
 //
 // Five themes today: 'cartel', shown as "Poster", (SHEET.LOOK.1) 'hoja', shown
 // as "Sheet", (TICKET.LOOK.1) 'pase', shown as "Ticket", and (CREDITS.LOOK.1)
-// 'creditos', shown as "Credits", and (SHOWCASE.LOOK.1) 'vitrina', shown as
-// "Showcase". The last one is an entry to add to PREMIUM_THEMES; nothing else in
-// this file names a theme.
+// 'creditos', shown as "Credits", (SHOWCASE.LOOK.1) 'vitrina', shown as
+// "Showcase", and (STOREFRONT.LOOK.1) 'mostrador', shown as "Storefront". The
+// last one is an entry to add to PREMIUM_THEMES; nothing else in this file
+// names a theme.
 //
 // The two builders are pure, and the Preview (Editor.tsx's try-on) hands their
 // result straight to the visitor view, so a preview is exactly what Apply saves.
@@ -25,10 +26,10 @@
 
 import { can } from '@/lib/entitlements';
 import { parseEventsBlockConfig, withEventsLook, type EventsDisplay } from '@/lib/event-fields';
-import { STACK_COLORS, writeLinkStyle, type LinkStyle } from '@/lib/link-styles';
+import { STACK_COLORS, featuredLinkOf, writeFeaturedCard, writeLinkStyle, type LinkStyle } from '@/lib/link-styles';
 import { resolveLook, writeLookTheme, type LookOptionsPatch, type LookThemeId } from '@/lib/page-look';
 import { firstWhatsAppLinkId, findDockedLink, writeProductLayout, type DockBlock, type ProductLayout } from '@/lib/showcase';
-import type { PageId, PageStyle } from '@/lib/theme-defaults';
+import type { PageId, StoredPageStyle } from '@/lib/theme-defaults';
 
 /** The gallery layouts a block's title JSON can name ('full' is the absent value). */
 export type GalleryLayout = 'full' | 'filmstrip' | 'grid';
@@ -73,7 +74,7 @@ export interface PremiumTheme {
   /** TICKET.LOOK.1 — the applied example's id is kept as theme_json.look.palette. */
   remembersExample?: boolean;
   /** The ACTIVE page's style. */
-  pageStyle: PageStyle;
+  pageStyle: StoredPageStyle;
   /** How every links block of the page is drawn, and every events block
    *  (absent: events blocks are left as they are). */
   linkStyle: LinkStyle;
@@ -87,6 +88,9 @@ export interface PremiumTheme {
   /** SHOWCASE.LOOK.1 — when the page has nothing docked, Apply docks its first
    *  WhatsApp link (a page with none docks nothing). */
   docksWhatsApp?: boolean;
+  /** STOREFRONT.LOOK.1 — in every links block that has no featured link, Apply
+   *  features the first link that has a picture (linkToFeature). */
+  featuresPicture?: boolean;
   /** The first example is the one a screen opens on. */
   examples: readonly PremiumExample[];
 }
@@ -236,6 +240,38 @@ export const PREMIUM_THEMES: readonly PremiumTheme[] = [
       { id: 'photographer', nameKey: 'premium.example.photographer', tint: '#050505', ink: '#EDEBE6' },
     ],
   },
+  // STOREFRONT.LOOK.1 — Storefront: a Color band page (the name, the short line
+  // and the icons on a band in the button colour under a clean-edged photo), the
+  // links as menu lines with one featured item, the products as shop cards, the
+  // opening hours with an "open now" tag on the photo. The @handle is not
+  // stored off: a band never draws it, and a plan without the style keeps it.
+  // Hours are never invented: with none saved there is no tag and no list.
+  {
+    id: 'mostrador',
+    name: 'Storefront',
+    nameKey: 'premium.mostrador.name',
+    descKey: 'premium.mostrador.desc',
+    options: {
+      photoTreatment: 'clean',
+      nameAlign: 'left',
+      roleLine: 'beside',
+      iconsStyle: 'outlined',
+      iconsPlacement: 'band',
+      iconsAlign: 'right',
+      statusPill: 'openNow',
+    },
+    font: 'lora',
+    pageStyle: 'band',
+    linkStyle: 'menu',
+    productLayout: 'grid',
+    featuresPicture: true,
+    examples: [
+      { id: 'cafe', nameKey: 'premium.example.cafe', tint: '#F5F6F2', ink: '#14261D', accent: '#1F4D3A', onAccent: '#F5F6F2' },
+      { id: 'salon', nameKey: 'premium.example.salon', tint: '#F6F5F3', ink: '#1A1A1A', accent: '#8C2F4B', onAccent: '#FFFFFF' },
+      { id: 'shop', nameKey: 'premium.example.shop', tint: '#0A0A0A', ink: '#F4F4F4', accent: '#C9A55C', onAccent: '#0A0A0A' },
+      { id: 'studio', nameKey: 'premium.example.studio', tint: '#0A0A0A', ink: '#F4F4F4', accent: '#D8FF3D', onAccent: '#0A0A0A' },
+    ],
+  },
 ];
 
 /** A theme and one of its examples, by id: what a creator has picked on a
@@ -339,6 +375,18 @@ export function buildPremiumThemeJson(
 export interface PremiumBlock {
   type: string;
   title?: string | null;
+  /** Read only by a theme that features a link (the Preview hands them in). */
+  items?: ReadonlyArray<{ image_url?: string | null; size?: string | null; style_json?: unknown }>;
+}
+
+/**
+ * STOREFRONT.LOOK.1 — the link a theme that features one picks in a links
+ * block: the first link that has a picture and is not a Small card, when no
+ * link of the block is featured already. Null otherwise.
+ */
+export function linkToFeature<T extends { image_url?: string | null; size?: string | null; style_json?: unknown }>(items: readonly T[]): T | null {
+  if (featuredLinkOf(items)) return null;
+  return items.find((item) => !!item.image_url && item.size !== 'small') ?? null;
 }
 
 /**
@@ -377,13 +425,19 @@ export function premiumBlockTitle(theme: PremiumTheme, block: PremiumBlock): str
 
 /**
  * The page's blocks wearing the theme (the Preview). Only links and events
- * titles change, and a gallery's under a theme that sets its layout: text
+ * titles change, a gallery's under a theme that sets its layout, and (a theme
+ * that features a link) the picked link's own style: text
  * blocks, featured cards, items, order and visibility are not touched. A block that does not change is the same object, and when
  * nothing changes the input array comes back.
  */
 export function wearPremiumBlocks<B extends PremiumBlock>(theme: PremiumTheme, blocks: B[]): B[] {
   const out = blocks.map((block) => {
     const title = premiumBlockTitle(theme, block);
+    const pick = theme.featuresPicture && block.type === 'links' && block.items ? linkToFeature(block.items) : null;
+    if (pick) {
+      const items = block.items!.map((item) => (item === pick ? { ...item, style_json: writeFeaturedCard(item.style_json, true) } : item));
+      return { ...block, title, items };
+    }
     return title === block.title ? block : { ...block, title };
   });
   return out.some((block, i) => block !== blocks[i]) ? out : blocks;
@@ -459,8 +513,9 @@ const inFlightPages = new Set<string>();
  *
  * Writes NOTHING and returns a refusal unless the plan was read successfully
  * and has premiumThemes. Then, in this order: the auto snapshot (a failure
- * aborts with nothing written), the reads, ONE theme_json update, and the
- * block title updates on every mode of the page. Never throws.
+ * aborts with nothing written), the reads, ONE theme_json update, the block
+ * title updates on every mode of the page, and (a theme that features a link)
+ * one link per links block. Never throws.
  */
 export async function applyPremiumTheme(
   opts: PremiumApplyOptions,
@@ -538,6 +593,30 @@ export async function applyPremiumTheme(
       for (const change of premiumBlockChanges(theme, blocks)) {
         const { error: titleErr } = await client.from('blocks').update({ title: change.title }).eq('id', change.id);
         if (titleErr) throw titleErr;
+      }
+
+      // 5) STOREFRONT.LOOK.1 — the featured item: in every links block that has
+      //    none, the first link with a picture.
+      if (theme.featuresPicture) {
+        const allLinks = blocks.filter((block) => block.type === 'links');
+        if (allLinks.length) {
+          const { data: rows, error: rowsErr } = await client
+            .from('block_items')
+            .select('id, block_id, image_url, size, style_json, order_index')
+            .in('block_id', allLinks.map((block) => block.id));
+          if (rowsErr) throw rowsErr;
+          const ordered = [...(rows ?? [])].sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0));
+          for (const block of allLinks) {
+            const pick = linkToFeature(ordered.filter((row) => row.block_id === block.id));
+            if (!pick) continue;
+            const { error: itemErr } = await client
+              .from('block_items')
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              .update({ style_json: writeFeaturedCard(pick.style_json, true) as any })
+              .eq('id', pick.id);
+            if (itemErr) throw itemErr;
+          }
+        }
       }
       return { status: 'applied' };
     } catch (error) {

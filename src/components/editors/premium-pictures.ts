@@ -49,6 +49,15 @@ import showcaseCoachEn from '@/assets/premium/showcase-coach-en.webp';
 import showcaseCoachEs from '@/assets/premium/showcase-coach-es.webp';
 import showcasePhotographerEn from '@/assets/premium/showcase-photographer-en.webp';
 import showcasePhotographerEs from '@/assets/premium/showcase-photographer-es.webp';
+// STOREFRONT.LOOK.1 — the Storefront theme's four examples.
+import storefrontCafeEn from '@/assets/premium/storefront-cafe-en.webp';
+import storefrontCafeEs from '@/assets/premium/storefront-cafe-es.webp';
+import storefrontSalonEn from '@/assets/premium/storefront-salon-en.webp';
+import storefrontSalonEs from '@/assets/premium/storefront-salon-es.webp';
+import storefrontShopEn from '@/assets/premium/storefront-shop-en.webp';
+import storefrontShopEs from '@/assets/premium/storefront-shop-es.webp';
+import storefrontStudioEn from '@/assets/premium/storefront-studio-en.webp';
+import storefrontStudioEs from '@/assets/premium/storefront-studio-es.webp';
 
 /** `<theme id>/<example id>` → the picture in English and in Spanish. */
 const PICTURES: Record<string, { en: string; es: string }> = {
@@ -72,6 +81,10 @@ const PICTURES: Record<string, { en: string; es: string }> = {
   'vitrina/creator': { en: showcaseCreatorEn, es: showcaseCreatorEs },
   'vitrina/coach': { en: showcaseCoachEn, es: showcaseCoachEs },
   'vitrina/photographer': { en: showcasePhotographerEn, es: showcasePhotographerEs },
+  'mostrador/cafe': { en: storefrontCafeEn, es: storefrontCafeEs },
+  'mostrador/salon': { en: storefrontSalonEn, es: storefrontSalonEs },
+  'mostrador/shop': { en: storefrontShopEn, es: storefrontShopEs },
+  'mostrador/studio': { en: storefrontStudioEn, es: storefrontStudioEs },
 };
 
 /** An example's picture in the viewer's language; undefined when none was made. */

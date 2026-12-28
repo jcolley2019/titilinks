@@ -33,6 +33,7 @@ const LABEL_KEYS: Record<LinkStyle, string> = {
   wallet: 'linkStyle.wallet',
   grouped: 'linkStyle.grouped',
   credits: 'linkStyle.credits',
+  menu: 'linkStyle.menu',
 };
 
 const GOLD = 'bg-[#C9A55C]';
@@ -84,6 +85,18 @@ const ART: Record<LinkStyle, ReactNode> = {
         <span key={role} className="flex items-center gap-[7px]">
           <span className="flex w-[34%] shrink-0 justify-end"><span className={cn('h-[4px] rounded-full', role, GOLD)} /></span>
           <span className="min-w-0 flex-1"><span className={cn('block h-[8px] rounded-[2px] bg-white', value)} /></span>
+        </span>
+      ))}
+    </span>
+  ),
+  // STOREFRONT.LOOK.1 — a name, a dotted leader, a price.
+  menu: (
+    <span className="flex h-full flex-col justify-center">
+      {['w-[44%]', 'w-[56%]', 'w-[38%]'].map((name, i) => (
+        <span key={name} className={cn('flex h-[24px] items-center gap-[5px]', i > 0 && 'border-t border-white/15')}>
+          <span className={cn('h-[7px] shrink-0 rounded-[2px] bg-white', name)} />
+          <span className="min-w-0 flex-1 border-b border-dotted border-white/50" />
+          <span className={cn('h-[7px] w-[16%] shrink-0 rounded-[2px]', GOLD)} />
         </span>
       ))}
     </span>

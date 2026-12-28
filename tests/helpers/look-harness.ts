@@ -23,6 +23,10 @@ export interface LookPin {
   /** The owner's plan as the editor reads it: an answer, no answer yet, or a failed read. */
   plan?: 'pro' | 'free' | 'loading' | 'error';
   lang?: 'en' | 'es';
+  /** STOREFRONT.LOOK.1 — the pinned clock, where a spec needs its own (the default is NOW). */
+  now?: Date;
+  /** STOREFRONT.LOOK.1 — how many of the blocks draw nothing on the public page (an hours list with no hours saved). */
+  absent?: number;
 }
 
 export const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -57,7 +61,7 @@ export const settled = (page: Page) =>
   page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
 async function prepare(page: Page, pin: LookPin) {
   await page.unrouteAll({ behavior: 'ignoreErrors' });
-  await page.clock.setFixedTime(NOW);
+  await page.clock.setFixedTime(pin.now ?? NOW);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript((l) => localStorage.setItem('titilinks-language', l), pin.lang ?? 'en');
 }
@@ -163,7 +167,7 @@ export function lookHarness<P extends LookPin>(opts: LookHarnessOptions<P>) {
     await serve(page, pin);
     await page.goto(`/${TEST_HANDLE}`);
     await expect(page.locator('[data-name-scrim] h1, [data-name-moved]').first()).toBeVisible({ timeout: 30_000 });
-    const wanted = pin.blocks.filter((b) => b.type !== 'social_links').length;
+    const wanted = pin.blocks.filter((b) => b.type !== 'social_links').length - (pin.absent ?? 0);
     await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('section')].filter((s) => s.getBoundingClientRect().height > 0).length), { timeout: 20_000 })
       .toBeGreaterThanOrEqual(wanted);
     await page.evaluate(() => Promise.race([

@@ -5,6 +5,7 @@ import { useLookTheme } from '@/components/sheet-look';
 import type { LinkStyle } from '@/lib/link-styles';
 import { CreditPairs } from './CreditPairs';
 import { GroupedList } from './GroupedList';
+import { MenuLines } from './MenuLines';
 import { PassStack } from './PassStack';
 import { SongRows } from './SongRows';
 import { WalletCards } from './WalletCards';
@@ -23,6 +24,8 @@ export function StyledLinks({
   // stack of passes. Everywhere else they are today's cards.
   const passes = useLookTheme() === 'pase';
   if (linkStyle === 'credits') return <CreditPairs {...props} />;
+  // STOREFRONT.LOOK.1 — Menu lines.
+  if (linkStyle === 'menu') return <MenuLines {...props} />;
   if (linkStyle === 'index') return <SongRows {...props} firstNumber={previewNumber} />;
   if (linkStyle === 'wallet' && passes) return <PassStack {...props} />;
   if (linkStyle === 'wallet') return <WalletCards {...props} compact={previewNumber !== undefined} />;

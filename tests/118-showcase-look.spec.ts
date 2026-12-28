@@ -564,6 +564,22 @@ test('the docked link: dark on a dark page and light on a light one; a long titl
   expect([gone.dock, gone.room, gone.whatsapp]).toEqual([null, 0, 1]);
 });
 
+// STOREFRONT.LOOK.1 (ride-along) — the note goes before the title is cut.
+test('the docked link at 360: a title that only fits without its small note drops the note and is shown whole; on a wider screen the note is back', async ({ page }) => {
+  const pin = page0({ blocks: [icons(2), links([{ label: 'Order on WhatsApp today', url: 'https://wa.me/15550111', subtitle: 'Replies in 1 h' }])], options: { dockedLink: uuid(205) } });
+  await sized(page, 360);
+  await openPublic(page, pin);
+  const narrow = (await view(page)).dock!;
+  expect([narrow.title!.text, narrow.title!.cut, narrow.note!.box.w], 'the whole title, and no note').toEqual(['Order on WhatsApp today', false, 0]);
+  expect(narrow.title!.box.right).toBeLessThanOrEqual(narrow.go.box.x);
+  expect(narrow.go.box.right, 'the button stays at the right end').toBeGreaterThan(narrow.box.right - 60);
+  await sized(page, 430);
+  await openPublic(page, pin);
+  const wide = (await view(page)).dock!;
+  expect([wide.title!.cut, wide.note!.text]).toEqual([false, 'Replies in 1 h']);
+  expect(wide.note!.box.w, 'the note is shown where there is room').toBeGreaterThan(40);
+});
+
 test('motion: the docked link slides up once on a visitor\'s first load', async ({ page }) => {
   await sized(page, 390);
   await openPublic(page, page0());

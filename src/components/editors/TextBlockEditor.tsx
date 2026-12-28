@@ -17,6 +17,10 @@ import { FONT_OPTIONS, customFontFamily, isCustomFontKey, resolveFontFamily } fr
 import { usePlanLock } from '@/hooks/usePlanLock';
 import { PlanLockNote } from '@/components/PlanLock';
 import { StyleChoice } from './StyleChoice';
+import { HoursFields } from './HoursFields';
+import { browserTimeZone, defaultBusinessHours, readBusinessHours, type BusinessHours } from '@/lib/business-hours';
+import { resolveLook } from '@/lib/page-look';
+import type { PageId } from '@/lib/theme-defaults';
 import {
   parseTextConfig,
   defaultTextConfig,
@@ -41,9 +45,14 @@ interface TextBlockEditorProps {
   onSave?: () => void;
   panelMode?: boolean;
   onTitleDraftChange?: (title: string | null) => void;
+  /** STOREFRONT.LOOK.1 — the page's theme: its opening hours and the tag on the photo. */
+  themeJson?: unknown;
+  activePageId?: PageId;
+  /** Saves the hours and the tag in one write of the page's theme. */
+  onHoursSave?: (hours: BusinessHours, showTag: boolean) => Promise<boolean>;
 }
 
-export function TextBlockEditor({ blockId, open, onOpenChange, onSave, panelMode, onTitleDraftChange }: TextBlockEditorProps) {
+export function TextBlockEditor({ blockId, open, onOpenChange, onSave, panelMode, onTitleDraftChange, themeJson, activePageId = 'page1', onHoursSave }: TextBlockEditorProps) {
   const { t } = useLanguage();
   const planLock = usePlanLock();
   const [loading, setLoading] = useState(true);
@@ -59,17 +68,31 @@ export function TextBlockEditor({ blockId, open, onOpenChange, onSave, panelMode
   // CREDITS.LOOK.1 — the Credit line: the third look, locked as the strip is.
   const isCredit = display === 'billing';
   const creditLocked = planLock.lookLocked('textDisplay', 'billing');
+  // STOREFRONT.LOOK.1 — Hours (free): the heading and the page's opening hours.
+  // The hours belong to the page (theme_json.businessHours), so they are read
+  // from its theme and saved with Save; the tag on the photo is Pro.
+  const isHours = display === 'hours';
+  const [hours, setHours] = useState<BusinessHours | null>(() => readBusinessHours(themeJson));
+  const [showTag, setShowTag] = useState(() => resolveLook(themeJson, activePageId).statusPill === 'openNow');
+  const [savedHours, setSavedHours] = useState(() => JSON.stringify([readBusinessHours(themeJson), resolveLook(themeJson, activePageId).statusPill === 'openNow']));
+  const tagLocked = planLock.lookLocked('statusPill', 'openNow');
+  const hoursDirty = isHours && JSON.stringify([hours, showTag]) !== savedHours;
   /** A Pro look the plan lacks, unless it is the one already saved. */
   const lockedLook = (look: TextDisplay) =>
     look !== savedDisplay && ((look === 'ticker' && stripLocked) || (look === 'billing' && creditLocked));
   // Text shows the heading and the styling; the other two are one box of lines.
-  const isPlain = !isStrip && !isCredit;
+  const isPlain = !isStrip && !isCredit && !isHours;
   const chooseDisplay = (next: TextDisplay) => {
     if (next === display) return;
     // Locked: the upsell, and nothing changes. A saved strip can be picked again.
     if (lockedLook(next)) { planLock.upsell('posterPieces'); return; }
-    setConfig((prev) => withTextDisplay(prev, next));
-    if (next !== 'text') setTarget('body');
+    // First use of Hours: Monday to Saturday 9:00 am to 6:00 pm in the owner's time zone, and the heading "Hours".
+    if (next === 'hours' && !hours) setHours(defaultBusinessHours(browserTimeZone()));
+    setConfig((prev) => {
+      const shown = withTextDisplay(prev, next);
+      return next === 'hours' && !prev.heading.trim() ? { ...shown, heading: t('hours.style') } : shown;
+    });
+    if (next !== 'text') setTarget(next === 'hours' ? 'heading' : 'body');
   };
   // TL.EDIT.DIRTY.1 — Save is live only when the config (as saved: trimmed)
   // differs from what was loaded / last saved.
@@ -124,6 +147,11 @@ export function TextBlockEditor({ blockId, open, onOpenChange, onSave, panelMode
         heading: config.heading.trim(),
         body: config.body.trim(),
       };
+      // The page's hours first (one write of the theme), then the box itself.
+      if (hoursDirty && hours && onHoursSave) {
+        if (!(await onHoursSave(hours, showTag && !tagLocked))) return;
+        setSavedHours(JSON.stringify([hours, showTag]));
+      }
       const { error } = await supabase
         .from('blocks')
         .update({ title: JSON.stringify(clean) })
@@ -184,13 +212,14 @@ export function TextBlockEditor({ blockId, open, onOpenChange, onSave, panelMode
               { value: 'text', label: t('blockEditor.text') },
               { value: 'ticker', label: t('poster.strip'), locked: stripLocked },
               { value: 'billing', label: t('credits.line'), locked: creditLocked },
+              { value: 'hours', label: t('hours.style') },
             ]}
           />
 
           {/* A Moving strip is one box, and its lines are all the strip shows. The
               heading and the styling are not shown, not drawn and not changed:
               Text brings them back as they were. A Credit line, the same. */}
-          {isPlain && (
+          {(isPlain || isHours) && (
           <div className="space-y-1">
             <label className="text-xs text-white/60">{t('blockEditor.heading')}</label>
             <input
@@ -207,6 +236,18 @@ export function TextBlockEditor({ blockId, open, onOpenChange, onSave, panelMode
           </div>
           )}
 
+          {isHours && hours && (
+            <HoursFields
+              hours={hours}
+              onChange={setHours}
+              showTag={showTag}
+              onShowTag={(on) => { if (on && tagLocked) { planLock.upsell('storefrontPieces'); return; } setShowTag(on); }}
+              tagLocked={tagLocked}
+              lockHint={planLock.hint('storefrontPieces')}
+            />
+          )}
+
+          {!isHours && (
           <div className="space-y-1">
             <label htmlFor="text-block-body" className="text-xs text-white/60">{isStrip ? t('poster.stripBox') : t('blockEditor.text')}</label>
             <textarea
@@ -226,6 +267,7 @@ export function TextBlockEditor({ blockId, open, onOpenChange, onSave, panelMode
             {isStrip && <p data-testid="text-strip-note" className="text-xs leading-relaxed text-white/45">{t('poster.stripMotion')}</p>}
             {isCredit && <p data-testid="text-credit-note" className="text-xs leading-relaxed text-white/45">{t('credits.lineHelp')}</p>}
           </div>
+          )}
 
           {isPlain && (
           <div className="rounded-lg border border-white/10 p-3 space-y-3">
@@ -343,7 +385,7 @@ export function TextBlockEditor({ blockId, open, onOpenChange, onSave, panelMode
             <Button onClick={() => onOpenChange(false)} className="flex-1 h-12 rounded-xl bg-white/10 text-white border border-white/20 hover:bg-white/20">
               {t('blockEditor.cancel')}
             </Button>
-            <Button onClick={handleSave} disabled={saving || !isDirty} className="flex-1 h-12 rounded-xl bg-[#C9A55C] text-black font-semibold hover:bg-[#C9A55C]/90 disabled:opacity-40">
+            <Button onClick={handleSave} disabled={saving || (!isDirty && !hoursDirty)} className="flex-1 h-12 rounded-xl bg-[#C9A55C] text-black font-semibold hover:bg-[#C9A55C]/90 disabled:opacity-40">
               {saving ? (<><Loader2 className="h-4 w-4 animate-spin" />{t('blockEditor.saving')}</>) : t('blockEditor.save')}
             </Button>
           </div>

@@ -159,10 +159,10 @@ export interface HeroConfig {
 export type PageStyle = 'hero' | 'full_bleed' | 'sheet';
 
 /** TP.F0 — every page style a theme_json may STORE: the rendered set plus
- *  'band', the Pro page style typed ahead of its renderer (TP.M1). Until
- *  resolveEffectivePageStyle accepts it, a stored 'band' falls back exactly
- *  like any other unknown value does today. The brick that builds it moves it
- *  into PageStyle and handles every consumer the compiler names. */
+ *  'band' (Color band, Pro; STOREFRONT.LOOK.1). A band page is a hero page with
+ *  its name on a band of colour under the photo, so resolveEffectivePageStyle
+ *  still answers 'hero' for it; resolveLook (src/lib/page-look.ts) is what
+ *  says 'band', at the owner's plan. */
 export type StoredPageStyle = PageStyle | 'band';
 
 /** The two pages a profile can have. Doubles as the key into PagesConfig and

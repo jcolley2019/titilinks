@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, cloneElement, lazy, Suspense, type ReactElement } from 'react';
+import { useState, useRef, useEffect, useMemo, cloneElement, lazy, Suspense, type ReactElement } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { usePlanLock } from '@/hooks/usePlanLock';
@@ -91,6 +91,8 @@ import { ICON_TILE_GLYPH_PX, iconTileLook, type IconTileLook } from '@/component
 import { LookThemeContext, SHEET, SheetBackdrop } from '@/components/sheet-look';
 import { MediaFrameContext, RoleAbove, STILL_TILE_BOX, useCreditsEntrance, useMediaFrame } from '@/components/credits-look';
 import { EmailFieldContext, TaglineSizeContext, useTaglineSize } from '@/components/showcase-look';
+import { BandSign, BusinessHoursContext, StatusTag, bandColors } from '@/components/storefront-look';
+import { readBusinessHours } from '@/lib/business-hours';
 import { ICON_OUTLINE_CLASS, ICON_OUTLINE_GLYPH_PX, LookPaletteContext, TICKET, iconOutlineLook, ticketHandleColor, ticketHandleHalo, type IconOutlineLook } from '@/components/ticket-look';
 import { SocialLinksBlock } from '@/components/blocks/SocialLinksBlock';
 import { ProductCardsBlock } from '@/components/blocks/ProductCardsBlock';
@@ -2362,23 +2364,28 @@ export function EditableProfileView({
   const pageLook = resolveLookWithDraft(page.theme_json, headerDraft, selectedMode, editMode ? planLock.lookPlan : visitorPlan);
   // 'below' counts only on a hero page: a full-screen page renders it as 'page'.
   // SHEET.LOOK.1: on a Sheet the name is always on the panel, under its top edge.
-  const nameBelow = isSheet || (pageLook.namePlacement === 'below' && !isFullBleedTheme(theme));
+  // STOREFRONT.LOOK.1 — the Color band page style ('band', Pro: pageLook gives a
+  // plan without it 'hero'). A hero page whose name, short line and icons sit on
+  // a band in the button colour, directly under the photo's clean edge.
+  const isBand = pageLook.pageStyle === 'band' && !isFullBleedTheme(theme) && !isSheet;
+  const bandLook = isBand ? bandColors(theme) : null;
+  const nameBelow = isSheet || isBand || (pageLook.namePlacement === 'below' && !isFullBleedTheme(theme));
   const nameAlign = pageLook.nameAlign;
   const nameFlex = nameAlign === 'left' ? 'flex-start' : nameAlign === 'right' ? 'flex-end' : 'center';
   // NAME.MOVE.1: 'photo' = the name is placed on the photo, nameY (0-100) up its
   // travel, and may be Large or Poster (nameScale). Only the name moves.
-  const nameMoved = pageLook.namePlacement === 'photo' && !isSheet;
-  const handleShown = pageLook.showHandle !== 'off';
+  const nameMoved = pageLook.namePlacement === 'photo' && !isSheet && !isBand;
+  const handleShown = pageLook.showHandle !== 'off' && !isBand; // a band never draws the @handle
   // A moved name leaves no line for the handle to share: beside renders as under.
   // POSTER.LOOK.1 — the options the Poster look is made of. Each is today's
   // value on every other page and only branches the render when it differs.
   // The two-colour photo (hero pages only): its two colours, else null.
-  const twoTone = pageLook.photoTreatment === 'twoTone' && !isFullBleedTheme(theme) && !isSheet ? twoToneColors(theme) : null;
+  const twoTone = pageLook.photoTreatment === 'twoTone' && !isFullBleedTheme(theme) && !isSheet && !isBand ? twoToneColors(theme) : null;
   // There the name is the tint, unless the creator picked a colour (plain white
   // is the stored default, not a pick).
   // SHEET.LOOK.1: on a Sheet's panel the name is the page's text colour, by the same rule.
-  const nameTint = (picked?: string) => ((twoTone || isSheet || pageLook.theme === 'vitrina') && (!picked || /^#f{3}(f{3})?$/i.test(picked))
-    ? (twoTone ? twoTone.tint : theme.typography.text_color)
+  const nameTint = (picked?: string) => ((twoTone || isSheet || bandLook || pageLook.theme === 'vitrina') && (!picked || /^#f{3}(f{3})?$/i.test(picked))
+    ? (twoTone ? twoTone.tint : bandLook ? bandLook.onBand : theme.typography.text_color)
     : picked);
   const nameCaps = pageLook.lettering === 'caps';
   // The short line beside the @handle, and the icons at that row's end (the page
@@ -2386,7 +2393,9 @@ export function EditableProfileView({
   // CREDITS.LOOK.1 — roleLine 'above': the same words over the name instead (not
   // on a name moved onto the photo, and not on a Sheet, whose name starts the panel).
   const roleText = pageLook.roleLine === 'beside' ? pageLook.roleText.trim() : '';
-  const roleAbove = pageLook.roleLine === 'above' && !isSheet && !nameMoved ? pageLook.roleText.trim() : '';
+  const roleAbove = pageLook.roleLine === 'above' && !isSheet && !isBand && !nameMoved ? pageLook.roleText.trim() : '';
+  // STOREFRONT.LOOK.1 — on a band the short line sits under the name, in the band.
+  const bandRole = isBand && (pageLook.roleLine === 'beside' || pageLook.roleLine === 'above') ? pageLook.roleText.trim() : '';
   // SHOWCASE.LOOK.1 — roleLine 'footer': the same words at the right end of the page's footer.
   const footerRow = pageLook.theme !== 'cartel' && (pageLook.theme === 'vitrina' || pageLook.roleLine === 'footer');
   const footerRole = pageLook.roleLine === 'footer' ? pageLook.roleText.trim() : '';
@@ -2394,23 +2403,29 @@ export function EditableProfileView({
   // their own under the handle (so never at the row's end), on any page style.
   const iconTiles: IconTileLook | null = pageLook.iconsStyle === 'tiles' ? iconTileLook(theme) : null;
   // TICKET.LOOK.1 — iconsStyle 'outlined': each icon in a ringed circle, on any page style.
-  const iconOutline: IconOutlineLook | null = pageLook.iconsStyle === 'outlined' ? iconOutlineLook(theme) : null;
+  // STOREFRONT.LOOK.1: on a band the icons are always ringed circles, 36px, in the band's text colour.
+  const iconOutline: IconOutlineLook | null = bandLook
+    ? { glyph: bandLook.onBand, box: { color: bandLook.onBand, borderColor: `color-mix(in srgb, ${bandLook.onBand} 42%, transparent)`, width: 36, height: 36 } }
+    : pageLook.iconsStyle === 'outlined' ? iconOutlineLook(theme) : null;
   // The premium theme the page is drawn in. Sheet's own lettering ('hoja') goes
   // with the Sheet page style: on any other style the page keeps its options only.
   // TICKET.LOOK.1: and Ticket's ('pase') with every style but Sheet.
   // CREDITS.LOOK.1: and Credits' ('creditos'), the same.
-  const lookTheme: LookThemeId | null = (pageLook.theme === 'hoja' && !isSheet) || ((pageLook.theme === 'pase' || pageLook.theme === 'creditos' || pageLook.theme === 'vitrina') && isSheet) ? null : pageLook.theme;
+  const lookTheme: LookThemeId | null = (pageLook.theme === 'hoja' && !isSheet) || ((pageLook.theme === 'pase' || pageLook.theme === 'creditos' || pageLook.theme === 'vitrina' || pageLook.theme === 'mostrador') && isSheet) ? null : pageLook.theme;
   const isTicket = lookTheme === 'pase';
   // SHOWCASE.LOOK.1 — the Showcase theme ('vitrina'): its row puts the icons' slot before the name (CSS floats it right).
   const isShowcase = lookTheme === 'vitrina';
   // photoTreatment 'clean' (hero pages): the fade layer is not drawn. With the name
   // under the photo on a plain page colour, the panel also leaves its first 2rem
   // unpainted, so the photo shows down to its own bottom edge, a straight line.
-  const cleanEdge = pageLook.photoTreatment === 'clean' && !isFullBleedTheme(theme) && !isSheet;
+  const cleanEdge = (pageLook.photoTreatment === 'clean' || isBand) && !isFullBleedTheme(theme) && !isSheet;
+  // STOREFRONT.LOOK.1 — the page's opening hours, and the tag on the photo (statusPill 'openNow', Pro).
+  const businessHours = useMemo(() => readBusinessHours(page.theme_json), [page.theme_json]);
+  const statusHours = pageLook.statusPill === 'openNow' ? businessHours : null;
   const isCredits = lookTheme === 'creditos';
   // The Credits name section fades in once, on the page's first load (never on the canvas).
   const creditsEnter = useCreditsEntrance(isCredits && !editMode);
-  const iconsBeside = !editMode && !iconTiles && pageLook.iconsPlacement === 'beside' && headerCardOrder.includes('__name_handle__');
+  const iconsBeside = !editMode && !iconTiles && (pageLook.iconsPlacement === 'beside' || isBand) && headerCardOrder.includes('__name_handle__');
   const [rowIconSlot, setRowIconSlot] = useState<HTMLElement | null>(null);
   // The row takes the handle's line, so beside renders as under there too.
   const handleBeside = pageLook.handlePosition === 'beside' && !nameMoved && !roleText && !iconsBeside;
@@ -2924,13 +2939,15 @@ export function EditableProfileView({
     <MediaFrameContext.Provider value={pageLook.mediaFrame}>
     <EmailFieldContext.Provider value={pageLook.emailField}>
     <TaglineSizeContext.Provider value={pageLook.taglineSize}>
+    <BusinessHoursContext.Provider value={businessHours}>
     <div
       className="relative max-w-[640px] mx-auto"
       data-page-font={fontEverywhere ? pageFont : undefined}
       // POSTER.LOOK.1: the Poster theme's own lettering hangs on this one attribute (index.css).
       // SHEET.LOOK.1: and the Sheet theme's ('hoja'); data-sheet marks a Sheet page and names its edge.
       // CREDITS.LOOK.1: and the Credits theme's ('creditos'); data-look-enter is on only while its name section fades in.
-      data-look-theme={lookTheme === 'cartel' || lookTheme === 'hoja' || lookTheme === 'pase' || lookTheme === 'creditos' || lookTheme === 'vitrina' ? lookTheme : undefined}
+      data-look-theme={lookTheme === 'cartel' || lookTheme === 'hoja' || lookTheme === 'pase' || lookTheme === 'creditos' || lookTheme === 'vitrina' || lookTheme === 'mostrador' ? lookTheme : undefined}
+      data-band={isBand ? '' : undefined}
       // SHOWCASE.LOOK.1: the photo's clean lower edge ('reveal' = the photo shows to its own bottom edge).
       data-photo-edge={cleanEdge ? (cleanReveal ? 'reveal' : 'clean') : undefined}
       data-look-enter={creditsEnter ? '' : undefined}
@@ -3078,6 +3095,8 @@ export function EditableProfileView({
             <div aria-hidden="true" data-photo-tint="" className="photo-two-tone-tint" style={{ background: twoTone.tint }} />
           </>
         )}
+        {/* STOREFRONT.LOOK.1 — the "open now" tag on the photo. */}
+        {statusHours && <StatusTag hours={statusHours} corner={isBand ? 'bottom' : 'top'} pulse={theme.motion?.enabled !== false} />}
         {/* Controls render even with no hero media: the camera is the only
             way to add a first photo; the pencil is inert until one exists. */}
         {editMode && photoStep === 'idle' && (
@@ -3149,6 +3168,9 @@ export function EditableProfileView({
           ...(isSheet ? { ['--handle-default' as string]: sheetQuietText(theme), ['--tiles-inset' as string]: `${SHEET.side}px` } : null),
           // TICKET.LOOK.1: under the Ticket theme, the page's text colour at 86%.
           ...(isTicket ? { ['--handle-default' as string]: ticketHandleColor(theme), ['--handle-halo' as string]: ticketHandleHalo(theme) } : null),
+          // STOREFRONT.LOOK.1: a band on a gradient page — the panel's first 2rem are cut away, so the photo shows to its own edge.
+          ...(isBand && !cleanReveal ? { clipPath: 'inset(2rem 0 0 0)' } : null),
+          ...(bandLook ? { ['--band-on' as string]: bandLook.onBand } : null),
         } as React.CSSProperties}
       >
         {/* SHEET.LOOK.1 — the Sheet's panel paint (and its fade edge), behind the content. */}
@@ -3185,6 +3207,8 @@ export function EditableProfileView({
             ...(!editMode && nameBelow ? { paddingTop: HEADER_BELOW_TOP + (cleanReveal ? 32 : 0) } : {}),
             // SHEET.LOOK.1: the panel's own side padding, and the name SHEET.nameTop under its edge.
             ...(isSheet ? { paddingLeft: SHEET.side, paddingRight: SHEET.side, ...(editMode ? null : { paddingTop: SHEET.nameTop - HEADER_NAME_TOP }) } : null),
+            // STOREFRONT.LOOK.1: the band runs edge to edge and starts at the photo's bottom edge (the panel's first 2rem show the photo).
+            ...(isBand && !editMode ? { paddingLeft: 0, paddingRight: 0, paddingTop: 32 } : null),
           }}
         >
           {/* In edit mode, name/handle render as sortable cards below */}
@@ -3198,6 +3222,16 @@ export function EditableProfileView({
             const scrimStyle: React.CSSProperties = handleBeside
               ? { paddingTop: HEADER_NAME_TOP, display: 'flex', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: nameFlex, columnGap: HANDLE_BESIDE_GAP, ...(nameAlign !== 'center' ? { textAlign: nameAlign } : {}) }
               : { paddingTop: HEADER_NAME_TOP, display: 'flex', flexDirection: 'column' as const, alignItems: nameFlex, ...(nameAlign !== 'center' ? { textAlign: nameAlign } : {}) };
+            if (id === '__name_handle__' && isBand) return (
+              <BandSign
+                key={id}
+                theme={theme}
+                name={page.display_name || `@${page.handle}`}
+                nameStyle={{ fontFamily: nameFontFamily, ...((headerConfig.nameSize ?? 28) !== 28 ? { fontSize: `${headerConfig.nameSize}px` } : null), color: nameTint(headerConfig.nameColor), textShadow: 'none', ...nameFx, ...(nameCaps ? { textTransform: 'uppercase' } : {}) }}
+                role={bandRole}
+                iconSlot={iconsBeside ? setRowIconSlot : undefined}
+              />
+            );
             if (id === '__name_handle__') return (
               <div key={id} data-name-scrim={heroIsLight ? 'on' : 'off'} style={isCredits ? { ...scrimStyle, ['--longest' as string]: longestWord(page.display_name || `@${page.handle}`) } : scrimStyle}>
                 {roleAbove && <RoleAbove text={roleAbove} />}
@@ -3308,12 +3342,12 @@ export function EditableProfileView({
                     // POSTER.LOOK.1 'beside': plain glyphs in the row's colour, no circle.
                     // SHEET.LOOK.1 'tiles': a labelled tile, the icon in the accent colour.
                     // TICKET.LOOK.1 'outlined': a ringed circle, the glyph in the page's text colour.
-                    const ringed = !iconTiles && !iconsBeside ? iconOutline : null;
-                    const boxClass = iconTiles ? 'icon-tile' : iconsBeside ? 'flex shrink-0 items-center justify-center' : ringed ? ICON_OUTLINE_CLASS : cn('flex items-center justify-center rounded-full', ICON_CIRCLE_CLASS[iSize], iconBg.className);
-                    const boxStyle: React.CSSProperties = iconTiles ? iconTiles.tile : iconsBeside ? { width: ICON_GLYPH_PX[iSize] + 8, height: ICON_GLYPH_PX[iSize] + 10 } : ringed ? ringed.box : { background: iconBg.background };
+                    const ringed = !iconTiles && (!iconsBeside || isBand) ? iconOutline : null;
+                    const boxClass = iconTiles ? 'icon-tile' : iconsBeside && !ringed ? 'flex shrink-0 items-center justify-center' : ringed ? ICON_OUTLINE_CLASS : cn('flex items-center justify-center rounded-full', ICON_CIRCLE_CLASS[iSize], iconBg.className);
+                    const boxStyle: React.CSSProperties = iconTiles ? iconTiles.tile : iconsBeside && !ringed ? { width: ICON_GLYPH_PX[iSize] + 8, height: ICON_GLYPH_PX[iSize] + 10 } : ringed ? ringed.box : { background: iconBg.background };
                     const icon = iconTiles
                       ? <><SocialSvgIcon label={item.label} size={ICON_TILE_GLYPH_PX} color={iconTiles.accent} /><span className="icon-tile-label">{item.label}</span></>
-                      : <SocialSvgIcon label={item.label} size={ringed ? ICON_OUTLINE_GLYPH_PX : ICON_GLYPH_PX[iSize]} color={iconsBeside ? 'currentColor' : ringed ? ringed.glyph : resolveGlyphColor(item.label, resolvedIconColor, iconBg.background)} />;
+                      : <SocialSvgIcon label={item.label} size={ringed ? ICON_OUTLINE_GLYPH_PX : ICON_GLYPH_PX[iSize]} color={iconsBeside && !ringed ? 'currentColor' : ringed ? ringed.glyph : resolveGlyphColor(item.label, resolvedIconColor, iconBg.background)} />;
 
                     // No destination and nothing to gate — stays decorative.
                     if (!gated && !href) {
@@ -3421,10 +3455,12 @@ export function EditableProfileView({
                 TP.F4 'below': no lift — the cards start HEADER_BELOW_TOP under the
                 panel's top edge, as the public header does. */}
             <div className="flex flex-col gap-[6px]" style={{ ...shadeHeaderPaint(headerSpacing.iconsContent), ...(nameBelow
-              ? { position: 'relative', zIndex: 5, marginBottom: headerSpacing.iconsContent - HEADER_GAP_C, paddingTop: HEADER_BELOW_TOP + (cleanReveal ? 32 : 0) }
+              ? { position: 'relative', zIndex: 5, marginBottom: headerSpacing.iconsContent - HEADER_GAP_C, paddingTop: HEADER_BELOW_TOP + (cleanReveal || isBand ? 32 : 0) }
               : { position: 'relative', zIndex: 5, transform: `translateY(${-HEADER_OFFSET_Y}px)`, marginBottom: headerSpacing.iconsContent - HEADER_GAP_C }),
               // SHEET.LOOK.1: the cards start where the public name does, inside the panel's side padding.
               ...(isSheet ? { paddingTop: SHEET.nameTop - HEADER_NAME_TOP } : null) }}>
+            {/* STOREFRONT.LOOK.1 — the band's colour behind the canvas's header cards, from the photo's bottom edge down. */}
+            {bandLook && <div aria-hidden="true" data-band-paint="" style={{ position: 'absolute', left: 0, right: 0, top: 32, bottom: 0, zIndex: -1, background: bandLook.band }} />}
             {photoStep === 'idle' && (() => {
               const allItems = socialBlocks.flatMap(b => b.items);
               const seen = new Set<string>();
@@ -3547,7 +3583,7 @@ export function EditableProfileView({
              with HEADER_OFFSET_Y - CARDS_LIFT instead of -CARDS_LIFT. */
           <div
             className="px-4 pb-20 flex flex-col gap-3"
-            style={{ marginTop: `${nameBelow ? HEADER_OFFSET_Y - CARDS_LIFT : -CARDS_LIFT}px`, ...(isSheet ? { marginTop: SHEET.blocksTop } : null) }}
+            style={{ marginTop: `${nameBelow ? HEADER_OFFSET_Y - CARDS_LIFT : -CARDS_LIFT}px`, ...(isSheet ? { marginTop: SHEET.blocksTop } : null), ...(isBand ? { marginTop: 0 } : null) }}
           >
             {displayBlocks.length === 0 ? (
               <EmptyState textColor={theme.typography.text_color} />
@@ -3614,6 +3650,7 @@ export function EditableProfileView({
         onChange={handlePhotoSelect}
       />
     </div>
+    </BusinessHoursContext.Provider>
     </TaglineSizeContext.Provider>
     </EmailFieldContext.Provider>
     </MediaFrameContext.Provider>

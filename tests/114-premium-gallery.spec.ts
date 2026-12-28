@@ -276,7 +276,7 @@ for (const lang of ['en', 'es'] as const) {
         columns: getComputedStyle(el).gridTemplateColumns.split(' ').length, cards: el.children.length,
         before: el.previousElementSibling?.querySelector('[data-testid^="gallery-tab-"]') ? 'tabs' : el.previousElementSibling?.tagName,
       }));
-      expect(body).toEqual({ columns: 2, cards: 5, before: 'tabs' });
+      expect(body).toEqual({ columns: 2, cards: 6, before: 'tabs' });
 
       // 3.3 The card: ONE button — the Musician picture in the viewer's language (9:16), "Poster",
       // a chevron at the end of the same row, one truncated line. No pill on Pro, no Apply of its own.
@@ -825,7 +825,7 @@ for (const lang of ['en', 'es'] as const) {
       await expect(grid).toBeVisible();
       // Two cards a row, Poster first, all the same size; the third starts the second row.
       const cards = await grid.evaluate((el) => [...el.children].map((c) => { const r = c.getBoundingClientRect(); return { id: c.getAttribute('data-testid'), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), left: r.left, right: r.right, grid: el.getBoundingClientRect().right }; }));
-      expect(cards.map((c) => c.id)).toEqual(['premium-card-cartel', 'premium-card-hoja', 'premium-card-pase', 'premium-card-creditos', 'premium-card-vitrina']);
+      expect(cards.map((c) => c.id)).toEqual(['premium-card-cartel', 'premium-card-hoja', 'premium-card-pase', 'premium-card-creditos', 'premium-card-vitrina', 'premium-card-mostrador']);
       expect([cards[0].top, cards[0].width, cards[0].height]).toEqual([cards[1].top, cards[1].width, cards[1].height]);
       expect(cards[1].right).toBeLessThanOrEqual(cards[1].grid + 0.5);
       expect([cards[2].width, cards[2].height]).toEqual([cards[0].width, cards[0].height]);
@@ -1237,7 +1237,7 @@ for (const [lang, width] of [['en', 390], ['en', 1440], ['es', 360]] as const) {
     await panel(page).getByTestId('gallery-tab-premium').click();
     // Two a row, all one size: Credits is the second of the second row (Showcase follows it: SHOWCASE.LOOK.1).
     const cards = await panel(page).getByTestId('premium-grid').evaluate((el) => [...el.children].map((c) => { const r = c.getBoundingClientRect(); return { id: c.getAttribute('data-testid'), top: Math.round(r.top), left: Math.round(r.left), width: Math.round(r.width), height: Math.round(r.height) }; }));
-    expect(cards.map((c) => c.id)).toEqual(['premium-card-cartel', 'premium-card-hoja', 'premium-card-pase', 'premium-card-creditos', 'premium-card-vitrina']);
+    expect(cards.map((c) => c.id)).toEqual(['premium-card-cartel', 'premium-card-hoja', 'premium-card-pase', 'premium-card-creditos', 'premium-card-vitrina', 'premium-card-mostrador']);
     expect([cards[3].top, cards[3].left, cards[3].width, cards[3].height]).toEqual([cards[2].top, cards[1].left, cards[0].width, cards[0].height]);
     // The Credits card: the Actor picture in the viewer's language, its name, a chevron, one line that is not cut.
     const card = panel(page).getByTestId('premium-card-creditos');
@@ -1283,7 +1283,7 @@ for (const [lang, width] of [['en', 390], ['en', 1440], ['es', 360]] as const) {
     }
     // Back: the gallery, on the Premium tab, the cards still there. Looking sent nothing.
     await panel(page).getByTestId('premium-screen-back').click();
-    for (const id of ['cartel', 'hoja', 'pase', 'creditos', 'vitrina']) await expect(panel(page).getByTestId(`premium-card-${id}`)).toHaveCount(1);
+    for (const id of ['cartel', 'hoja', 'pase', 'creditos', 'vitrina', 'mostrador']) await expect(panel(page).getByTestId(`premium-card-${id}`)).toHaveCount(1);
     expect(canvas.wire.slice(mark)).toEqual([]);
     expect(canvas.sent).toEqual([]);
   });
@@ -1472,7 +1472,7 @@ const showcaseView = (page: Page) => page.evaluate(() => {
 });
 
 for (const [lang, width] of [['en', 390], ['en', 360], ['en', 1440], ['es', 360]] as const) {
-  test(`${lang} ${width}: the Premium tab shows five cards, Showcase alone in the third row — its picture, name and line — and the Showcase screen with its four examples`, async ({ page }) => {
+  test(`${lang} ${width}: the Premium tab shows six cards, Showcase the first of the third row — its picture, name and line — and the Showcase screen with its four examples`, async ({ page }) => {
     const W = WORDS[lang];
     const T = SHOWCASE_WORDS[lang];
     await sized(page, width);
@@ -1482,7 +1482,7 @@ for (const [lang, width] of [['en', 390], ['en', 360], ['en', 1440], ['es', 360]
     await panel(page).getByTestId('gallery-tab-premium').click();
     // Five cards, two a row, all one size: Showcase starts the third row, under Ticket.
     const cards = await panel(page).getByTestId('premium-grid').evaluate((el) => [...el.children].map((c) => { const r = c.getBoundingClientRect(); return { id: c.getAttribute('data-testid'), top: Math.round(r.top), left: Math.round(r.left), width: Math.round(r.width), height: Math.round(r.height) }; }));
-    expect(cards.map((c) => c.id)).toEqual(['premium-card-cartel', 'premium-card-hoja', 'premium-card-pase', 'premium-card-creditos', 'premium-card-vitrina']);
+    expect(cards.map((c) => c.id)).toEqual(['premium-card-cartel', 'premium-card-hoja', 'premium-card-pase', 'premium-card-creditos', 'premium-card-vitrina', 'premium-card-mostrador']);
     expect([cards[4].left, cards[4].width, cards[4].height]).toEqual([cards[2].left, cards[0].width, cards[0].height]);
     expect(cards[4].top).toBeGreaterThanOrEqual(cards[2].top + cards[2].height);
     // The Showcase card: the Shop picture in the viewer's language, its name, a chevron, one line that is not cut.
@@ -1529,7 +1529,7 @@ for (const [lang, width] of [['en', 390], ['en', 360], ['en', 1440], ['es', 360]
     }
     // Back: the gallery, on the Premium tab, the five cards still there. Looking sent nothing.
     await panel(page).getByTestId('premium-screen-back').click();
-    for (const id of ['cartel', 'hoja', 'pase', 'creditos', 'vitrina']) await expect(panel(page).getByTestId(`premium-card-${id}`)).toHaveCount(1);
+    for (const id of ['cartel', 'hoja', 'pase', 'creditos', 'vitrina', 'mostrador']) await expect(panel(page).getByTestId(`premium-card-${id}`)).toHaveCount(1);
     expect(canvas.wire.slice(mark)).toEqual([]);
     expect(canvas.sent).toEqual([]);
   });
@@ -1666,6 +1666,267 @@ test('Showcase on a Free plan: the card and the screen open, the action is Upgra
   await expect.poll(async () => (await showcaseView(page)).theme, { timeout: 15_000 }).toBe('vitrina');
   await expect.poll(async () => (await showcaseView(page)).dock?.item ?? null, { timeout: 15_000 }).toBe(SHOWCASE_WHATSAPP);
   expect(await showcaseView(page)).toMatchObject({ mosaic: 1, footer: 1, whatsapp: 0 });
+  expect(canvas.sent).toEqual([]);
+  expect(canvas.checkouts()).toBe(0);
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+// STOREFRONT.LOOK.1 — the sixth card: Storefront. The same tab, screen, try-on and Apply.
+// ════════════════════════════════════════════════════════════════════════════
+const STORE = premiumThemeById('mostrador')!;
+// Page, text, band, the colour on the band: as the brief gives them.
+const STORE_SETS = {
+  cafe: ['#F5F6F2', '#14261D', '#1F4D3A', '#F5F6F2'],
+  salon: ['#F6F5F3', '#1A1A1A', '#8C2F4B', '#FFFFFF'],
+  shop: ['#0A0A0A', '#F4F4F4', '#C9A55C', '#0A0A0A'],
+  studio: ['#0A0A0A', '#F4F4F4', '#D8FF3D', '#0A0A0A'],
+} as const;
+type StoreId = keyof typeof STORE_SETS;
+const STORE_IDS = Object.keys(STORE_SETS) as StoreId[];
+const STORE_WORDS = {
+  en: {
+    name: 'Storefront', desc: 'Shop, menu and hours', names: { cafe: 'Café', salon: 'Salon', shop: 'Shop', studio: 'Studio' },
+    trying: 'Trying Storefront on your page. Nothing is saved yet.', applied: 'Storefront applied — backup saved in Snapshots', backup: 'Before template: Storefront',
+  },
+  es: {
+    name: 'Mostrador', desc: 'Tienda, menú y horario', names: { cafe: 'Café', salon: 'Salón', shop: 'Tienda', studio: 'Estudio' },
+    trying: 'Probando Mostrador en tu página. Aún no se guarda nada.', applied: 'Se aplicó Mostrador — copia de seguridad guardada en Instantáneas', backup: 'Antes de la plantilla: Mostrador',
+  },
+} as const;
+const SIX = ['cartel', 'hoja', 'pase', 'creditos', 'vitrina', 'mostrador'];
+/** The page the Storefront checks start from: the links with a picture and no featured link yet, and three products in a filmstrip. */
+const storeBlocks = (): FixtureBlock[] => {
+  const base = blocks();
+  const links = base.find((b) => b.type === 'links')!;
+  links.items = links.items!.map((item) => ({ ...item, style_json: null }));
+  return [
+    ...base,
+    { type: 'product_cards', title: { layout: 'filmstrip', show_prices: true }, items: [1, 2, 3].map((n) => ({ label: `Product ${n}`, price: 10 * n, currency: 'USD', url: `${FIXTURE}/product-${n}`, image_url: PHOTO })) },
+  ];
+};
+async function openStore(page: Page, lang: Lang) {
+  await openGallery(page, lang);
+  await panel(page).getByTestId('gallery-tab-premium').click();
+  const card = panel(page).getByTestId('premium-card-mostrador');
+  await card.scrollIntoViewIfNeeded();
+  await card.click();
+  await expect(panel(page).getByTestId('premium-theme-screen')).toBeVisible();
+  await expect.poll(() => panel(page).getByTestId('premium-large-picture').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(480);
+  await panelSettled(page);
+}
+/** The page as Storefront: read from the canvas or the visitor view, never from the hub's panel. */
+const storeView = (page: Page) => page.evaluate(() => {
+  const shown = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)].filter((n) => n.getBoundingClientRect().width > 0 && !n.closest('.fixed.top-16'));
+  const sign = shown('.band-sign')[0];
+  const name = shown('.band-sign h1, [data-name-scrim] h1, [data-name-card] input')[0];
+  return {
+    theme: shown('[data-look-theme]')[0]?.getAttribute('data-look-theme') ?? null,
+    band: shown('[data-band]').length > 0,
+    sign: sign ? { bg: getComputedStyle(sign).backgroundColor, color: getComputedStyle(sign.querySelector('h1')!).color, role: sign.querySelector('[data-role-line]')?.textContent ?? null, icons: sign.querySelectorAll('.icon-outlined').length } : null,
+    name: name ? { family: getComputedStyle(name).fontFamily } : null,
+    handle: shown('[data-name-scrim] p').filter((n) => /^@/.test(n.textContent ?? '')).length,
+    menus: shown('[data-link-style="menu"]').length, lines: shown('.menu-line').length, special: shown('[data-link-featured] .menu-special').length,
+    shop: shown('[data-shop-cards]').length, cards: shown('[data-shop-card]').length,
+    tag: shown('[data-status-tag]').length,
+    events: shown('[data-testid="events-block"]').length, ticker: shown('[data-text-display="ticker"]').length,
+    editing: shown('input[placeholder^="@"]').length > 0,
+    sideScroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  };
+});
+
+for (const [lang, width] of [['en', 390], ['en', 360], ['en', 1440], ['es', 360]] as const) {
+  test(`${lang} ${width}: the Premium tab shows six cards, Storefront the second of the third row — its picture, name and line — and the Storefront screen with its four examples`, async ({ page }) => {
+    const W = WORDS[lang];
+    const T = STORE_WORDS[lang];
+    await sized(page, width);
+    const canvas = await openCanvas(page, page0({ lang }));
+    const mark = canvas.wire.length;
+    await openGallery(page, lang);
+    await panel(page).getByTestId('gallery-tab-premium').click();
+    // Six cards, two a row, all one size: Storefront is beside Showcase, under Credits.
+    const cards = await panel(page).getByTestId('premium-grid').evaluate((el) => [...el.children].map((c) => { const r = c.getBoundingClientRect(); return { id: c.getAttribute('data-testid'), top: Math.round(r.top), left: Math.round(r.left), width: Math.round(r.width), height: Math.round(r.height) }; }));
+    expect(cards.map((c) => c.id)).toEqual(SIX.map((id) => `premium-card-${id}`));
+    expect([cards[5].top, cards[5].left, cards[5].width, cards[5].height]).toEqual([cards[4].top, cards[3].left, cards[0].width, cards[0].height]);
+    // The Storefront card: the Café picture in the viewer's language, its name, a chevron, one line that is not cut.
+    const card = panel(page).getByTestId('premium-card-mostrador');
+    await card.scrollIntoViewIfNeeded();
+    await expect.poll(() => card.locator('img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(480);
+    const c = await card.evaluate((el) => {
+      const img = el.querySelector('img')!;
+      const [row, line] = [...el.querySelectorAll(':scope > span > span')] as HTMLElement[];
+      const r = el.getBoundingClientRect();
+      const box = el.closest('.fixed.top-16')!.getBoundingClientRect();
+      return { tag: el.tagName, src: img.currentSrc || img.src, natural: [img.naturalWidth, img.naturalHeight], name: row.querySelector('span')!.textContent, chevronLast: row.lastElementChild === row.querySelector('svg'), pill: !!el.querySelector('[data-testid="plan-lock-tag"]'), line: line.textContent, cut: line.scrollWidth > line.clientWidth, inside: r.left >= box.left - 0.5 && r.right <= box.right + 0.5 };
+    });
+    expect(c.src).toMatch(new RegExp(`storefront-cafe-${lang}[-.\\w]*\\.webp`));
+    expect(c).toMatchObject({ tag: 'BUTTON', natural: [480, 854], name: T.name, chevronLast: true, pill: false, line: T.desc, inside: true });
+    // Whole in both languages, at 360 too: the line ends without an ellipsis.
+    expect(c.cut, 'the line is whole').toBe(false);
+
+    // The Storefront screen: its name, Café large on opening, the four examples in one row.
+    await card.click();
+    await expect(panel(page).getByTestId('premium-theme-screen')).toBeVisible();
+    await expect.poll(() => panel(page).locator('[data-testid^="premium-example-"] img').evaluateAll((imgs) => imgs.every((img) => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth === 480))).toBe(true);
+    let s = await screen(page);
+    expect(s.title).toBe(T.name);
+    expect(s.large.example).toBe('cafe');
+    expect(s.large.src).toMatch(new RegExp(`storefront-cafe-${lang}[-.\\w]*\\.webp`));
+    expect([s.large.box.width, s.large.box.height]).toEqual([218, 392]);
+    expect(s.examples.map((e) => e.id)).toEqual(STORE_IDS);
+    expect(s.examples.map((e) => e.name)).toEqual(STORE_IDS.map((id) => T.names[id]));
+    expect(new Set(s.examples.map((e) => Math.round(e.box.top)))).toHaveProperty('size', 1);
+    expect(s.examples.every((e) => !e.cut), 'each example name is whole').toBe(true);
+    expect(s.examples.map((e) => e.src.match(/storefront-(\w+)-(en|es)/)?.slice(1, 3))).toEqual(STORE_IDS.map((id) => [id, lang]));
+    expect(s.overflow).toBeLessThanOrEqual(0);
+    expect(s.widest).toBeLessThanOrEqual(s.panel.right + 0.5);
+    expect(s.preview).toBe(W.preview);
+    expect(s.action).toMatchObject({ text: W.apply, kind: 'apply', disabled: false, lock: false });
+    for (const id of ['salon', 'shop', 'studio'] as const) {
+      await panel(page).getByTestId(`premium-example-${id}`).click();
+      await expect(panel(page).getByTestId('premium-large-picture')).toHaveAttribute('data-example', id);
+      s = await screen(page);
+      expect(s.large.src).toMatch(new RegExp(`storefront-${id}-${lang}[-.\\w]*\\.webp`));
+      expect(s.examples.filter((e) => e.pressed === 'true').map((e) => e.id)).toEqual([id]);
+    }
+    // Back: the gallery, on the Premium tab, the six cards still there. Looking sent nothing.
+    await panel(page).getByTestId('premium-screen-back').click();
+    for (const id of SIX) await expect(panel(page).getByTestId(`premium-card-${id}`)).toHaveCount(1);
+    expect(canvas.wire.slice(mark)).toEqual([]);
+    expect(canvas.sent).toEqual([]);
+  });
+}
+
+for (const lang of ['en', 'es'] as const) {
+  test(`${lang}: Storefront — Preview puts it on the creator's own page (the band, menu lines with the pictured link featured, shop cards) and sends nothing; Apply saves the backup, ONE theme write, the links and product blocks, then the featured link; the dates and the text are not written`, async ({ page }) => {
+    const T = STORE_WORDS[lang];
+    const [bgHex, textHex, bandHex, onBandHex] = STORE_SETS.salon;
+    await sized(page, lang === 'en' ? 390 : 1440);
+    const canvas = await openCanvas(page, page0({ lang, blocks: storeBlocks() }));
+    const mark = canvas.wire.length;
+    const titlesBefore = Object.fromEntries(canvas.blocks.map((b) => [b.id, b.title]));
+    expect(await storeView(page)).toMatchObject({ theme: null, band: false, menus: 0, shop: 0, editing: true });
+
+    await openStore(page, lang);
+    await panel(page).getByTestId('premium-example-salon').click();
+    await panel(page).getByTestId('premium-preview').click();
+    await expect(panel(page)).toHaveCount(0, { timeout: 15_000 });
+    await expect(bar(page)).toBeVisible();
+    // The visitor view of the creator's own page as Storefront in the example's colours: the band with the
+    // name, the short line and the ringed icons; no @handle; menu lines with the pictured link as the featured item; shop cards.
+    await expect.poll(async () => (await storeView(page)).theme, { timeout: 15_000 }).toBe('mostrador');
+    const tried = await storeView(page);
+    expect(tried).toMatchObject({
+      editing: false, band: true, sign: { bg: css(bandHex), color: css(onBandHex), role: 'Your City', icons: 4 }, handle: 0,
+      menus: 1, lines: 2, special: 1, shop: 1, cards: 3, tag: 0, events: 1, ticker: 1,
+    });
+    expect(tried.name!.family).toMatch(/Lora/);
+    await expect(bar(page)).toContainText(T.trying);
+    expect(canvas.wire.slice(mark)).toEqual([]);
+    expect(canvas.sent).toEqual([]);
+
+    // Apply, from the bar.
+    await bar(page).getByTestId('premium-action').click();
+    await expect(toast(page).filter({ hasText: T.applied })).toBeVisible({ timeout: 20_000 });
+    await expect(bar(page)).toHaveCount(0);
+    await expect.poll(async () => { const v = await storeView(page); return [v.theme, v.editing]; }, { timeout: 20_000 }).toEqual(['mostrador', true]);
+    // The order, across every table: the backup, ONE theme write, the two block titles, then the featured link.
+    expect(canvas.sent.map((s) => `${s.method} ${s.table}`)).toEqual(['POST profile_snapshots', 'PATCH pages', 'PATCH blocks', 'PATCH blocks', 'PATCH block_items']);
+    const [snapshot, themeWrite, ...rest] = canvas.sent;
+    const raw = canvas.raw();
+    expect(snapshot.body).toMatchObject({ name: T.backup, kind: 'auto' });
+    expect(snapshot.body.payload.theme_json).toEqual(raw);
+    // The theme, by value: what the registry builds, and written out.
+    const written = themeWrite.body.theme_json;
+    expect(Object.keys(themeWrite.body)).toEqual(['theme_json']);
+    const links = canvas.blocks.find((b) => b.type === 'links' && b.is_enabled)!;
+    const products = canvas.blocks.find((b) => b.type === 'product_cards' && b.is_enabled)!;
+    expect(written).toEqual(buildPremiumThemeJson(raw, STORE, premiumExampleById(STORE, 'salon'), 'page1'));
+    // (The short line the creator had typed is kept; the @handle is not switched off; no hours are invented.)
+    expect(written.look).toEqual({ v: 1, theme: 'mostrador', options: {
+      photoTreatment: 'clean', nameAlign: 'left', roleLine: 'beside', iconsStyle: 'outlined', iconsPlacement: 'band', iconsAlign: 'right', statusPill: 'openNow', roleText: 'Your City',
+    } });
+    expect('businessHours' in written).toBe(false);
+    expect(written.typography).toEqual({ ...raw.typography, font: 'lora', text_color: textHex, display_font: 'lora', font_everywhere: true });
+    expect(written.background).toEqual({ ...raw.background, type: 'solid', solid_color: bgHex, gradient_css: '', image_url: '', source: null });
+    expect(written.buttons).toEqual({ ...raw.buttons, fill_color: bandHex, text_color: onBandHex });
+    expect(written.pages).toEqual({ ...raw.pages, page1: { ...raw.pages.page1, style: 'band' } });
+    const others = (t: Row) => Object.fromEntries(Object.entries(t).filter(([k]) => !['look', 'typography', 'background', 'buttons', 'pages'].includes(k)));
+    expect(others(written)).toEqual(others(raw));
+    // The links block becomes Menu lines and keeps its heading; the products a Grid with their own setting; nothing else.
+    const titles = rest.filter((s) => s.table === 'blocks');
+    expect(titles.map((s) => s.id).sort()).toEqual([links.id, products.id].sort());
+    expect(JSON.parse(titles.find((s) => s.id === links.id)!.body.title)).toEqual({ heading: 'My links', display: 'menu' });
+    expect(JSON.parse(titles.find((s) => s.id === products.id)!.body.title)).toEqual({ layout: 'grid', show_prices: true });
+    for (const b of canvas.blocks.filter((row) => ![links.id, products.id].includes(row.id))) expect(b.title, `${b.type} is as it was`).toBe(titlesBefore[b.id]);
+    // The featured item: the first link with a picture, and only its style.
+    const feature = rest.find((s) => s.table === 'block_items')!;
+    const main = canvas.items.find((i) => i.block_id === links.id && i.label === 'Main Link')!;
+    expect([feature.id, feature.body]).toEqual([main.id, { style_json: { card: 'featured' } }]);
+    expect(canvas.checkouts()).toBe(0);
+
+    // What Apply sent, read back by a visitor: the Storefront page in the example's colours.
+    const blocksNow = storeBlocks().map((b) => ({
+      ...b, title: canvas.blocks.find((row) => row.type === b.type)!.title,
+      items: b.items?.map((item) => (item.label === 'Main Link' ? { ...item, style_json: { card: 'featured' } } : item)),
+    }));
+    await sized(page, 390);
+    await openPublic(page, { blocks: blocksNow, theme: written, plan: 'pro' });
+    expect(await storeView(page)).toMatchObject({ theme: 'mostrador', band: true, sign: { bg: css(bandHex), role: 'Your City', icons: 4 }, handle: 0, menus: 1, special: 1, shop: 1, cards: 3, tag: 0, events: 1, sideScroll: 0 });
+    // …and by a Free owner's visitor: today's hero page — no theme, no band, the @handle, the links as buttons, the product grid.
+    await openPublic(page, { blocks: blocksNow, theme: written, plan: 'free' });
+    expect(await storeView(page)).toMatchObject({ theme: null, band: false, sign: null, handle: 1, menus: 0, special: 0, shop: 0, tag: 0, events: 1, sideScroll: 0 });
+  });
+}
+
+test('Storefront over a Showcase page, then Poster over Storefront, then a free page style: each leaves one whole page', async ({ page }) => {
+  await sized(page, 390);
+  const showcase = buildPremiumThemeJson(savedTheme(null, page0()), SHOWCASE, premiumExampleById(SHOWCASE, 'creator'), 'page1') as Row;
+  const canvas = await openCanvas(page, page0({ blocks: storeBlocks(), theme: showcase }));
+  await openStore(page, 'en');
+  await panel(page).getByTestId('premium-action').click();
+  await expect(toast(page).filter({ hasText: STORE_WORDS.en.applied })).toBeVisible({ timeout: 20_000 });
+  const written = canvas.sent.find((s) => s.table === 'pages')!.body.theme_json;
+  // Nothing of Showcase is left: no headline bio, no underline field, no footer line.
+  expect(written.look.theme).toBe('mostrador');
+  expect(Object.keys(written.look.options).filter((k) => ['taglineSize', 'emailField', 'handlePosition', 'namePlacement'].includes(k))).toEqual([]);
+  expect(written.look.options).toMatchObject({ roleLine: 'beside', iconsPlacement: 'band', statusPill: 'openNow' });
+  expect(written.pages.page1.style).toBe('band');
+  await expect.poll(async () => { const v = await storeView(page); return [v.theme, v.band, v.menus, v.shop]; }, { timeout: 20_000 }).toEqual(['mostrador', true, 1, 1]);
+
+  // Poster over it: the band and the Storefront options go.
+  const mark = canvas.sent.length;
+  await openGallery(page, 'en');
+  await panel(page).getByTestId('gallery-tab-premium').click();
+  await panel(page).getByTestId('premium-card-cartel').click();
+  await expect(panel(page).getByTestId('premium-theme-screen')).toBeVisible();
+  await panelSettled(page);
+  await panel(page).getByTestId('premium-action').click();
+  await expect.poll(() => canvas.sent.slice(mark).filter((s) => s.table === 'pages').length, { timeout: 20_000 }).toBe(1);
+  const poster = canvas.sent.slice(mark).find((s) => s.table === 'pages')!.body.theme_json;
+  expect(poster.look.theme).toBe('cartel');
+  expect(poster.pages.page1.style).toBe('hero');
+  expect(Object.keys(poster.look.options).filter((k) => ['statusPill', 'iconsStyle', 'iconsAlign'].includes(k))).toEqual([]);
+  await expect.poll(async () => { const v = await storeView(page); return [v.theme, v.band, v.menus]; }, { timeout: 20_000 }).toEqual(['cartel', false, 0]);
+});
+
+test('Storefront on a Free plan: the card and the screen open, the action is Upgrade, and nothing is saved', async ({ page }) => {
+  await sized(page, 390);
+  const canvas = await openCanvas(page, page0({ plan: 'free', blocks: storeBlocks() }));
+  await openGallery(page, 'en');
+  await panel(page).getByTestId('gallery-tab-premium').click();
+  const card = panel(page).getByTestId('premium-card-mostrador');
+  await card.scrollIntoViewIfNeeded();
+  await expect(card.getByTestId('plan-lock-tag')).toHaveCount(1);
+  await card.click();
+  await expect(panel(page).getByTestId('premium-theme-screen')).toBeVisible();
+  const s = await screen(page);
+  expect(s.title).toBe('Storefront');
+  expect(s.action).toMatchObject({ text: WORDS.en.upgrade, kind: 'upgrade' });
+  // The try-on is free to look at: the creator's own page as Storefront.
+  await panel(page).getByTestId('premium-preview').click();
+  await expect(bar(page)).toBeVisible();
+  await expect.poll(async () => (await storeView(page)).theme, { timeout: 15_000 }).toBe('mostrador');
+  expect(await storeView(page)).toMatchObject({ band: true, menus: 1, special: 1, shop: 1 });
   expect(canvas.sent).toEqual([]);
   expect(canvas.checkouts()).toBe(0);
 });

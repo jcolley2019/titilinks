@@ -26,8 +26,8 @@ const STYLES = {
 };
 
 // ── 1. The reader ───────────────────────────────────────────────────────────
-assert.deepEqual([...TEXT_DISPLAYS], ['text', 'ticker', 'billing']);
-for (const display of [undefined, null, '', 'text', 'Billing', 'hours', 'Ticker', 'zzz', 3, {}, ['ticker']]) {
+assert.deepEqual([...TEXT_DISPLAYS], ['text', 'ticker', 'billing', 'hours']);
+for (const display of [undefined, null, '', 'text', 'Billing', 'Hours', 'Ticker', 'zzz', 3, {}, ['ticker']]) {
   for (const plan of [undefined, 'free', 'pro']) assert.equal(resolveTextDisplay(display, plan), 'text', `${J(display)} on ${plan}`);
 }
 ok('no look, an unknown one and the one not built yet are Text');
@@ -40,6 +40,11 @@ assert.equal(resolveTextDisplay('ticker', null), 'text', 'null plan is free');
 assert.equal(isLookProValue('textDisplay', 'ticker'), true);
 assert.equal(LOOK_OPTIONS.textDisplay.today, 'text');
 ok('the Moving strip is Pro: Free gets Text, an unknown plan what is saved');
+
+// STOREFRONT.LOOK.1 — Hours is free: every plan gets it.
+for (const plan of [undefined, 'free', 'pro', null]) assert.equal(resolveTextDisplay('hours', plan), 'hours', `hours on ${plan}`);
+assert.equal(isLookProValue('textDisplay', 'hours'), false);
+ok('Hours is free on every plan');
 
 // CREDITS.LOOK.1 — the Credit line ('billing').
 assert.equal(resolveTextDisplay('billing'), 'billing', 'without a plan: what is saved');

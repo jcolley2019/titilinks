@@ -997,7 +997,7 @@ test('Free: Credits and the Credit line each carry a lock, a tap raises its upse
     let canvas = await openCanvas(page, { blocks: [icons(2), plainLinks()], plan: 'free', lang, page: 'plain' });
     await openBlockEditor(page, L.links);
     await expect(linkTile(page, 'credits').getByTestId('link-style-lock')).toHaveCount(1);
-    await expect(panel(page).getByTestId('link-style-lock')).toHaveCount(4);
+    await expect(panel(page).getByTestId('link-style-lock')).toHaveCount(5);
     await linkTile(page, 'credits').click();
     await expect(toast(page).filter({ hasText: L.linksPro }).first()).toBeVisible();
     await expect(linkTile(page, 'buttons')).toHaveAttribute('aria-pressed', 'true');

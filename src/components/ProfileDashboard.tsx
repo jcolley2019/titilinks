@@ -41,7 +41,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useProUpsell } from '@/hooks/useProUpsell';
 import type { BooleanFeature } from '@/lib/entitlements';
-import { pinsPhotoStyle, resolveEffectivePageStyle, resolveHeroConfig } from '@/lib/surface';
+import { isBandPage, pinsPhotoStyle, resolveEffectivePageStyle, resolveHeroConfig } from '@/lib/surface';
 import { canonicalHeroAspect, canonicalFullBleedAspect } from '@/lib/device-presets';
 // FIX.MEDIA.1: the panel preview resolves through the SAME function the live
 // page does, at the SAME container aspect — that equality is the contract.
@@ -69,6 +69,7 @@ import { HeroCardEditor } from '@/components/editors/HeroCardEditor';
 import { SocialIconRowEditor } from '@/components/editors/SocialIconRowEditor';
 import { ContentSectionEditor } from '@/components/editors/ContentSectionEditor';
 import { TextBlockEditor } from '@/components/editors/TextBlockEditor';
+import { writeBusinessHours, type BusinessHours } from '@/lib/business-hours';
 import { TextBlocksPanel } from '@/components/editors/TextBlocksPanel';
 import { TrackingPixelsEditor } from '@/components/editors/TrackingPixelsEditor';
 import { SnapshotsEditor } from '@/components/editors/SnapshotsEditor';
@@ -1116,8 +1117,12 @@ export function ProfileDashboard({
   // preview renders at this, so what it shows is what the page renders.
   const heroPreviewTargetAspect =
     pinsPhotoStyle(currentPageStyle) ? canonicalFullBleedAspect() : canonicalHeroAspect();
-  const savePageStyle = async (newStyle: PageStyle) => {
-    if (newStyle === currentPageStyle) return;
+  // STOREFRONT.LOOK.1 — the Color band is a hero page with its own saved style
+  // ('band'): the Page Style buttons read and write what is saved.
+  const shownPageStyle: PageStyle | 'band' = isBandPage(themeJson, activePageId) ? 'band' : currentPageStyle;
+  const bandLocked = planLock.lookLocked('pageStyle', 'band');
+  const savePageStyle = async (newStyle: PageStyle | 'band') => {
+    if (newStyle === shownPageStyle) return;
     // Merge-safe: spreads the raw existing theme (BUG.THEME.1 rule) and the
     // existing pages map, so a style write can't drop a label or heroInherit.
     // Untyped on purpose: a typed theme_json write trips TS2322 against the
@@ -1132,7 +1137,7 @@ export function ProfileDashboard({
     // Entering hero with no stored posY seeds 25 — faces live in the top third
     // — so a style switch never beheads the photo. Per page: Page 2 seeds its
     // own heroConfig_page2 unless it inherits Page 1's hero (heroConfigKey).
-    if (newStyle === 'hero') {
+    if (newStyle === 'hero' || newStyle === 'band') {
       const existingHero = (existingTheme[heroConfigKey] as Record<string, unknown>) || {};
       if (typeof existingHero.posY !== 'number') {
         nextTheme[heroConfigKey] = { ...existingHero, posY: 25 };
@@ -1729,6 +1734,18 @@ export function ProfileDashboard({
     return true;
   };
 
+  // STOREFRONT.LOOK.1 — the Text box's Hours style saves the page's opening hours
+  // and the "Open now" tag together: one write of the theme, so neither is lost.
+  const saveBusinessHours = async (hours: BusinessHours, showTag: boolean): Promise<boolean> => {
+    const { error } = await supabase
+      .from('pages')
+      .update({ theme_json: writeLookOptions(writeBusinessHours(themeJson, hours), { statusPill: showTag ? 'openNow' : 'off' }) as unknown as Json })
+      .eq('id', pageId);
+    if (error) { toast.error(t('dashboard.couldNotSave')); return false; }
+    onRefresh();
+    return true;
+  };
+
   const renderEditor = () => {
     if (!activeBlockId || !activeBlockType) return null;
 
@@ -1835,7 +1852,7 @@ export function ProfileDashboard({
       case 'content_section':
         return <ContentSectionEditor {...editorProps} />;
       case 'text':
-        return <TextBlockEditor {...editorProps} onTitleDraftChange={onTitleDraftChange} />;
+        return <TextBlockEditor {...editorProps} onTitleDraftChange={onTitleDraftChange} themeJson={themeJson} activePageId={activePageId} onHoursSave={saveBusinessHours} />;
       default:
         return null;
     }
@@ -2041,28 +2058,31 @@ export function ProfileDashboard({
                     <div className="flex items-center gap-2 mb-2">
                       <p className="text-white/70 text-xs font-semibold">{t('design.pageStyle')}</p>
                     </div>
-                    {/* SHEET.LOOK.1: three across. Sheet is Pro: on a plan without it
-                        the button carries the PRO tag and raises the upsell. */}
-                    <div className="grid grid-cols-3 gap-2">
+                    {/* SHEET.LOOK.1 / STOREFRONT.LOOK.1: four, two by two. Sheet and
+                        Color band are Pro: on a plan without them the button carries
+                        the PRO tag and raises the upsell. */}
+                    <div className="grid grid-cols-2 gap-2">
                       {([
                         { value: 'hero', label: t('design.styleHero'), desc: t('onboardingFlow.styleHeroDesc') },
                         { value: 'full_bleed', label: t('design.styleFullBleed'), desc: t('onboardingFlow.styleFullBleedDesc') },
                         { value: 'sheet', label: t('design.styleSheet'), desc: t('design.styleSheetDesc') },
+                        { value: 'band', label: t('design.styleBand'), desc: t('design.styleBandDesc') },
                       ] as const).map((s) => {
-                        const selected = currentPageStyle === s.value;
-                        const locked = s.value === 'sheet' && sheetLocked;
+                        const selected = shownPageStyle === s.value;
+                        const locked = (s.value === 'sheet' && sheetLocked) || (s.value === 'band' && bandLocked);
+                        const lockFeature = s.value === 'band' ? 'storefrontPieces' : 'sheetStyle';
                         return (
                           <button
                             key={s.value}
                             type="button"
                             data-testid={`page-style-${s.value}`}
                             aria-pressed={selected}
-                            onClick={() => (locked ? planLock.upsell('sheetStyle') : savePageStyle(s.value))}
+                            onClick={() => (locked ? planLock.upsell(lockFeature) : savePageStyle(s.value))}
                             className={`flex min-w-0 flex-col items-start gap-1 rounded-xl border-2 px-2.5 py-3 text-left transition-all ${selected ? 'border-[#C9A55C] bg-[#C9A55C]/10' : 'border-white/10 hover:border-white/30'}`}
                           >
                             <span className={`inline-flex flex-wrap items-center gap-1 text-xs font-semibold ${selected ? 'text-[#C9A55C]' : 'text-white/80'}`}>
                               {s.label}
-                              {locked && <PlanLockTag hint={planLock.hint('sheetStyle')} />}
+                              {locked && <PlanLockTag hint={planLock.hint(lockFeature)} />}
                             </span>
                             <span className="text-[10px] leading-snug text-white/40">{s.desc}</span>
                           </button>
@@ -2905,6 +2925,9 @@ export function ProfileDashboard({
                       onSave={onRefresh}
                       panelMode
                       onTitleDraftChange={onTitleDraftChange}
+                      themeJson={themeJson}
+                      activePageId={activePageId}
+                      onHoursSave={saveBusinessHours}
                     />
                   ) : (
                     <TextBlocksPanel

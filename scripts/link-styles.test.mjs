@@ -38,8 +38,8 @@ import { cardColors, featuredColors } from '../src/components/blocks/link-styles
 
 let passed = 0;
 const ok = (m) => { passed++; console.log('ok - ' + m); };
-// CREDITS.LOOK.1 added 'credits'.
-const PRO_STYLES = ['index', 'wallet', 'grouped', 'credits'];
+// CREDITS.LOOK.1 added 'credits'; STOREFRONT.LOOK.1 added 'menu'.
+const PRO_STYLES = ['index', 'wallet', 'grouped', 'credits', 'menu'];
 const J = JSON.stringify;
 
 // ── 1. The resolver ─────────────────────────────────────────────────────────
@@ -47,7 +47,7 @@ assert.deepEqual([...LINK_STYLES], ['buttons', ...PRO_STYLES]);
 for (const title of [null, undefined, '', 'Links', '{', '[]', '"wallet"', 'null', '{}', J({ style: { size: 'big' } })]) {
   for (const plan of [undefined, 'free', 'pro']) assert.equal(resolveLinkStyle(title, plan), 'buttons', `${title} on ${plan}`);
 }
-for (const display of ['buttons', 'menu', 'Wallet', 'Credits', 'zzz', '', 3, null, {}, ['wallet']]) {
+for (const display of ['buttons', 'Menu', 'Wallet', 'Credits', 'zzz', '', 3, null, {}, ['wallet']]) {
   assert.equal(resolveLinkStyle(J({ display }), 'pro'), 'buttons', `display ${J(display)}`);
 }
 ok('no style, an unknown one and the one not built yet are Cards & buttons');

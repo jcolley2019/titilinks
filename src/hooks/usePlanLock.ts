@@ -34,7 +34,7 @@ import {
 } from '@/lib/plan-gate';
 import type { LookOptionKey } from '@/lib/page-look';
 
-export type LockFeature = LockedBlockFeature | 'page2' | 'customFonts' | 'moreFonts' | 'linkAnimations' | 'moveName' | 'linkStyles' | 'posterPieces' | 'sheetStyle' | 'ticketStubs' | 'showcasePieces';
+export type LockFeature = LockedBlockFeature | 'page2' | 'customFonts' | 'moreFonts' | 'linkAnimations' | 'moveName' | 'linkStyles' | 'posterPieces' | 'sheetStyle' | 'ticketStubs' | 'showcasePieces' | 'storefrontPieces';
 
 const COPY: Record<LockFeature, { title: string; hint: string }> = {
   carousel: { title: 'dashboard.carouselProTitle', hint: 'editor.planLock.carousel' },
@@ -56,6 +56,7 @@ const COPY: Record<LockFeature, { title: string; hint: string }> = {
   ticketStubs: { title: 'ticket.proTitle', hint: 'ticket.proDesc' },
   // SHOWCASE.LOOK.1 — the product Mosaic, the Underline email field, a docked link (premiumThemes).
   showcasePieces: { title: 'showcase.proTitle', hint: 'showcase.proDesc' },
+  storefrontPieces: { title: 'hours.proTitle', hint: 'hours.proDesc' },
 };
 
 export function usePlanLock() {

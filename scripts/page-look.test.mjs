@@ -280,6 +280,9 @@ ok('a moved name resolves to the default page on Free (right → center, photo �
 const todayPageStyle = (json, id, plan) => {
   const own = json?.pages?.[id]?.style;
   if (own === 'sheet') return plan === undefined || can(plan, 'premiumThemes') ? 'sheet' : 'full_bleed';
+  // STOREFRONT.LOOK.1: a page's OWN style 'band' is a Color band where the plan has
+  // premium themes (and with no plan), and a hero page where it has not.
+  if (own === 'band') return plan === undefined || can(plan, 'premiumThemes') ? 'band' : 'hero';
   if (own === 'full_bleed' || own === 'hero') return own;
   return json?.pageStyle === 'full_bleed' ? 'full_bleed' : 'hero';
 };
@@ -311,7 +314,7 @@ assert.deepEqual(writeLookOptions({}, { sheetEdge: 'straight' }), {}, "today's e
 assert.deepEqual(writeLookOptions({}, { sheetEdge: 'round' }), { look: { v: 1, options: { sheetEdge: 'round' } } });
 assert.deepEqual(writeLookOptions({ look: { v: 1, theme: 'hoja', options: { sheetEdge: 'fade', nameAlign: 'left' } } }, { sheetEdge: 'straight' }),
   { look: { v: 1, theme: 'hoja', options: { nameAlign: 'left' } } }, 'back to straight removes the key and keeps the theme');
-ok('page style = today\'s resolution on every plan; a Sheet page is a Sheet with premium themes and Full Screen without; band falls back like any unknown value; the panel edge is free and straight by default');
+ok('page style = today\'s resolution on every plan; a Sheet page is a Sheet with premium themes and Full Screen without; a Color band page is a band with premium themes and a hero page without; a profile-level band is not a style; the panel edge is free and straight by default');
 
 // ── 6. The saved record is never changed ────────────────────────────────────
 const frozen = deepFreeze(structuredClone(cartel));

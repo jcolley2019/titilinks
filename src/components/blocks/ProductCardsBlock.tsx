@@ -6,6 +6,8 @@
 // SHOWCASE.LOOK.1 — a fourth layout, Mosaic (Pro): one wide tile, then pairs,
 // the caption over the picture. A plan without it has already had it removed
 // (gateBlocksForVisitor, and the editor's own preview blocks): it draws as Grid.
+// STOREFRONT.LOOK.1 — under the Storefront theme the Grid layout is shop cards:
+// the square picture on top, the name on one line, the price under it.
 
 import { useEffect, useRef } from 'react';
 import { ArrowUpRight, ShoppingBag, ShieldAlert } from 'lucide-react';
@@ -21,6 +23,7 @@ import { ResponsiveImg } from '@/components/ResponsiveImg';
 import { fittedTextLook, resolvePictureFit, type PictureFit } from '@/lib/picture-fit';
 import { scaleBox } from '@/lib/media-url';
 import { coerceLegibleText } from '@/lib/contrast';
+import { useLookTheme } from '@/components/sheet-look';
 import { MOSAIC, mosaicAspect, mosaicShapes, productLayoutOf, type MosaicShape } from '@/lib/showcase';
 
 // MEDIA.PHOTO.1: the box a product tile paints into, per layout, at the 402px
@@ -72,6 +75,7 @@ export function ProductCardsBlock({ block, onOutboundClick, theme, editMode }: T
   const tc = (text: string | null | undefined) => translateContent(text, t);
   const cfg = parseConfig(block.title);
   const count = block.items.length;
+  const lookTheme = useLookTheme();
 
   const stripRef = useRef<HTMLDivElement>(null);
   const pausedUntil = useRef(0);
@@ -415,6 +419,63 @@ export function ProductCardsBlock({ block, onOutboundClick, theme, editMode }: T
             <Tile item={item} rounded="rounded-2xl" />
           </div>
         ))}
+      </div>
+    );
+  }
+
+  // STOREFRONT.LOOK.1 — shop cards (the Storefront theme's Grid): two across,
+  // a card a little off the page colour with a 1px line. Sale price, badge and
+  // the 18+ gate follow the block's settings; the Buy label is not drawn.
+  if (lookTheme === 'mostrador') {
+    const ink = fullBleed ? '#ffffff' : textColor;
+    return (
+      <div data-shop-cards="" className="shop-cards" style={{ color: ink }}>
+        {block.items.map((item) => {
+          const onSale = !!(cfg.showPrice && item.compare_at_price && item.price && item.compare_at_price > item.price);
+          const picture: PictureFit = item.image_url && item.style_json != null ? resolvePictureFit(item.style_json, 1) : { mode: 'cover' };
+          return (
+            <a
+              key={item.id}
+              href={gatedHref(item.url, item.is_adult, editMode)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => handleClick(e, item)}
+              onTouchStart={() => triggerHaptic('light')}
+              data-shop-card=""
+              className="shop-card"
+            >
+              <span className="shop-card-picture" style={picture.mode === 'fit' && picture.bg ? { background: picture.bg } : undefined}>
+                {item.image_url && picture.mode === 'crop' ? (
+                  <ResponsiveImg
+                    src={item.image_url}
+                    alt=""
+                    className="absolute object-cover"
+                    loading="lazy"
+                    cssWidth={Math.round(TILE_IMG.grid.cssWidth * picture.zoom)}
+                    sizes={scaleBox(TILE_IMG.grid.sizes, picture.zoom)}
+                    style={picture.style}
+                  />
+                ) : item.image_url && picture.mode === 'fit' ? (
+                  <ResponsiveImg src={item.image_url} alt="" className="absolute inset-0 h-full w-full object-contain" loading="lazy" cssWidth={TILE_IMG.grid.cssWidth} sizes={TILE_IMG.grid.sizes} />
+                ) : item.image_url ? (
+                  <ResponsiveImg src={item.image_url} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" {...TILE_IMG.grid} />
+                ) : (
+                  <ShoppingBag aria-hidden="true" className="h-8 w-8 opacity-40" />
+                )}
+                {item.badge && <span data-shop-badge="" className="shop-card-badge">{tc(item.badge)}</span>}
+                {onSale && <span className="shop-card-sale">-{discountPct(item.price!, item.compare_at_price!)}%</span>}
+                {item.is_adult && <span className="shop-card-adult"><ShieldAlert className="h-3 w-3" /> 18+</span>}
+              </span>
+              {item.label && <b data-shop-name="">{tc(item.label)}</b>}
+              {cfg.showPrice && item.price != null && (
+                <em data-shop-price="">
+                  {formatPrice(item.price, item.currency || 'USD')}
+                  {onSale && <s>{formatPrice(item.compare_at_price!, item.currency || 'USD')}</s>}
+                </em>
+              )}
+            </a>
+          );
+        })}
       </div>
     );
   }

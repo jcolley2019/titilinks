@@ -10,6 +10,7 @@
 // time. Its measures are DOCK in src/lib/showcase.ts; its paint is the
 // ".docked-bar" rules in src/index.css.
 
+import { useLayoutEffect, useRef } from 'react';
 import { ArrowRight, Link as LinkChainIcon, Mail, Phone } from 'lucide-react';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { ResponsiveImg } from '@/components/ResponsiveImg';
@@ -88,6 +89,25 @@ export default function DockedBar({
   const light = !isFullBleedTheme(theme) && theme.pageStyle !== 'sheet' && isLightBackground(theme);
   const fill = theme.buttons.fill_color;
   const note = dockNote(item);
+  // STOREFRONT.LOOK.1 (ride-along) — on a narrow screen the small note goes
+  // before the title is cut: measured with the note shown, and again whenever
+  // the bar's width or its words change. An 18+ mark is never dropped.
+  const barRef = useRef<HTMLAnchorElement>(null);
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    const title = bar?.querySelector<HTMLElement>('[data-docked-title]');
+    const small = bar?.querySelector<HTMLElement>('[data-docked-note]');
+    if (!bar || !title || !small || item.is_adult) return;
+    const fit = () => {
+      small.hidden = false;
+      small.hidden = title.scrollWidth > title.clientWidth + 0.5;
+    };
+    fit();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(fit);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [item.label, item.is_adult, note, url]);
   return (
     <div
       data-docked-wrap=""
@@ -100,6 +120,7 @@ export default function DockedBar({
         rel="noopener noreferrer"
         role={gated ? 'button' : undefined}
         tabIndex={0}
+        ref={barRef}
         data-docked-bar={light ? 'light' : 'dark'}
         data-docked-item={item.id}
         className="docked-bar"

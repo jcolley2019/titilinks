@@ -318,7 +318,7 @@ test('a page without a style, or with one that is not built, is drawn exactly as
     return page.locator('.lb-velvet').evaluateAll((els) => els.map((e) => e.outerHTML).join('\n'));
   };
   const today = await html(null);
-  for (const display of ['buttons', 'tiles', 'menu', 'nonsense']) expect(await html({ display }), display).toBe(today);
+  for (const display of ['buttons', 'tiles', 'Menu', 'nonsense']) expect(await html({ display }), display).toBe(today);
   const free = await html(null, 'free');
   for (const display of [...STYLES, 'credits']) expect(await html({ display }, 'free'), `Free visitors get buttons, not ${display}`).toBe(free);
 });
@@ -565,7 +565,8 @@ for (const lang of ['en', 'es'] as const) {
     for (const [i, style] of (['buttons', ...STYLES] as const).entries()) await expect(tile(page, style)).toHaveText(new RegExp(`${T.names[i].replace(/[&]/g, '\\$&')}$`));
     // CREDITS.LOOK.1 — Credits is the fifth choice (spec 117 draws it and saves it).
     await expect(tile(page, 'credits')).toHaveText(new RegExp(`${T.names[4]}$`));
-    await expect(stylePanel(page).locator('[data-testid^="link-style-"][aria-pressed]')).toHaveCount(5);
+    // STOREFRONT.LOOK.1 — Menu lines is the sixth (spec 119 draws it and saves it).
+    await expect(stylePanel(page).locator('[data-testid^="link-style-"][aria-pressed]')).toHaveCount(6);
     await expect(tile(page, 'buttons')).toHaveAttribute('aria-pressed', 'true');
     await expect(panel(page).getByTestId('link-style-lock')).toHaveCount(0);
     await expect(saveStyle(page, T.save)).toBeDisabled();
@@ -870,7 +871,7 @@ test('Free: the four styles (Credits among them) are locked, a tap raises the up
   for (const lang of ['en', 'es'] as const) {
     const canvas = await openCanvas(page, { blocks: links(null), plan: 'free', lang });
     await openStylePanel(page, PANEL[lang].block);
-    await expect(panel(page).getByTestId('link-style-lock')).toHaveCount(4);
+    await expect(panel(page).getByTestId('link-style-lock')).toHaveCount(5);
     await expect(tile(page, 'credits').getByTestId('link-style-lock')).toHaveCount(1);
     await expect(tile(page, 'buttons').getByTestId('link-style-lock')).toHaveCount(0);
     const cut = await stylePanel(page).locator('button[data-testid] .truncate').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent));

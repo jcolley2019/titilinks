@@ -39,6 +39,8 @@ import { GroupedList } from './link-styles/GroupedList';
 import { MainLink } from './link-styles/MainLink';
 import { StyledLinks } from './link-styles/StyledLinks';
 import { TextTile } from '@/components/showcase-look';
+import { PairButton } from '@/components/storefront-look';
+import { pageBase, pageInk } from './link-styles/shared';
 import type { BlockItem, ThemedBlockProps } from './types';
 
 // Optional edit-mode props. When absent, the block renders byte-identical to
@@ -251,7 +253,8 @@ export function LinksBlock({
   // are dragged: it stays where it is in the saved order. (SHEET.LOOK.1: the
   // same for the main link. TICKET.LOOK.1: and for the featured link of a
   // Wallet cards block on a Ticket page, the open card on top of the stack.)
-  const featured = linkStyle === 'index' || (linkStyle === 'wallet' && lookTheme === 'pase') ? featuredLinkOf(block.items) : main;
+  // (STOREFRONT.LOOK.1: and for the featured item of a Menu lines block on a Storefront page.)
+  const featured = linkStyle === 'index' || (linkStyle === 'wallet' && lookTheme === 'pase') || (linkStyle === 'menu' && lookTheme === 'mostrador') ? featuredLinkOf(block.items) : main;
   const dragged = block.items.filter((i) => i !== featured).map((i) => i.id);
   const handleRowDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
@@ -372,7 +375,22 @@ export function LinksBlock({
   // SHOWCASE.LOOK.1 — one half of a pair. Under the Showcase theme a small link
   // in a pair that has no picture is a text tile (its title, its short line, an
   // arrow); with a picture, and on every other page, it is today's small card.
-  const pairCard = (item: BlockItem) => (lookTheme === 'vitrina' && !item.image_url
+  // STOREFRONT.LOOK.1 — under the Storefront theme a pair is the two buttons:
+  // the first filled with the text colour, the second outlined.
+  const pairCard = (item: BlockItem, second = false) => (lookTheme === 'mostrador'
+    ? (
+      <PairButton
+        href={gatedHref(item.url, item.is_adult, editMode)}
+        url={item.url}
+        title={tc(displayLabel(item.label, item.url))}
+        filled={!second}
+        ink={pageInk(theme).color}
+        page={pageBase(theme)}
+        hideIcon={(item.style_json as Record<string, unknown> | null)?.icon_source === 'none'}
+        onClick={(e) => handleClick(e, item)}
+      />
+    )
+    : lookTheme === 'vitrina' && !item.image_url
     ? (
       <TextTile
         href={gatedHref(item.url, item.is_adult, editMode)}
@@ -400,7 +418,7 @@ export function LinksBlock({
         return (
           <div key={`${row.items[0].id}-${row.items[1].id}`} className="lb-row">
             {sortable(row.items[0], pairCard(row.items[0]))}
-            {sortable(row.items[1], pairCard(row.items[1]))}
+            {sortable(row.items[1], pairCard(row.items[1], true))}
           </div>
         );
       }
@@ -436,7 +454,7 @@ export function LinksBlock({
             return (
               <div key={`${row.items[0].id}-${row.items[1].id}`} className="lb-row">
                 {pairCard(row.items[0])}
-                {pairCard(row.items[1])}
+                {pairCard(row.items[1], true)}
               </div>
             );
           }
@@ -469,7 +487,7 @@ export function LinksBlock({
                     {pairCard(row.items[0])}
                   </SortableLinkItem>
                   <SortableLinkItem item={row.items[1]} onItemEdit={onItemEdit} onItemDelete={onItemDelete}>
-                    {pairCard(row.items[1])}
+                    {pairCard(row.items[1], true)}
                   </SortableLinkItem>
                 </div>
               );

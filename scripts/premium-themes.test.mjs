@@ -18,7 +18,9 @@ import {
   premiumThemeById,
   wearPremiumBlocks,
   writeGalleryLayout,
+  linkToFeature,
 } from '../src/lib/premium-themes';
+import { resolveLinkStyle } from '../src/lib/link-styles';
 import { clearLook, clearLookTheme, resolveLook, writeLookTheme } from '../src/lib/page-look';
 import { productLayoutOf } from '../src/lib/showcase';
 
@@ -36,7 +38,7 @@ const BLOCKS_FOR_SWITCH = [
 // ── The registry ────────────────────────────────────────────────────────────
 const POSTER = premiumThemeById('cartel');
 assert.ok(POSTER, "the theme 'cartel' is in the registry");
-assert.deepEqual(PREMIUM_THEMES.map((theme) => theme.id), ['cartel', 'hoja', 'pase', 'creditos', 'vitrina'], 'five themes: Poster, Sheet, Ticket, Credits, then Showcase');
+assert.deepEqual(PREMIUM_THEMES.map((theme) => theme.id), ['cartel', 'hoja', 'pase', 'creditos', 'vitrina', 'mostrador'], 'six themes: Poster, Sheet, Ticket, Credits, Showcase, then Storefront');
 assert.equal(POSTER.name, 'Poster');
 assert.equal(POSTER.nameKey, 'premium.cartel.name');
 // SHEET.LOOK.1 — the second theme.
@@ -54,7 +56,7 @@ assert.ok(TICKET, "the theme 'pase' is in the registry");
 assert.equal(TICKET.name, 'Ticket');
 assert.equal(TICKET.nameKey, 'premium.pase.name');
 assert.equal(TICKET.descKey, 'premium.pase.desc');
-assert.equal(premiumThemeById('mostrador'), undefined);
+assert.equal(premiumThemeById('escaparate'), undefined);
 assert.equal(premiumThemeById(undefined), undefined);
 const PAIRS = {
   musician: ['#FFD60A', '#0A0A0A'],
@@ -655,6 +657,127 @@ for (const [id, [tint, ink]] of Object.entries(CREDITS_PAIRS)) {
   const styFree = resolveLook(style, 'page1', 'free');
   assert.deepEqual([styFree.theme, styFree.photoTreatment, styFree.taglineSize, styFree.emailField, styFree.roleLine, styFree.dockedLink], [null, 'fade', 'normal', 'boxed', 'off', 'off']);
   ok('switching: Showcase over the four others, each of them over Showcase, a free Layout and a free Style over Showcase each resolve to one whole page');
+}
+
+// ── Storefront (STOREFRONT.LOOK.1) ──────────────────────────────────────────
+{
+  const STORE = premiumThemeById('mostrador');
+  const SHOWCASE = premiumThemeById('vitrina');
+  const displayOf = (b) => { try { return JSON.parse(b.title).display; } catch { return undefined; } };
+  assert.ok(STORE, "the theme 'mostrador' is in the registry");
+  assert.deepEqual([STORE.name, STORE.nameKey, STORE.descKey], ['Storefront', 'premium.mostrador.name', 'premium.mostrador.desc']);
+  const STORE_OPTIONS = {
+    photoTreatment: 'clean', nameAlign: 'left', roleLine: 'beside', iconsStyle: 'outlined', iconsPlacement: 'band', iconsAlign: 'right', statusPill: 'openNow',
+  };
+  assert.deepEqual(STORE.options, STORE_OPTIONS);
+  assert.deepEqual([STORE.pageStyle, STORE.linkStyle, STORE.eventsDisplay, STORE.galleryLayout, STORE.productLayout, STORE.font, STORE.nameFont, STORE.remembersExample, STORE.docksWhatsApp, STORE.featuresPicture],
+    ['band', 'menu', undefined, undefined, 'grid', 'lora', undefined, undefined, undefined, true]);
+  // Page, text, band and the text on it.
+  const STORE_COLOURS = {
+    cafe: ['#F5F6F2', '#14261D', '#1F4D3A', '#F5F6F2'],
+    salon: ['#F6F5F3', '#1A1A1A', '#8C2F4B', '#FFFFFF'],
+    shop: ['#0A0A0A', '#F4F4F4', '#C9A55C', '#0A0A0A'],
+    studio: ['#0A0A0A', '#F4F4F4', '#D8FF3D', '#0A0A0A'],
+  };
+  assert.deepEqual(STORE.examples.map((e) => e.id), Object.keys(STORE_COLOURS));
+  assert.deepEqual(STORE.examples.map((e) => e.nameKey), ['premium.example.cafe', 'premium.example.salon', 'premium.example.shop', 'premium.example.studio']);
+  const HOURS = { tz: 'America/Boise', days: [['07:00', '20:00'], null, null, null, null, null, null] };
+  const START_THEME = { ...RAW, businessHours: HOURS };
+  for (const [id, [tint, ink, accent, onAccent]] of Object.entries(STORE_COLOURS)) {
+    const example = premiumExampleById(STORE, id);
+    assert.deepEqual([example.tint, example.ink, example.accent, example.onAccent], [tint, ink, accent, onAccent], `storefront ${id}: colours`);
+    const before = clone(START_THEME);
+    const built = buildPremiumThemeJson(START_THEME, STORE, example, 'page1');
+    assert.deepEqual(START_THEME, before, `storefront ${id}: the raw theme_json is not mutated`);
+    // The short line the creator typed is kept; the @handle is not stored off; the hours are carried as they are.
+    assert.deepEqual(built.look, { v: 1, theme: 'mostrador', options: { ...STORE_OPTIONS, roleText: 'Mexico City' } }, `storefront ${id}: look`);
+    assert.deepEqual(built.businessHours, HOURS, 'the saved hours are carried over');
+    assert.deepEqual([built.typography.font, built.typography.display_font, built.typography.font_everywhere, built.typography.text_color], ['lora', 'lora', true, ink]);
+    assert.deepEqual([built.background.type, built.background.solid_color], ['solid', tint]);
+    assert.deepEqual([built.buttons.fill_color, built.buttons.text_color], [accent, onAccent], `storefront ${id}: the band's colours are the button's`);
+    assert.equal(built.pages.page1.style, 'band');
+    for (const key of UNTOUCHED) assert.deepEqual(built[key], RAW[key], `storefront ${id}: ${key} is left exactly as it is`);
+    const pro = resolveLook(built, 'page1', 'pro');
+    assert.deepEqual([pro.theme, pro.pageStyle, pro.photoTreatment, pro.nameAlign, pro.roleLine, pro.roleText, pro.iconsStyle, pro.iconsPlacement, pro.iconsAlign, pro.statusPill, pro.showHandle, pro.nameFont],
+      ['mostrador', 'band', 'clean', 'left', 'beside', 'Mexico City', 'outlined', 'band', 'right', 'openNow', 'on', 'lora'], `storefront ${id}: resolved on Pro`);
+    // A Free owner's visitors: today's hero page, the fade, the handle, plain icons under the name, no tag, no theme.
+    for (const plan of ['free', null]) {
+      const free = resolveLook(built, 'page1', plan);
+      assert.deepEqual([free.theme, free.pageStyle, free.photoTreatment, free.roleLine, free.iconsStyle, free.iconsPlacement, free.statusPill, free.showHandle],
+        [null, 'hero', 'fade', 'off', 'plain', 'under', 'off', 'on'], `storefront ${id}: resolved on ${String(plan)}`);
+    }
+    ok(`Storefront built theme_json by value: ${id} (${tint} / ${ink} / ${accent}); untouched keys and the hours stay`);
+  }
+  // Hours are never invented: a page with none gets none.
+  assert.ok(!('businessHours' in buildPremiumThemeJson(RAW, STORE, STORE.examples[0], 'page1')));
+
+  // The blocks: every links block is Menu lines, every product block a Grid (its other settings kept); the rest is not touched.
+  const PICTURED = { id: 'l', type: 'links', title: 'Menu', items: [
+    { id: 's1', size: 'small', image_url: 'https://x/s.webp', style_json: null },
+    { id: 'n1', size: 'big', image_url: null, style_json: null },
+    { id: 'f1', size: 'big', image_url: 'https://x/a.webp', style_json: { hide_title: true } },
+    { id: 'f2', size: 'big', image_url: 'https://x/b.webp', style_json: null },
+  ] };
+  const PRODUCTS = { id: 'p1', type: 'product_cards', title: JSON.stringify({ layout: 'mosaic', autoScroll: false, showPrice: true }), items: [{ id: 'i' }] };
+  const START = [...BLOCKS_FOR_SWITCH, PRODUCTS, PICTURED];
+  const before = clone(START);
+  const worn = wearPremiumBlocks(STORE, START);
+  assert.deepEqual(START, before, 'the blocks are not mutated');
+  assert.deepEqual(worn.filter((b) => b.type === 'links').map(displayOf), ['menu', 'menu', 'menu']);
+  assert.deepEqual(JSON.parse(worn[2].title), { display: 'menu', heading: 'Passes' }, 'a links block keeps its other keys');
+  assert.deepEqual(JSON.parse(worn[4].title), { layout: 'grid', autoScroll: false, showPrice: true });
+  for (const i of [1, 3]) assert.equal(worn[i], START[i], `${START[i].type} block ${START[i].id} is the same object`);
+  // The featured item: the first link with a picture that is not a Small card, where the block has none featured.
+  assert.equal(linkToFeature(PICTURED.items)?.id, 'f1');
+  assert.equal(linkToFeature(BLOCKS_FOR_SWITCH[0].items), null, 'a block with a featured link keeps it');
+  assert.equal(linkToFeature([{ size: 'small', image_url: 'https://x/s.webp' }, { size: 'big', image_url: null }]), null, 'no link with a picture: none is featured');
+  assert.deepEqual(worn[5].items.map((i) => i.style_json), [null, null, { hide_title: true, card: 'featured' }, null]);
+  assert.equal(worn[0].items, START[0].items, 'the already featured link is left as it is');
+  assert.deepEqual(wearPremiumBlocks(STORE, worn), worn, 'wearing Storefront twice changes nothing more');
+  assert.deepEqual(premiumBlockChanges(STORE, START).map((c) => c.id), ['a', 'c', 'p1', 'l']);
+  assert.deepEqual(premiumBlockChanges(STORE, worn), []);
+  // Menu lines are Pro: a plan without them draws the links as buttons; the Grid is free.
+  for (const plan of ['free', null]) assert.equal(resolveLinkStyle(worn[5].title, plan), 'buttons');
+  assert.equal(resolveLinkStyle(worn[5].title, 'pro'), 'menu');
+  for (const plan of ['free', null, 'pro']) assert.equal(productLayoutOf(worn[4].title, plan), 'grid');
+  ok('Storefront blocks: Menu lines, a Grid of products, one featured item picked once; Free draws buttons');
+
+  // Switching: Storefront over each of the others and each over Storefront is that theme whole.
+  const cafe = premiumExampleById(STORE, 'cafe');
+  const store = buildPremiumThemeJson(START_THEME, STORE, cafe, 'page1');
+  for (const [other, exampleId] of [[POSTER, 'musician'], [SHEET, 'creator'], [TICKET, 'coach'], [CREDITS, 'actor'], [SHOWCASE, 'shop']]) {
+    const built = buildPremiumThemeJson(START_THEME, other, premiumExampleById(other, exampleId), 'page1');
+    assert.deepEqual(buildPremiumThemeJson(built, STORE, cafe, 'page1'), store, `Storefront over ${other.name} = Storefront over the page it started from`);
+    const over = buildPremiumThemeJson(store, other, premiumExampleById(other, exampleId), 'page1');
+    assert.deepEqual(over, built, `${other.name} over Storefront = ${other.name} over the page it started from`);
+    const r = resolveLook(over, 'page1', 'pro');
+    assert.deepEqual([r.theme, r.pageStyle === 'band', r.statusPill, r.iconsPlacement === 'band', r.pageStyle], [other.id, false, 'off', false, other.pageStyle],
+      `${other.name} over Storefront: no band, no tag, nothing of Storefront left in the look`);
+    assert.deepEqual(over.businessHours, HOURS, 'the hours stay saved under any theme');
+    // The blocks: the other theme's links; the products stay a Grid unless the theme lays them out itself.
+    const blocksOver = wearPremiumBlocks(other, worn);
+    assert.deepEqual(blocksOver.filter((b) => b.type === 'links').map(displayOf), wearPremiumBlocks(other, START).filter((b) => b.type === 'links').map(displayOf), `${other.name} over Storefront: its own links`);
+    assert.equal(productLayoutOf(blocksOver[4].title), other.productLayout ?? 'grid');
+    assert.deepEqual(wearPremiumBlocks(STORE, blocksOver).filter((b) => b.type === 'links').map(displayOf), ['menu', 'menu', 'menu'], `Storefront over ${other.name}: Menu lines again`);
+  }
+  // A free Layout over Storefront (clearLook): no record. The page stays a Color band (a page style of its own), with
+  // today's icons and no tag; the hours stay saved for the list.
+  const lay = resolveLook(clearLook(store), 'page1', 'pro');
+  assert.ok(!('look' in clearLook(store)));
+  assert.deepEqual(clearLook(store).businessHours, HOURS);
+  assert.deepEqual([lay.theme, lay.pageStyle, lay.photoTreatment, lay.roleLine, lay.iconsStyle, lay.iconsPlacement, lay.statusPill], [null, 'band', 'fade', 'off', 'plain', 'under', 'off']);
+  assert.equal(resolveLook(clearLook(store), 'page1', 'free').pageStyle, 'hero');
+  // A free Style over Storefront (clearLookTheme): the name goes; the options, the tag included, stay.
+  const style = clearLookTheme(store);
+  assert.deepEqual(style.look, { v: 1, options: { ...STORE_OPTIONS, roleText: 'Mexico City' } });
+  const sty = resolveLook(style, 'page1', 'pro');
+  assert.deepEqual([sty.theme, sty.pageStyle, sty.roleLine, sty.statusPill, sty.iconsPlacement], [null, 'band', 'beside', 'openNow', 'band']);
+  const styFree = resolveLook(style, 'page1', 'free');
+  assert.deepEqual([styFree.theme, styFree.pageStyle, styFree.photoTreatment, styFree.roleLine, styFree.statusPill, styFree.iconsPlacement], [null, 'hero', 'fade', 'off', 'off', 'under']);
+  // Another page style picked in the Pages menu over Storefront: the band goes, and the band's icon placement is today's.
+  const hero = { ...store, pages: { page1: { ...store.pages.page1, style: 'hero' } } };
+  assert.deepEqual([resolveLook(hero, 'page1', 'pro').pageStyle, resolveLook(hero, 'page1', 'pro').theme], ['hero', 'mostrador']);
+  ok('switching: Storefront over the five others, each of them over Storefront, a free Layout, a free Style and another page style over Storefront each resolve to one whole page');
 }
 
 // ── The look writers (src/lib/page-look.ts) ─────────────────────────────────
