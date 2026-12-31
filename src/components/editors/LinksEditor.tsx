@@ -1,5 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { useLanguage } from '@/hooks/useLanguage';
+import { useRegion } from '@/hooks/useRegion';
+import { useWhatsAppCountry } from '@/hooks/useWhatsAppCountry';
+import { usePriceText } from '@/hooks/usePriceText';
+import { samplePrice } from '@/lib/money';
 import { supabase } from '@/integrations/supabase/client';
 import {
   Dialog,
@@ -48,12 +52,11 @@ import { isAnimationId } from '@/lib/animations';
 import { AnimationChipRow } from './AnimationChipRow';
 import {
   WHATSAPP_COUNTRIES,
-  WA_DEFAULT_ISO_ES,
-  WA_DEFAULT_ISO_EN,
   isWhatsAppUrl,
   composeWhatsAppUrl,
   countryName,
   parseWhatsAppUrl,
+  readWhatsAppNumber,
 } from '@/lib/whatsapp';
 import { isAdultPlatformLabel, isAdultUrl } from '@/lib/adult-gate';
 import { cleanPulledTitle, displayLabel, labelFromUrl, looksLikeUrl } from '@/lib/link-label';
@@ -283,12 +286,11 @@ function ClearableInput({
 function WhatsAppBuilder({
   value,
   onChange,
-  defaultIso,
 }: {
   value: string;
   onChange: (url: string) => void;
-  defaultIso: string;
 }) {
+  const defaultIso = useWhatsAppCountry();
   const { t, language } = useLanguage();
   const initial = useRef(parseWhatsAppUrl(value, defaultIso)).current;
   const [iso, setIso] = useState(initial.iso);
@@ -303,16 +305,28 @@ function WhatsAppBuilder({
 
   const onIso = (v: string) => { setIso(v); emit(v, number, message); };
   const onNumber = (raw: string) => {
-    // Strip spaces / dashes / a leading + on type AND paste — digits only.
+    // Digits only while it is typed; the link is composed from what they mean
+    // (no leading 0, no second country code), and the box says so on the way out.
     const digits = raw.replace(/\D/g, '');
     setNumber(digits);
-    emit(iso, digits, message);
+    const read = readWhatsAppNumber(raw, iso);
+    emit(read.iso, read.number, message);
+  };
+  // LOCALE.1: a pasted number, or one just finished, is shown as it was read:
+  // the country it names, then the number alone. Nothing changes for one that is right.
+  const settleNumber = (raw: string) => {
+    const read = readWhatsAppNumber(raw, iso);
+    if (read.iso === iso && read.number === number) return;
+    setIso(read.iso);
+    setNumber(read.number);
+    emit(read.iso, read.number, message);
   };
   const onMessage = (raw: string) => { setMessage(raw); emit(iso, number, raw); };
 
   // Light, non-blocking validation: a plausible international number is ~7–15
   // digits (national part). Flag out-of-range gently; never stop the save.
-  const showHint = number.length > 0 && (number.length < 6 || number.length > 15);
+  const plausible = readWhatsAppNumber(number, iso).number.length;
+  const showHint = number.length > 0 && (plausible < 6 || plausible > 15);
 
   return (
     <div className="space-y-3">
@@ -336,10 +350,15 @@ function WhatsAppBuilder({
             onChange={(e) => onNumber(e.target.value)}
             onPaste={(e) => {
               e.preventDefault();
-              onNumber(number + e.clipboardData.getData('text'));
+              // Pasted over a selection (or an empty box) it stands alone; otherwise it goes in at the caret.
+              const box = e.currentTarget;
+              const [from, to] = [box.selectionStart ?? number.length, box.selectionEnd ?? number.length];
+              const text = e.clipboardData.getData('text');
+              settleNumber(from === 0 && to === number.length ? text : number.slice(0, from) + text.replace(/\D/g, '') + number.slice(to));
             }}
+            onBlur={() => settleNumber(number)}
             inputMode="numeric"
-            placeholder={t('waBuilder.phonePlaceholder')}
+            placeholder={current.sample}
             aria-label={t('waBuilder.phoneLabel')}
             className="h-10 min-w-0 flex-1 focus-visible:ring-inset"
           />
@@ -571,7 +590,6 @@ function LinkDetailPanel({
   const isGrouped = linkStyle === 'grouped';
   // STOREFRONT.LOOK.1 — Menu lines: the name, the price and the short line under it.
   const isMenu = linkStyle === 'menu';
-  const [priceText, setPriceText] = useState<Record<'a' | 'b', string>>(() => ({ a: item.price == null ? '' : String(item.price), b: partnerItem?.price == null ? '' : String(partnerItem.price) }));
   const [sample, setSample] = useState<Record<'a' | 'b', OpenSample | null>>({ a: firstOpen.a.sample, b: firstOpen.b?.sample ?? null });
   /** The sample this slot still is: opened from one and not touched since. */
   const untouchedSample = (slot: 'a' | 'b', card: LinkItem | null): OpenSample | null => {
@@ -673,6 +691,11 @@ function LinkDetailPanel({
     if (activeIsB) setCardB(prev => (prev ? updater(prev) : prev));
     else setCardA(updater);
   };
+  // LOCALE.1: a link with no price yet takes the page's currency; one with a price keeps its own.
+  const pageCurrency = useRegion()?.currency ?? 'USD';
+  const priceCurrency = active.price == null ? pageCurrency : active.currency || 'USD';
+  const priceText = usePriceText(active.price, priceCurrency, (price) =>
+    setActive((prev) => ({ ...prev, price, currency: price == null ? prev.currency ?? null : prev.price == null ? pageCurrency : prev.currency || 'USD' })));
   const update = (field: keyof LinkItem, value: any) => {
     setActive(prev => {
       const next = { ...prev, [field]: value };
@@ -1562,7 +1585,6 @@ function LinkDetailPanel({
                 key={active.id}
                 value={active.url}
                 onChange={(url) => update('url', url)}
-                defaultIso={language === 'es' ? WA_DEFAULT_ISO_ES : WA_DEFAULT_ISO_EN}
               />
             </div>
           ) : (
@@ -1603,23 +1625,17 @@ function LinkDetailPanel({
           {(styled ? isWallet || (isMenu && !isFeatured) : !isPair && (active.size === 'medium'
             || (active.size === 'big' && !!active.image_url && active.style_json?.hide_title !== true))) && subtitleField}
           {/* STOREFRONT.LOOK.1 — Menu lines: the price at the end of the line. A
-              whole number or a number with cents; empty is no price, and no dots. */}
+              whole number or a number with cents; empty is no price, and no dots.
+              LOCALE.1: typed either way (25.000 or 25,000), in the page's currency. */}
           {isMenu && (
             <div className="space-y-1">
               <Label htmlFor="link-price" className="text-sm">{t('menu.priceOptional')}</Label>
               <ClearableInput
                 id="link-price"
                 data-testid="link-price"
-                inputMode="decimal"
-                value={priceText[activeKey]}
-                onChange={(e) => {
-                  const text = e.target.value.replace(',', '.').replace(/[^\d.]/g, '').replace(/^(\d*\.\d{0,2}).*$/, '$1').slice(0, 9);
-                  setPriceText((prev) => ({ ...prev, [activeKey]: text }));
-                  const value = text === '' || text === '.' ? null : Number(text);
-                  setActive((prev) => ({ ...prev, price: value, currency: value == null ? prev.currency ?? null : prev.currency || 'USD' }));
-                }}
-                onClear={() => { setPriceText((prev) => ({ ...prev, [activeKey]: '' })); setActive((prev) => ({ ...prev, price: null })); }}
-                placeholder="0.00"
+                {...priceText.input}
+                onClear={priceText.clear}
+                placeholder={samplePrice(priceCurrency, 'price')}
                 className="h-10"
               />
             </div>

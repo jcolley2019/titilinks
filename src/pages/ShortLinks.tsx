@@ -11,6 +11,7 @@ import { Link2, Copy, Check, Trash2, Plus, ExternalLink } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
+import { formatCount } from '@/lib/numbers';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { validateSlug } from '@/lib/reserved-slugs';
 import { safeHref } from '@/lib/safe-url';
@@ -40,7 +41,7 @@ function normalizeUrl(value: string): string | null {
  *  server-side enforcement arrives with ENT.SRV in the BILL sprint. */
 export default function ShortLinks() {
   const { user } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { plan, entitlements } = useEntitlements();
 
   const [links, setLinks] = useState<ShortLink[]>([]);
@@ -321,7 +322,7 @@ export default function ShortLinks() {
                   </a>
                 </div>
                 <div className="text-center shrink-0 px-1">
-                  <div className="text-sm font-semibold text-foreground">{link.clicks}</div>
+                  <div className="text-sm font-semibold text-foreground">{formatCount(link.clicks, language)}</div>
                   <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
                     {t('shortLinks.clicks')}
                   </div>

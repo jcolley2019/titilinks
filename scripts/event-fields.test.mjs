@@ -399,7 +399,9 @@ const ok = (m) => { passed++; console.log(`ok ${m}`); };
   // What was typed is what prints, in any zone of the machine running this.
   const wc = parseWallClock('2026-03-05T21:00:00-08:00');
   assert.equal(formatEventTime(wc, 'en').replace(/\s/g, ' '), '9:00 PM');
-  assert.equal(formatEventTime(wc, 'es'), '21:00');
+  assert.equal(formatEventTime(wc, 'es').replace(/\s/g, ' '), '9:00 p. m.');
+  // LOCALE.1: the page's 24-hour clock.
+  for (const lang of ['en', 'es']) assert.equal(formatEventTime(wc, lang, '24'), '21:00');
   assert.equal(formatEventDate(wc, 'en', { month: 'short' }), 'Mar');
   assert.equal(formatEventDate(wc, 'es', { month: 'short' }).replace('.', ''), 'mar');
   assert.equal(String(wc.d).padStart(2, '0'), '05');

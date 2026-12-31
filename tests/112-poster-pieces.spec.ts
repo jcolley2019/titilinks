@@ -583,7 +583,7 @@ const rowsOf = (scope: Locator) => scope.locator('[data-dates-row]').evaluateAll
 
 const DATES = {
   en: { heading: 'Dates', shows: '4 dates', one: '1 date', tickets: 'Tickets', sold: 'Sold out', allDay: 'All day', months: ['Mar', 'Mar', 'Apr', 'Apr'], times: ['9:00 PM', '9:00 PM', '8:30 PM'] },
-  es: { heading: 'Fechas', shows: '4 fechas', one: '1 fecha', tickets: 'Entradas', sold: 'Agotado', allDay: 'Todo el día', months: ['mar', 'mar', 'abr', 'abr'], times: ['21:00', '21:00', '20:30'] },
+  es: { heading: 'Fechas', shows: '4 fechas', one: '1 fecha', tickets: 'Entradas', sold: 'Agotado', allDay: 'Todo el día', months: ['mar', 'mar', 'abr', 'abr'], times: ['9:00 p. m.', '9:00 p. m.', '8:30 p. m.'] },
 } as const;
 
 for (const lang of ['en', 'es'] as const) {

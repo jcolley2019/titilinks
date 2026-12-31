@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Globe, Sun, Moon, Bell, BadgeCheck, Check, Copy, CreditCard, Loader2, Lock } from 'lucide-react';
 import { useLanguage } from '@/hooks/useLanguage';
+import { RegionCard } from '@/components/settings/RegionCard';
 import { useTheme } from 'next-themes';
 import { useAuth } from '@/hooks/useAuth';
 import { useEntitlements } from '@/hooks/useEntitlements';
@@ -142,6 +143,8 @@ export default function Settings() {
             </div>
           </CardContent>
         </Card>
+
+        <RegionCard />
 
         <Card className="bg-card border-border">
           <CardHeader>

@@ -32,6 +32,10 @@ import {
 import { toast } from 'sonner';
 import { Loader2, Lock, Plus, Trash2, ShoppingBag, ImagePlus, ShieldAlert, Crop } from 'lucide-react';
 import { useLanguage } from '@/hooks/useLanguage';
+import { useRegion } from '@/hooks/useRegion';
+import { usePriceText } from '@/hooks/usePriceText';
+import { samplePrice, settlePrice } from '@/lib/money';
+import { CURRENCIES } from '@/lib/region';
 import { translateContent } from '@/lib/content-i18n';
 import { openSampleDraft, type SampleHints } from '@/lib/sample-draft';
 import type { Tables } from '@/integrations/supabase/types';
@@ -96,7 +100,8 @@ function dirtyKey(items: ProductItem[], config: ProductCardsConfig): string {
 
 /** A block_items row as the editor holds it — used on load AND after save, so
  *  a just-saved draft and a fresh load compare equal. */
-function toProductItem(item: BlockItem): ProductItem {
+/** `pageCurrency`: what a product that has no price yet starts on (LOCALE.1). */
+function toProductItem(item: BlockItem, pageCurrency: string): ProductItem {
   return {
     id: item.id,
     label: item.label || '',
@@ -107,7 +112,7 @@ function toProductItem(item: BlockItem): ProductItem {
     is_adult: item.is_adult || false,
     price: item.price,
     compare_at_price: item.compare_at_price,
-    currency: item.currency || 'USD',
+    currency: item.price == null && item.compare_at_price == null ? pageCurrency : item.currency || 'USD',
     cta_label: item.cta_label || '',
     style_json: (item.style_json as Record<string, any> | null) ?? null,
   };
@@ -124,6 +129,8 @@ interface ProductCardsEditorProps {
 export function ProductCardsEditor({ blockId, open, onOpenChange, onSave, panelMode }: ProductCardsEditorProps) {
   const { user } = useAuth();
   const { t } = useLanguage();
+  /** A new product starts on the page's currency; a saved one keeps its own (LOCALE.1). */
+  const pageCurrency = useRegion()?.currency ?? 'USD';
   // SHOWCASE.LOOK.1 — Mosaic is Pro. A Mosaic saved on a plan that has lapsed
   // stays selected (and can be picked again); it is still what is stored.
   const planLock = usePlanLock();
@@ -217,7 +224,7 @@ export function ProductCardsEditor({ blockId, open, onOpenChange, onSave, panelM
       if (error) throw error;
 
       setExistingItems(data || []);
-      const { drafts: loaded, map } = openSamples((data || []).map(toProductItem));
+      const { drafts: loaded, map } = openSamples((data || []).map((row) => toProductItem(row, pageCurrency)));
       setSamples(map);
       setItems(loaded);
       markClean({ items: loaded, config: loadedConfig });
@@ -293,7 +300,7 @@ export function ProductCardsEditor({ blockId, open, onOpenChange, onSave, panelM
           is_adult: false,
           price: null,
           compare_at_price: null,
-          currency: 'USD',
+          currency: pageCurrency,
           cta_label: '',
           style_json: null,
         }, file, preview),
@@ -400,8 +407,8 @@ export function ProductCardsEditor({ blockId, open, onOpenChange, onSave, panelM
           badge: item.badge?.trim() || null,
           is_adult: item.is_adult || false,
           order_index: i,
-          price: item.price ?? null,
-          compare_at_price: item.compare_at_price ?? null,
+          price: item.price == null ? null : settlePrice(item.price, item.currency),
+          compare_at_price: item.compare_at_price == null ? null : settlePrice(item.compare_at_price, item.currency),
           currency: item.currency || 'USD',
           cta_label: item.cta_label?.trim() || null,
           // IMG.FIT.2: written back as loaded unless a framing choice changed
@@ -440,7 +447,7 @@ export function ProductCardsEditor({ blockId, open, onOpenChange, onSave, panelM
       // TL.PROD.ADD.3 — the draft becomes the saved shape: real ids, uploaded
       // image_url, no pending files. existingItems and the dirty baseline come
       // from the same rows, so a second Save neither re-inserts nor is enabled.
-      const { drafts: saved, map } = openSamples(savedRows.map(toProductItem), (_row, index) => keptSample[index]);
+      const { drafts: saved, map } = openSamples(savedRows.map((row) => toProductItem(row, pageCurrency)), (_row, index) => keptSample[index]);
       setSamples(map);
       setExistingItems(savedRows);
       setItems(saved);
@@ -460,6 +467,9 @@ export function ProductCardsEditor({ blockId, open, onOpenChange, onSave, panelM
   };
 
   const selected = items.find((i) => i.id === selectedId) || null;
+  // LOCALE.1: typed either way (25.000 or 25,000), shown the way the currency is written.
+  const priceText = usePriceText(selected?.price, selected?.currency, (price) => { if (selected) updateItem(selected.id, { price }); });
+  const compareText = usePriceText(selected?.compare_at_price, selected?.currency, (price) => { if (selected) updateItem(selected.id, { compare_at_price: price }); });
 
   const innerContent = (
     <>
@@ -665,34 +675,28 @@ export function ProductCardsEditor({ blockId, open, onOpenChange, onSave, panelM
                       <div className="space-y-1">
                         <Label className="text-xs">{t('productCardsEditor.price')}</Label>
                         <Input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          value={selected.price ?? ''}
-                          onChange={(e) => updateItem(selected.id, { price: e.target.value ? parseFloat(e.target.value) : null })}
-                          placeholder="29.99"
+                          data-testid="product-price"
+                          {...priceText.input}
+                          placeholder={samplePrice(selected.currency, 'price')}
                           className="h-9 text-sm"
                         />
                       </div>
                       <div className="space-y-1">
                         <Label className="text-xs">{t('productCardsEditor.compare')}</Label>
                         <Input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          value={selected.compare_at_price ?? ''}
-                          onChange={(e) => updateItem(selected.id, { compare_at_price: e.target.value ? parseFloat(e.target.value) : null })}
-                          placeholder="39.99"
+                          data-testid="product-compare"
+                          {...compareText.input}
+                          placeholder={samplePrice(selected.currency, 'compare')}
                           className="h-9 text-sm"
                         />
                       </div>
                       <div className="space-y-1">
                         <Label className="text-xs">{t('productCardsEditor.currency')}</Label>
                         <Select value={selected.currency || 'USD'} onValueChange={(v) => updateItem(selected.id, { currency: v })}>
-                          <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            {['USD', 'EUR', 'GBP', 'JPY', 'CAD', 'AUD'].map((c) => (
-                              <SelectItem key={c} value={c}>{c}</SelectItem>
+                          <SelectTrigger data-testid="product-currency" className="h-9 text-sm"><span>{selected.currency || 'USD'}</span></SelectTrigger>
+                          <SelectContent align="end">
+                            {CURRENCIES.map((c) => (
+                              <SelectItem key={c} value={c}>{`${c} · ${t(`currency.${c}`)}`}</SelectItem>
                             ))}
                           </SelectContent>
                         </Select>

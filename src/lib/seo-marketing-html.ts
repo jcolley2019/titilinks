@@ -163,9 +163,9 @@ function reader(lang: MarketingLang): T {
   };
 }
 
-/** '$7' → '7'. Throws on anything else, so a pricing.ts format change fails the build. */
+/** 'US$7' → '7'. Throws on anything else, so a pricing.ts format change fails the build. */
 function amount(price: string): string {
-  const m = /^\$(\d+(?:\.\d+)?)$/.exec(price.trim());
+  const m = /^US\$(\d+(?:\.\d+)?)$/.exec(price.trim());
   if (!m) throw new Error(`seo-marketing-html: unparseable price "${price}" in src/lib/pricing.ts`);
   return m[1];
 }
@@ -200,7 +200,7 @@ function pricing(lang: MarketingLang, t: T) {
   const annualTotal = String(Number(annual) * 12);
   // en: "$7/mo, billed annually ($84/year), or $9/month. Founding price — lock it in forever; list price $15/month."
   const proTerms =
-    `${PRO_PRICE.year}${t('pricing.period.annual')} ($${annualTotal}${t('seo.price.year')}), ` +
+    `${PRO_PRICE.year}${t('pricing.period.annual')} (US$${annualTotal}${t('seo.price.year')}), ` +
     `${t('seo.price.or')} ${PRO_PRICE.month}${t('pricing.period.monthly')}. ` +
     `${proFoundingLabel(lang)}; ${t('seo.price.list')} ${PRO_ANCHOR_PRICE}${t('pricing.period.monthly')}.`;
   return {

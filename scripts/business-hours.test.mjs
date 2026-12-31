@@ -1,7 +1,7 @@
 // STOREFRONT.LOOK.1 — unit checks for src/lib/business-hours.ts: reading and
 // writing a page's opening hours, whether it is open at a pinned instant (in the
 // business's time zone, whatever the visitor's), the tag's words, the list's
-// rows and a menu price, in English and in Spanish. Runner: tsx, wired into
+// rows, in English and in Spanish. Runner: tsx, wired into
 // `npm run guard`. No DB, no React, no network; every clock is pinned.
 //   npx tsx scripts/business-hours.test.mjs
 //
@@ -13,7 +13,6 @@ import {
   defaultBusinessHours,
   formatTime,
   hoursRows,
-  menuPrice,
   openStatus,
   readBusinessHours,
   statusWords,
@@ -24,9 +23,11 @@ import {
 import { translations } from '../src/hooks/useLanguage';
 
 let passed = 0;
+/** A no-break space (inside "p. m.") reads as a space here. */
+const plain = (text) => text.replace(/\u00a0/g, ' ');
 const ok = (m) => { passed++; console.log('ok - ' + m); };
 const T = { en: (key) => translations.en[key], es: (key) => translations.es[key] };
-const tag = (hours, now, lang) => { const w = statusWords(openStatus(hours, now), T[lang], lang); return w.tail ? `${w.head} · ${w.tail}` : w.head; };
+const tag = (hours, now, lang) => { const w = statusWords(openStatus(hours, now), T[lang], lang); return plain(w.tail ? `${w.head} · ${w.tail}` : w.head); };
 
 // Monday to Friday 7:00 to 20:00, Saturday 8:00 to 20:00, Sunday closed. Boise is UTC-7 in winter.
 const WEEK = [['07:00', '20:00'], ['07:00', '20:00'], ['07:00', '20:00'], ['07:00', '20:00'], ['07:00', '20:00'], ['08:00', '20:00'], null];
@@ -77,17 +78,17 @@ ok('the day and the minute are read in the business time zone; a visitor elsewhe
 // ── Open, closed, later today, another day ──────────────────────────────────
 const CASES = [
   // Saturday noon in Boise: open.
-  ['2026-02-28T19:00:00Z', 'Open now · closes 8:00 pm', 'Abierto ahora · cierra 20:00'],
+  ['2026-02-28T19:00:00Z', 'Open now · closes 8:00 pm', 'Abierto ahora · cierra 8:00 p. m.'],
   // Saturday 6:30 am: opens later today.
-  ['2026-02-28T13:30:00Z', 'Closed · opens 8:00 am', 'Cerrado · abre 8:00'],
+  ['2026-02-28T13:30:00Z', 'Closed · opens 8:00 am', 'Cerrado · abre 8:00 a. m.'],
   // Friday 9:00 pm: opens tomorrow, so the time.
-  ['2026-02-28T04:00:00Z', 'Closed · opens 8:00 am', 'Cerrado · abre 8:00'],
+  ['2026-02-28T04:00:00Z', 'Closed · opens 8:00 am', 'Cerrado · abre 8:00 a. m.'],
   // Saturday 8:00 pm exactly: closed; Sunday is closed, so the day it opens.
   ['2026-03-01T03:00:00Z', 'Closed · opens Monday', 'Cerrado · abre el lunes'],
   // Sunday noon (closed all day): tomorrow, so the time.
-  ['2026-03-01T19:00:00Z', 'Closed · opens 7:00 am', 'Cerrado · abre 7:00'],
+  ['2026-03-01T19:00:00Z', 'Closed · opens 7:00 am', 'Cerrado · abre 7:00 a. m.'],
   // Monday 7:00 am exactly: open.
-  ['2026-03-02T14:00:00Z', 'Open now · closes 8:00 pm', 'Abierto ahora · cierra 20:00'],
+  ['2026-03-02T14:00:00Z', 'Open now · closes 8:00 pm', 'Abierto ahora · cierra 8:00 p. m.'],
 ];
 for (const [iso, en, es] of CASES) {
   assert.equal(tag(CAFE, at(iso), 'en'), en, `${iso} en`);
@@ -119,7 +120,7 @@ ok('each day of the week is named in both languages');
   const BAR = { tz: 'UTC', days: [null, null, null, null, ['18:00', '02:00'], ['18:00', '02:00'], null] };
   assert.equal(tag(BAR, at('2026-02-27T23:30:00Z'), 'en'), 'Open now · closes 2:00 am', 'Friday 11:30 pm');
   assert.equal(tag(BAR, at('2026-02-28T01:30:00Z'), 'en'), 'Open now · closes 2:00 am', 'Saturday 1:30 am is still Friday night');
-  assert.equal(tag(BAR, at('2026-02-28T01:30:00Z'), 'es'), 'Abierto ahora · cierra 2:00');
+  assert.equal(tag(BAR, at('2026-02-28T01:30:00Z'), 'es'), 'Abierto ahora · cierra 2:00 a. m.');
   assert.equal(tag(BAR, at('2026-02-28T02:00:00Z'), 'en'), 'Closed · opens 6:00 pm', 'Saturday 2:00 am: closed until tonight');
   assert.equal(tag(BAR, at('2026-03-01T01:00:00Z'), 'en'), 'Open now · closes 2:00 am', 'Sunday 1:00 am is Saturday night, though Sunday is closed');
   assert.equal(tag(BAR, at('2026-03-01T03:00:00Z'), 'en'), 'Closed · opens Friday');
@@ -150,9 +151,9 @@ ok('closed every day says only "Closed"; no saved hours is no hours at all');
     { label: 'Saturday', hours: '8:00 am – 8:00 pm', today: true },
     { label: 'Sunday', hours: 'Closed', today: false },
   ]);
-  assert.deepEqual(hoursRows(CAFE, T.es, 'es', now), [
-    { label: 'Lunes a viernes', hours: '7:00 a 20:00', today: false },
-    { label: 'Sábado', hours: '8:00 a 20:00', today: true },
+  assert.deepEqual(hoursRows(CAFE, T.es, 'es', now).map((r) => ({ ...r, hours: plain(r.hours) })), [
+    { label: 'Lunes a viernes', hours: '7:00 a. m. a 8:00 p. m.', today: false },
+    { label: 'Sábado', hours: '8:00 a. m. a 8:00 p. m.', today: true },
     { label: 'Domingo', hours: 'Cerrado', today: false },
   ]);
   assert.equal(hoursRows(CAFE, T.en, 'en', at('2026-02-25T19:00:00Z'))[0].today, true, 'Wednesday is in the Monday to Friday row');
@@ -161,8 +162,8 @@ ok('closed every day says only "Closed"; no saved hours is no hours at all');
   const MIXED = { tz: 'UTC', days: [['09:00', '17:00'], ['09:00', '17:00'], null, ['09:00', '17:00'], ['10:00', '14:30'], null, null] };
   assert.deepEqual(hoursRows(MIXED, T.en, 'en').map((r) => `${r.label}: ${r.hours}`),
     ['Monday and Tuesday: 9:00 am – 5:00 pm', 'Wednesday: Closed', 'Thursday: 9:00 am – 5:00 pm', 'Friday: 10:00 am – 2:30 pm', 'Saturday and Sunday: Closed']);
-  assert.deepEqual(hoursRows(MIXED, T.es, 'es').map((r) => `${r.label}: ${r.hours}`),
-    ['Lunes y martes: 9:00 a 17:00', 'Miércoles: Cerrado', 'Jueves: 9:00 a 17:00', 'Viernes: 10:00 a 14:30', 'Sábado y domingo: Cerrado']);
+  assert.deepEqual(hoursRows(MIXED, T.es, 'es').map((r) => plain(`${r.label}: ${r.hours}`)),
+    ['Lunes y martes: 9:00 a. m. a 5:00 p. m.', 'Miércoles: Cerrado', 'Jueves: 9:00 a. m. a 5:00 p. m.', 'Viernes: 10:00 a. m. a 2:30 p. m.', 'Sábado y domingo: Cerrado']);
   assert.equal(translations.en['hours.today'], 'Today');
   assert.equal(translations.es['hours.today'], 'Hoy');
 }
@@ -171,10 +172,8 @@ ok('the list groups runs of days with the same hours, Monday first, and marks th
 // ── Times and prices ────────────────────────────────────────────────────────
 assert.deepEqual(['00:00', '00:30', '07:00', '11:59', '12:00', '12:05', '20:00', '23:45'].map((t) => formatTime(t, 'en')),
   ['12:00 am', '12:30 am', '7:00 am', '11:59 am', '12:00 pm', '12:05 pm', '8:00 pm', '11:45 pm']);
-assert.deepEqual(['00:00', '07:00', '12:00', '20:00', '23:45'].map((t) => formatTime(t, 'es')), ['0:00', '7:00', '12:00', '20:00', '23:45']);
-assert.deepEqual([45, 5.5, 12, 0, 219, 8.05, '10'].map((p) => menuPrice(p, 'USD')), ['$45', '$5.50', '$12', '$0', '$219', '$8.05', '$10']);
-assert.equal(menuPrice(12, null), '$12', 'no currency: dollars');
-for (const none of [null, undefined, '', '  ', 'abc', -1, NaN]) assert.equal(menuPrice(none, 'USD'), null, `no price: ${String(none)}`);
-ok('times read 7:00 am / 7:00 and 8:00 pm / 20:00; a price is $45 whole and $5.50 otherwise');
+assert.deepEqual(['00:00', '07:00', '12:00', '20:00', '23:45'].map((t) => plain(formatTime(t, 'es'))), ['12:00 a. m.', '7:00 a. m.', '12:00 p. m.', '8:00 p. m.', '11:45 p. m.']);
+assert.deepEqual(['00:00', '07:00', '20:00'].flatMap((t) => [formatTime(t, 'en', '24'), formatTime(t, 'es', '24')]), ['0:00', '0:00', '7:00', '7:00', '20:00', '20:00']);
+ok('times read 7:00 am / 7:00 a. m. and 8:00 pm / 8:00 p. m.; 20:00 in both on the 24-hour clock');
 
 console.log(`\n${passed} business-hours checks passed`);

@@ -5,6 +5,7 @@
 
 import { Switch } from '@/components/ui/switch';
 import { useLanguage } from '@/hooks/useLanguage';
+import { useClock } from '@/hooks/useRegion';
 import { PlanLockTag } from '@/components/PlanLock';
 import { formatTime, zoneName, type BusinessHours, type DayHours } from '@/lib/business-hours';
 
@@ -30,6 +31,7 @@ export function HoursFields({
 }) {
   const { t, language } = useLanguage();
   const lang = language === 'es' ? 'es' : 'en';
+  const clock = useClock();
   const setDay = (index: number, day: DayHours | null) =>
     onChange({ ...hours, days: hours.days.map((d, i) => (i === index ? day : d)) });
   const timeBox = (index: number, slot: 0 | 1, label: string) => {
@@ -44,7 +46,7 @@ export function HoursFields({
         style={{ textAlignLast: 'center' }}
       >
         {(TIMES.includes(day[slot]) ? TIMES : [...TIMES, day[slot]].sort()).map((time) => (
-          <option key={time} value={time} style={{ color: '#111', backgroundColor: '#fff' }}>{formatTime(time, lang)}</option>
+          <option key={time} value={time} style={{ color: '#111', backgroundColor: '#fff' }}>{formatTime(time, lang, clock)}</option>
         ))}
       </select>
     );

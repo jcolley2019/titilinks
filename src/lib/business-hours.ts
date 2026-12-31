@@ -11,6 +11,8 @@
 // network; the clock is always handed in. Unit-tested by
 // scripts/business-hours.test.mjs.
 
+import { formatClock, type Clock } from '@/lib/region';
+
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
 
@@ -116,22 +118,20 @@ export type HoursLanguage = 'en' | 'es';
 export type Translate = (key: string) => string;
 const fill = (pattern: string, values: Record<string, string>) => pattern.replace(/\{(\w+)\}/g, (_m, key: string) => values[key] ?? '');
 
-/** '07:00' → "7:00 am" in English, "7:00" in Spanish; '20:00' → "8:00 pm" / "20:00". */
-export function formatTime(time: string, language: HoursLanguage): string {
-  const hour = Number(time.slice(0, 2));
-  const minute = time.slice(3, 5);
-  if (language === 'es') return `${hour}:${minute}`;
-  return `${hour % 12 === 0 ? 12 : hour % 12}:${minute} ${hour < 12 ? 'am' : 'pm'}`;
+/** '20:00' → "8:00 pm" in English, "8:00 p. m." in Spanish; "20:00" in both on
+ *  the 24-hour clock (LOCALE.1: the page's own choice, theme_json.region). */
+export function formatTime(time: string, language: HoursLanguage, clock: Clock = '12'): string {
+  return formatClock(Number(time.slice(0, 2)), Number(time.slice(3, 5)), language, clock);
 }
 
 /** The tag's two parts: "Open now" and "closes 8:00 pm" (the second may be empty). */
-export function statusWords(status: OpenStatus, t: Translate, language: HoursLanguage): { head: string; tail: string } {
+export function statusWords(status: OpenStatus, t: Translate, language: HoursLanguage, clock: Clock = '12'): { head: string; tail: string } {
   if (status.open) {
-    return { head: t('hours.open'), tail: status.at ? fill(t('hours.closes'), { time: formatTime(status.at, language) }) : '' };
+    return { head: t('hours.open'), tail: status.at ? fill(t('hours.closes'), { time: formatTime(status.at, language, clock) }) : '' };
   }
   if (status.at === null || status.day === null) return { head: t('hours.closed'), tail: '' };
   // Later today or tomorrow: the time. Any other day: the day.
-  const tail = (status.daysAway ?? 0) <= 1 ? fill(t('hours.opens'), { time: formatTime(status.at, language) }) : t(`hours.opensDay.${status.day}`);
+  const tail = (status.daysAway ?? 0) <= 1 ? fill(t('hours.opens'), { time: formatTime(status.at, language, clock) }) : t(`hours.opensDay.${status.day}`);
   return { head: t('hours.closed'), tail };
 }
 
@@ -145,7 +145,7 @@ export interface HoursRow {
 }
 
 /** The list's rows: one per run of days with the same hours, Monday first. */
-export function hoursRows(hours: BusinessHours, t: Translate, language: HoursLanguage, now?: Date): HoursRow[] {
+export function hoursRows(hours: BusinessHours, t: Translate, language: HoursLanguage, now?: Date, clock: Clock = '12'): HoursRow[] {
   const today = now ? zonedNow(now, hours.tz).day : -1;
   const same = (a: DayHours | null, b: DayHours | null) => (a === null || b === null ? a === b : a[0] === b[0] && a[1] === b[1]);
   const rows: HoursRow[] = [];
@@ -158,7 +158,7 @@ export function hoursRows(hours: BusinessHours, t: Translate, language: HoursLan
     const names = { a: t(`hours.day.${first}`), b: language === 'es' ? second.toLowerCase() : second };
     rows.push({
       label: last === first ? names.a : fill(t(last === first + 1 ? 'hours.and' : 'hours.range'), names),
-      hours: day ? fill(t('hours.span'), { a: formatTime(day[0], language), b: formatTime(day[1], language) }) : t('hours.closed'),
+      hours: day ? fill(t('hours.span'), { a: formatTime(day[0], language, clock), b: formatTime(day[1], language, clock) }) : t('hours.closed'),
       today: today >= first && today <= last,
     });
     first = last + 1;
@@ -178,19 +178,4 @@ export function zoneName(tz: string, language: HoursLanguage): string {
     // An older browser does not know 'longGeneric'.
   }
   return (tz.split('/').pop() ?? tz).replace(/_/g, ' ');
-}
-
-// ── A link's price (the menu lines) ─────────────────────────────────────────
-
-/** A menu price: whole amounts without decimals ($45), any other with two
- *  ($5.50). null when there is no price. */
-export function menuPrice(price: unknown, currency: string | null | undefined): string | null {
-  const amount = typeof price === 'number' ? price : typeof price === 'string' && price.trim() ? Number(price) : NaN;
-  if (!Number.isFinite(amount) || amount < 0) return null;
-  const digits = Number.isInteger(amount) ? 0 : 2;
-  try {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency: currency || 'USD', minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount);
-  } catch {
-    return `$${amount.toFixed(digits)}`;
-  }
 }

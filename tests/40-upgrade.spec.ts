@@ -140,8 +140,8 @@ test.describe('/dashboard/upgrade — free plan', () => {
 
     // Annual is the default selection, so the lower founding rate shows first.
     await expect(page.getByTestId('upgrade-cta')).toHaveAttribute('data-billing-interval', 'year');
-    await expect(page.getByTestId('upgrade-price')).toHaveText('$7');
-    await expect(page.getByTestId('upgrade-anchor')).toHaveText('then $15/mo');
+    await expect(page.getByTestId('upgrade-price')).toHaveText('US$7');
+    await expect(page.getByTestId('upgrade-anchor')).toHaveText('then US$15/mo');
     await expect(page.getByTestId('upgrade-founding')).toHaveText(/lock it in forever/i);
 
     // The feature list is the pricing grid's, not a second hand-written copy.
@@ -187,7 +187,7 @@ test.describe('/dashboard/upgrade — free plan', () => {
     await page.goto('/dashboard/upgrade');
     await page.getByTestId('upgrade-interval-toggle').click();
 
-    await expect(page.getByTestId('upgrade-price')).toHaveText('$9');
+    await expect(page.getByTestId('upgrade-price')).toHaveText('US$9');
     await expect(page.getByTestId('upgrade-cta')).toHaveAttribute('data-billing-interval', 'month');
   });
 
@@ -235,7 +235,8 @@ test.describe('/dashboard/upgrade — free plan', () => {
     await page.goto('/dashboard/upgrade');
     await page.getByTestId('upgrade-cta').click();
 
-    await expect(page.getByText(/stripe is unreachable/i).first()).toBeVisible();
+    // The app's own words; the raw error stays in the console.
+    await expect(page.getByText('Could not start checkout', { exact: true }).first()).toBeVisible();
     expect(new URL(page.url()).pathname).toBe('/dashboard/upgrade');
   });
 
@@ -245,7 +246,7 @@ test.describe('/dashboard/upgrade — free plan', () => {
 
     await page.goto('/dashboard/upgrade');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/mejora a pro/i);
-    await expect(page.getByTestId('upgrade-anchor')).toHaveText('luego $15/mes');
+    await expect(page.getByTestId('upgrade-anchor')).toHaveText('luego US$15/mes');
     await expect(page.getByTestId('upgrade-features').locator('li').first()).toHaveText('Dos páginas');
   });
 });

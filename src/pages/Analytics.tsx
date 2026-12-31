@@ -29,6 +29,7 @@ import {
 } from '@/components/ui/table';
 import { useAnalytics } from '@/hooks/useAnalytics';
 import { useLanguage } from '@/hooks/useLanguage';
+import { formatCount, formatPercent } from '@/lib/numbers';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { formatDistanceToNow } from 'date-fns';
 import { es as esLocale } from 'date-fns/locale/es';
@@ -116,20 +117,20 @@ export default function Analytics() {
             icon={<Eye className="h-5 w-5" />}
             label={t('analytics.views7d')}
             value={analytics.pageViews7Days}
-            subValue={`${analytics.pageViews30Days} ${t('analytics.last30d')}`}
+            subValue={`${formatCount(analytics.pageViews30Days, language)} ${t('analytics.last30d')}`}
           />
           <MetricCard
             icon={<MousePointerClick className="h-5 w-5" />}
             label={t('analytics.clicks7d')}
             value={analytics.clicks7Days}
-            subValue={`${analytics.clicks30Days} ${t('analytics.last30d')}`}
+            subValue={`${formatCount(analytics.clicks30Days, language)} ${t('analytics.last30d')}`}
           />
           <ProGate locked={!canAdvanced}>
             <MetricCard
               icon={<Eye className="h-5 w-5" />}
               label={analytics.pageLabels.page1}
               value={analytics.viewsByMode.page1}
-              subValue={`${analytics.clicksByMode.page1} ${t(analytics.clicksByMode.page1 === 1 ? 'analytics.clickOne' : 'analytics.clicks')}`}
+              subValue={`${formatCount(analytics.clicksByMode.page1, language)} ${t(analytics.clicksByMode.page1 === 1 ? 'analytics.clickOne' : 'analytics.clicks')}`}
             />
           </ProGate>
           <ProGate locked={!canAdvanced}>
@@ -137,7 +138,7 @@ export default function Analytics() {
               icon={<Eye className="h-5 w-5" />}
               label={analytics.pageLabels.page2}
               value={analytics.viewsByMode.page2}
-              subValue={`${analytics.clicksByMode.page2} ${t(analytics.clicksByMode.page2 === 1 ? 'analytics.clickOne' : 'analytics.clicks')}`}
+              subValue={`${formatCount(analytics.clicksByMode.page2, language)} ${t(analytics.clicksByMode.page2 === 1 ? 'analytics.clickOne' : 'analytics.clicks')}`}
             />
           </ProGate>
         </div>
@@ -327,7 +328,7 @@ export default function Analytics() {
                 {t('analytics.shortLinks')}
               </div>
               <div className="text-sm font-normal text-muted-foreground">
-                {t('analytics.totalClicks')} <span className="text-primary font-semibold">{analytics.totalShortLinkClicks}</span>
+                {t('analytics.totalClicks')} <span className="text-primary font-semibold">{formatCount(analytics.totalShortLinkClicks, language)}</span>
               </div>
             </CardTitle>
           </CardHeader>
@@ -352,7 +353,7 @@ export default function Analytics() {
                           {link.target_url}
                         </TableCell>
                         <TableCell className="text-right font-medium">
-                          {link.clicks || 0}
+                          {formatCount(link.clicks || 0, language)}
                         </TableCell>
                         <TableCell className="text-right text-muted-foreground text-sm">
                           {link.created_at
@@ -386,6 +387,7 @@ function MetricCard({
   value: number;
   subValue: string;
 }) {
+  const { language } = useLanguage();
   return (
     <Card className="bg-card border-border">
       <CardContent className="pt-6">
@@ -393,7 +395,7 @@ function MetricCard({
           {icon}
           <span className="text-sm">{label}</span>
         </div>
-        <p className="text-2xl font-bold text-foreground">{value.toLocaleString()}</p>
+        <p className="text-2xl font-bold text-foreground">{language === 'es' ? formatCount(value, language) : value.toLocaleString()}</p>
         <p className="text-xs text-muted-foreground mt-1">{subValue}</p>
       </CardContent>
     </Card>
@@ -409,7 +411,7 @@ function GoalMetric({
   clicks: number | null;
   isSet: boolean;
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   if (!isSet) {
     return (
@@ -424,7 +426,7 @@ function GoalMetric({
     <div className="flex items-center justify-between py-2">
       <span className="text-sm text-foreground">{label}</span>
       <div className="flex items-center gap-2">
-        <span className="text-lg font-semibold text-primary">{clicks}</span>
+        <span className="text-lg font-semibold text-primary">{clicks == null ? clicks : formatCount(clicks, language)}</span>
         <span className="text-xs text-muted-foreground">{t('analytics.clicks')}</span>
       </div>
     </div>
@@ -442,6 +444,7 @@ function DestinationRow({
   count: number;
   maxCount: number;
 }) {
+  const { language } = useLanguage();
   const percentage = (count / maxCount) * 100;
 
   return (
@@ -451,7 +454,7 @@ function DestinationRow({
           <span className="text-muted-foreground w-4">{rank}.</span>
           <span className="text-foreground truncate max-w-[180px]">{domain}</span>
         </div>
-        <span className="text-muted-foreground">{count}</span>
+        <span className="text-muted-foreground">{formatCount(count, language)}</span>
       </div>
       <Progress value={percentage} className="h-1.5" />
     </div>
@@ -469,6 +472,7 @@ function ReferrerBar({
   total: number;
   color: string;
 }) {
+  const { language } = useLanguage();
   const percentage = total > 0 ? Math.round((count / total) * 100) : 0;
 
   return (
@@ -479,8 +483,8 @@ function ReferrerBar({
             pushing the count off the card. Short labels are unchanged. */}
         <span className="min-w-0 truncate text-foreground" title={label}>{label}</span>
         <div className="flex shrink-0 items-center gap-2">
-          <span className="text-muted-foreground">{count}</span>
-          <span className="text-xs text-muted-foreground">({percentage}%)</span>
+          <span className="text-muted-foreground">{formatCount(count, language)}</span>
+          <span className="text-xs text-muted-foreground">({formatPercent(percentage, language)})</span>
         </div>
       </div>
       <div className="h-2 bg-secondary rounded-full overflow-hidden">
@@ -506,7 +510,7 @@ function ModeBar({
   totalViews: number;
   icon: React.ReactNode;
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const percentage = totalViews > 0 ? Math.round((views / totalViews) * 100) : 0;
   const ctr = views > 0 ? ((clicks / views) * 100).toFixed(1) : '0.0';
 
@@ -517,12 +521,12 @@ function ModeBar({
           {icon}
           <span className="text-sm font-medium">{label}</span>
         </div>
-        <span className="text-xs text-muted-foreground">{percentage}% {t('analytics.ofTraffic')}</span>
+        <span className="text-xs text-muted-foreground">{formatPercent(percentage, language)} {t('analytics.ofTraffic')}</span>
       </div>
       <div className="flex items-center justify-between text-sm">
-        <span className="text-muted-foreground">{views} {t(views === 1 ? 'analytics.viewOne' : 'analytics.views')}</span>
-        <span className="text-muted-foreground">{clicks} {t(clicks === 1 ? 'analytics.clickOne' : 'analytics.clicks')}</span>
-        <span className="text-primary font-medium">{ctr}% {t('analytics.ctr')}</span>
+        <span className="text-muted-foreground">{formatCount(views, language)} {t(views === 1 ? 'analytics.viewOne' : 'analytics.views')}</span>
+        <span className="text-muted-foreground">{formatCount(clicks, language)} {t(clicks === 1 ? 'analytics.clickOne' : 'analytics.clicks')}</span>
+        <span className="text-primary font-medium">{formatPercent(ctr, language)} {t('analytics.ctr')}</span>
       </div>
     </div>
   );

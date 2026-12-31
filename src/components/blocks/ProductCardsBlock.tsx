@@ -12,6 +12,7 @@
 import { useEffect, useRef } from 'react';
 import { ArrowUpRight, ShoppingBag, ShieldAlert } from 'lucide-react';
 import { useLanguage } from '@/hooks/useLanguage';
+import { formatPrice } from '@/lib/money';
 import { translateContent } from '@/lib/content-i18n';
 import { triggerHaptic } from '@/hooks/useHapticFeedback';
 import type { BlockItem, ThemedBlockProps } from './types';
@@ -138,8 +139,6 @@ export function ProductCardsBlock({ block, onOutboundClick, theme, editMode }: T
     if (!ok) e.preventDefault();
   };
 
-  const formatPrice = (price: number, currency = 'USD') =>
-    new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(price);
   const discountPct = (price: number, compareAt: number) => Math.round(((compareAt - price) / compareAt) * 100);
 
   // One product tile — used by every layout. `rounded` controls the corner.

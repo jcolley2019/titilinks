@@ -123,8 +123,8 @@ test.describe('PRICE.TRUTH.1 — pricing page', () => {
   test('Pro shows founding-price framing; annual is the default', async ({ page }) => {
     await page.goto('/#pricing');
     await page.waitForLoadState('networkidle');
-    await expect(page.getByText('$7').first()).toBeVisible();
-    await expect(page.getByText('then $15/mo')).toBeVisible();
+    await expect(page.getByText('US$7').first()).toBeVisible();
+    await expect(page.getByText('then US$15/mo')).toBeVisible();
     await expect(page.getByText('Founding price — lock it in forever')).toBeVisible();
   });
 

@@ -253,7 +253,7 @@ export default function Login({ page }: { page?: 'signup' } = {}) {
             <ArrowLeft className="h-4 w-4" />
             {t('login.backToHome')}
           </Link>
-          {moneyPage && <LanguageToggle />}
+          <LanguageToggle />
         </div>
 
         {moneyPage && (

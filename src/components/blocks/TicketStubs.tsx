@@ -15,6 +15,7 @@
 import type { CSSProperties } from 'react';
 import { colorAt } from '@/components/ticket-look';
 import { useLanguage } from '@/hooks/useLanguage';
+import { useClock } from '@/hooks/useRegion';
 import { triggerHaptic } from '@/hooks/useHapticFeedback';
 import { animationClass, resolveAnimation } from '@/lib/animations';
 import { translateContent } from '@/lib/content-i18n';
@@ -54,6 +55,7 @@ export function TicketStubs({
   onOutboundClick: ClickHandler;
 }) {
   const { t, language } = useLanguage();
+  const clock = useClock();
   const tc = (text: string | null | undefined) => translateContent(text, t);
   const ink = pageInk(theme);
   const photo = isFullBleedTheme(theme) || theme.background?.type === 'image';
@@ -83,7 +85,7 @@ export function TicketStubs({
           const href = safeHref(item.url);
           const cta = eventCtaState(!!href, !!flags.sold_out, ended);
           const time = start
-            ? flags.all_day || !start.hasTime ? t('events.allDay') : formatEventTime(start, language)
+            ? flags.all_day || !start.hasTime ? t('events.allDay') : formatEventTime(start, language, clock)
             : '';
           const place = item.subtitle ? tc(item.subtitle) : '';
 

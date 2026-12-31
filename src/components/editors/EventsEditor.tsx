@@ -40,6 +40,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { toast } from 'sonner';
 import { Loader2, Calendar, Plus, Trash2, Pin, MapPin, ImagePlus, Archive, ArchiveRestore, ChevronDown } from 'lucide-react';
 import { useLanguage } from '@/hooks/useLanguage';
+import { useClock } from '@/hooks/useRegion';
 import { useDirtyBaseline } from '@/hooks/useDirtyBaseline';
 import type { Tables } from '@/integrations/supabase/types';
 import { ITEM_CAPS } from '@/lib/validation';
@@ -55,6 +56,7 @@ import {
   EVENT_POSTER_ASPECT,
   EVENTS_HEADING_MAX,
   EVENTS_LABEL_MAX,
+  formatEventTime,
   eventsLabelOf,
   eventsDisplayOf,
   eventsHeadingOf,
@@ -271,6 +273,7 @@ function draftEnded(ev: EventDraft, nowKey: number): boolean {
 
 export function EventsEditor({ blockId, open, onOpenChange, onSave, panelMode, onDraftChange }: EventsEditorProps) {
   const { t, language } = useLanguage();
+  const clock = useClock();
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -709,7 +712,7 @@ export function EventsEditor({ blockId, open, onOpenChange, onSave, panelMode, o
     const day = d.toLocaleDateString(language, { month: 'short', day: 'numeric', timeZone: 'UTC' });
     const year = wc.y !== new Date().getFullYear() ? ` ${wc.y}` : '';
     if (ev.allDay || !ev.time) return `${day}${year} · ${t('events.allDay')}`;
-    return `${day}${year} · ${d.toLocaleTimeString(language, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })}`;
+    return `${day}${year} · ${formatEventTime(wc, language, clock)}`;
   };
 
   const nowKey = nowWallClockKey();

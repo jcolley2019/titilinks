@@ -21,6 +21,8 @@ import { useAnalytics } from '@/hooks/useAnalytics';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
+import { formatCount, formatPercent } from '@/lib/numbers';
+import { ensureRegion } from '@/lib/region-store';
 import { toast } from 'sonner';
 import { pageUrl } from '@/lib/page-url';
 
@@ -28,7 +30,7 @@ type TimeRange = '7d' | 'all';
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const analytics = useAnalytics();
   const [timeRange, setTimeRange] = useState<TimeRange>('7d');
   const [activeLinksCount, setActiveLinksCount] = useState<number>(0);
@@ -45,11 +47,13 @@ export default function Dashboard() {
         // Get user's page
         const { data: page } = await supabase
           .from('pages')
-          .select('id, handle')
+          .select('id, handle, theme_json')
           .eq('user_id', user.id)
           .maybeSingle();
 
         setHandle(page?.handle ?? null);
+        // LOCALE.1: a page with no region is given its defaults, once.
+        if (page) void ensureRegion(page, language);
 
         if (!page) {
           setActiveLinksCount(0);
@@ -102,7 +106,7 @@ export default function Dashboard() {
 
   const views = timeRange === '7d' ? analytics.pageViews7Days : analytics.pageViews30Days;
   const clicks = timeRange === '7d' ? analytics.clicks7Days : analytics.clicks30Days;
-  const clickRate = views > 0 ? ((clicks / views) * 100).toFixed(1) + '%' : '0%';
+  const clickRate = formatPercent(views > 0 ? ((clicks / views) * 100).toFixed(1) : 0, language);
 
   const publicUrl = handle ? pageUrl(handle) : null;
 
@@ -119,10 +123,10 @@ export default function Dashboard() {
   };
 
   const stats = [
-    { label: t('dash.totalViews'), value: String(views), icon: Eye },
-    { label: t('dash.linkClicks'), value: String(clicks), icon: MousePointer },
+    { label: t('dash.totalViews'), value: formatCount(views, language), icon: Eye },
+    { label: t('dash.linkClicks'), value: formatCount(clicks, language), icon: MousePointer },
     { label: t('dash.clickRate'), value: clickRate, icon: TrendingUp },
-    { label: t('dash.activeLinks'), value: String(activeLinksCount), icon: BarChart3 },
+    { label: t('dash.activeLinks'), value: formatCount(activeLinksCount, language), icon: BarChart3 },
   ];
 
   const quickActions = [

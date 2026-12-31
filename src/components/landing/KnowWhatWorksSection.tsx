@@ -1,6 +1,7 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import { Crown, Eye, MousePointerClick, TrendingUp, Check, type LucideIcon } from 'lucide-react';
 import { useLanguage } from '@/hooks/useLanguage';
+import { formatCount, formatPercent } from '@/lib/numbers';
 
 const BG = 'hsl(30 15% 6%)';
 const SURFACE = 'hsl(30 12% 10%)';
@@ -40,7 +41,7 @@ export function KnowWhatWorksSection() {
         };
 
   const destinations = [
-    { domain: 'instagram.com', pct: 100, count: '1,204' },
+    { domain: 'instagram.com', pct: 100, count: formatCount(1204, language, true) },
     { domain: 'shop.maya.co', pct: 70, count: '842' },
     { domain: 'youtube.com', pct: 42, count: '510' },
     { domain: 'open.spotify.com', pct: 26, count: '318' },
@@ -88,9 +89,9 @@ export function KnowWhatWorksSection() {
 
           {/* Stats */}
           <div className="mt-4 grid grid-cols-3 gap-2.5">
-            <Stat Icon={Eye} label={tx('Views', 'Vistas')} value="12,480" delta="18%" />
-            <Stat Icon={MousePointerClick} label={tx('Clicks', 'Clics')} value="3,140" delta="12%" />
-            <Stat Icon={TrendingUp} label={tx('Click rate', 'Tasa')} value="25.2%" delta="4%" />
+            <Stat Icon={Eye} label={tx('Views', 'Vistas')} value={formatCount(12480, language, true)} delta={formatPercent(18, language)} />
+            <Stat Icon={MousePointerClick} label={tx('Clicks', 'Clics')} value={formatCount(3140, language, true)} delta={formatPercent(12, language)} />
+            <Stat Icon={TrendingUp} label={tx('Click rate', 'Tasa')} value={formatPercent(25.2, language)} delta={formatPercent(4, language)} />
           </div>
 
           {/* Top destinations */}
@@ -121,7 +122,7 @@ export function KnowWhatWorksSection() {
               {sources.map((s) => (
                 <span key={s.label} className="flex items-center gap-1.5 text-[11px] text-white/55">
                   <span className="h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />
-                  {s.label} {s.pct}%
+                  {s.label} {formatPercent(s.pct, language)}
                 </span>
               ))}
             </div>

@@ -447,9 +447,10 @@ const seededKeys = (sql) => {
 // ── DRIP.1: the facts the copy quotes match the app ──────────────────────────
 {
   assert.equal(FACTS.FREE_SHORT_LINKS, ENTITLEMENTS.free.maxShortLinks, 'free short-link limit');
-  assert.equal(FACTS.PRO_PRICE_MONTH, PRO_PRICE.month, 'monthly price');
-  assert.equal(FACTS.PRO_PRICE_YEAR_MONTHLY, PRO_PRICE.year, 'annual price, per month');
-  assert.equal(FACTS.PRO_PRICE_YEAR_TOTAL, `$${12 * Number(PRO_PRICE.year.replace(/^\$/, ''))}`, 'annual total = 12 × the monthly figure');
+  // LOCALE.1: the app writes "US$9"; the emails (edge functions) still write "$9".
+  assert.equal(`US${FACTS.PRO_PRICE_MONTH}`, PRO_PRICE.month, 'monthly price');
+  assert.equal(`US${FACTS.PRO_PRICE_YEAR_MONTHLY}`, PRO_PRICE.year, 'annual price, per month');
+  assert.equal(FACTS.PRO_PRICE_YEAR_TOTAL, `$${12 * Number(PRO_PRICE.year.replace(/^US\$/, ''))}`, 'annual total = 12 × the monthly figure');
   const app = readFileSync('src/App.tsx', 'utf8');
   for (const route of [FACTS.EDITOR_PATH, FACTS.ANALYTICS_PATH, FACTS.UPGRADE_PATH]) {
     assert.ok(app.includes(`path="${route}"`), `${route} is a route in src/App.tsx`);
@@ -458,7 +459,7 @@ const seededKeys = (sql) => {
     const kww = renderEmail({ templateKey: 'know_what_works', lang, ...NEWS }).text;
     assert.ok(kww.includes(String(ENTITLEMENTS.free.maxShortLinks)), `know_what_works/${lang} quotes the free short-link limit`);
     const pro = renderEmail({ templateKey: 'pro_showcase', lang, ...NEWS }).text;
-    for (const price of [PRO_PRICE.month, PRO_PRICE.year, FACTS.PRO_PRICE_YEAR_TOTAL]) {
+    for (const price of [FACTS.PRO_PRICE_MONTH, FACTS.PRO_PRICE_YEAR_MONTHLY, FACTS.PRO_PRICE_YEAR_TOTAL]) {
       assert.ok(pro.includes(price), `pro_showcase/${lang} quotes ${price}`);
     }
   }

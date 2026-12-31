@@ -32,6 +32,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Clock, MapPin, Pin, Ticket } from 'lucide-react';
 import { useLanguage } from '@/hooks/useLanguage';
+import { useClock } from '@/hooks/useRegion';
 import { translateContent } from '@/lib/content-i18n';
 import { triggerHaptic } from '@/hooks/useHapticFeedback';
 import type { ThemedBlockProps } from './types';
@@ -64,6 +65,7 @@ import { TicketStubs } from './TicketStubs';
 
 export function EventsBlock({ block, onOutboundClick, theme, editMode }: ThemedBlockProps) {
   const { t, language } = useLanguage();
+  const clock = useClock();
   const tc = (text: string | null | undefined) => translateContent(text, t);
 
   const surface = cardSurface(theme);
@@ -350,7 +352,7 @@ export function EventsBlock({ block, onOutboundClick, theme, editMode }: ThemedB
                   <span className="truncate">
                     {flags.all_day || !start.hasTime
                       ? t('events.allDay')
-                      : formatTime(start, language)}
+                      : formatTime(start, language, clock)}
                   </span>
                 </p>
               )}

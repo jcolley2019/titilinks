@@ -18,6 +18,7 @@ import {
   Briefcase, Mail, type LucideIcon,
 } from 'lucide-react';
 import { useLanguage } from '@/hooks/useLanguage';
+import { localShorthand } from '@/lib/numbers';
 import type { TplCategory } from '@/lib/tpl-presets';
 import creatorCover from '@/assets/demo-creator.webp';
 import creatorBig from '@/assets/demo-creator-big.webp';
@@ -481,7 +482,7 @@ function PhoneScreen({ example, lang }: { example: Example; lang: Lang }) {
           ))}
         </div>
         <p className="pt-1.5 text-center text-[10px] text-white/45">
-          {example.followers} {tx('followers', 'seguidores')}
+          {localShorthand(example.followers, lang)} {tx('followers', 'seguidores')}
         </p>
 
         {/* Blocks */}

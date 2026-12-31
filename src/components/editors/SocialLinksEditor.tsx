@@ -45,6 +45,8 @@ import {
   X,
 } from 'lucide-react';
 import { useLanguage } from '@/hooks/useLanguage';
+import { useWhatsAppCountry } from '@/hooks/useWhatsAppCountry';
+import { whatsAppUrlFrom } from '@/lib/whatsapp';
 import { useDirtyBaseline } from '@/hooks/useDirtyBaseline';
 import type { Tables } from '@/integrations/supabase/types';
 import { ITEM_CAPS, validateUrl } from '@/lib/validation';
@@ -57,7 +59,7 @@ const MAX_ITEMS = ITEM_CAPS.social_links;
 type BlockItem = Tables<'block_items'>;
 
 // Maps a platform's bare handle/username to its full profile URL.
-const SOCIAL_URL_BUILDERS: Record<string, (h: string) => string> = {
+const SOCIAL_URL_BUILDERS: Record<string, (h: string, whatsAppIso: string) => string> = {
   'TikTok': (h) => `https://tiktok.com/@${h}`,
   'Instagram': (h) => `https://instagram.com/${h}`,
   'YouTube': (h) => `https://youtube.com/@${h}`,
@@ -69,7 +71,7 @@ const SOCIAL_URL_BUILDERS: Record<string, (h: string) => string> = {
   'LinkedIn': (h) => `https://linkedin.com/in/${h}`,
   'GitHub': (h) => `https://github.com/${h}`,
   'Telegram': (h) => `https://t.me/${h}`,
-  'WhatsApp': (h) => `https://wa.me/${h.replace(/[^0-9]/g, '')}`,
+  'WhatsApp': (h, country) => whatsAppUrlFrom(h, country),
   'Calendly': (h) => `https://calendly.com/${h}`,
   'SoundCloud': (h) => `https://soundcloud.com/${h}`,
   'PayPal': (h) => `https://paypal.me/${h}`,
@@ -98,12 +100,13 @@ const SOCIAL_URL_BUILDERS: Record<string, (h: string) => string> = {
 
 // Turn whatever the user typed into a usable URL: full URLs pass through,
 // bare handles expand via the platform builder, bare domains get https://.
-const buildSocialUrl = (label: string, raw: string): string => {
+// `whatsAppIso`: the country a WhatsApp number belongs to when it does not say (LOCALE.1).
+const buildSocialUrl = (label: string, raw: string, whatsAppIso: string): string => {
   const v = (raw || '').trim();
   if (!v) return '';
   if (/^https?:\/\//i.test(v)) return v;
   const builder = SOCIAL_URL_BUILDERS[label];
-  if (builder) return builder(v.replace(/^@/, ''));
+  if (builder) return builder(v.replace(/^@/, ''), whatsAppIso);
   if (/^[\w-]+(\.[\w-]+)+(\/.*)?$/.test(v)) return `https://${v}`;
   return v;
 };
@@ -134,6 +137,7 @@ interface SortableItemProps {
 
 function SortableItem({ item, onUpdate, onDelete, errors }: SortableItemProps) {
   const { t } = useLanguage();
+  const whatsAppIso = useWhatsAppCountry();
   const [expanded, setExpanded] = useState(false);
 
   // Auto-expand when there's an error for this item
@@ -150,7 +154,7 @@ function SortableItem({ item, onUpdate, onDelete, errors }: SortableItemProps) {
     const raw = (item.url || '').trim();
     if (!raw || /^https?:\/\//i.test(raw)) return;
     const id = setTimeout(() => {
-      const built = buildSocialUrl(item.label, raw);
+      const built = buildSocialUrl(item.label, raw, whatsAppIso);
       if (built !== item.url) onUpdate(item.id, 'url', built);
     }, 700);
     return () => clearTimeout(id);
@@ -339,6 +343,7 @@ function PlatformPickerRow({
 
 export function SocialLinksEditor({ blockId, open, onOpenChange, onSave, panelMode, iconSize, onIconSizeChange, iconColorMode, onIconColorModeChange, iconBgStyle, onIconBgStyleChange, iconsAlign, onIconsAlignChange }: SocialLinksEditorProps) {
   const { t } = useLanguage();
+  const whatsAppIso = useWhatsAppCountry();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [items, setItems] = useState<SocialItem[]>([]);
@@ -358,7 +363,7 @@ export function SocialLinksEditor({ blockId, open, onOpenChange, onSave, panelMo
     JSON.stringify(list.map((it) => ({
       id: it.id,
       label: it.label,
-      url: buildSocialUrl(it.label, it.url),
+      url: buildSocialUrl(it.label, it.url, whatsAppIso),
       subtitle: it.subtitle || '',
       badge: it.badge || '',
       image_url: it.image_url || null,
@@ -515,7 +520,7 @@ export function SocialLinksEditor({ blockId, open, onOpenChange, onSave, panelMo
 
   const handleSave = async () => {
     // Expand bare handles into full profile URLs before validating + saving.
-    const normalized = items.map((it) => ({ ...it, url: buildSocialUrl(it.label, it.url) }));
+    const normalized = items.map((it) => ({ ...it, url: buildSocialUrl(it.label, it.url, whatsAppIso) }));
     if (normalized.some((it, i) => it.url !== items[i].url)) setItems(normalized);
 
     // TL.SOC.1 — planSocialSave owns the write/delete split. The delete set

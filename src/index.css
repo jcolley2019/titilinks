@@ -1723,8 +1723,9 @@
   .band-icons [data-icon-row] > .icon-outlined[style*="margin-right"] { margin-right: 8px !important; }
 
   /* (2) The tag on the photo (statusPill 'openNow'): 34px tall, white at 96%,
-         16px from the photo's left; at its bottom on a band page, at its top on
-         every other page. The dot is green while open and grey while closed. */
+         16px from the photo's left; at its bottom on a band page, and on every
+         other page 12px under the sticky top bar (56px, plus the safe area), so
+         the bar never covers it. The dot is green while open and grey while closed. */
   .status-tag {
     position: absolute; left: 16px; z-index: 2; display: flex; align-items: center; gap: 8px;
     max-width: calc(100% - 84px); height: 34px; padding: 0 13px 0 11px; border-radius: 17px;
@@ -1732,7 +1733,7 @@
     font-size: 14px; line-height: 1; white-space: nowrap; pointer-events: none;
   }
   .status-tag[data-corner="bottom"] { bottom: 16px; }
-  .status-tag[data-corner="top"] { top: 13px; }
+  .status-tag[data-corner="top"] { top: calc(env(safe-area-inset-top, 0px) + 68px); }
   .status-tag > i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #168A4A; }
   .status-tag[data-status-tag="closed"] > i { background: #8A8F8C; }
   .status-tag > b { font-weight: 600; }

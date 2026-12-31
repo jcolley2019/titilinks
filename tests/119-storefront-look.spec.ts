@@ -279,11 +279,11 @@ const WORDS = {
     links: 'Featured Links', menu: 'Menu lines', price: 'Price (optional)', pro: 'The Color band and the "Open now" tag with Pro', linkPro: 'Link styles with Pro',
   },
   es: {
-    open: 'Abierto ahora · cierra 20:00', closedToday: 'Cerrado · abre 8:00', closedDay: 'Cerrado · abre el lunes', today: 'Hoy',
-    rows: [['Lunes a viernes', '7:00 a 20:00'], ['Sábado', '8:00 a 20:00'], ['Domingo', '8:00 a 14:00']],
+    open: 'Abierto ahora · cierra 8:00\u00a0p.\u00a0m.', closedToday: 'Cerrado · abre 8:00\u00a0a.\u00a0m.', closedDay: 'Cerrado · abre el lunes', today: 'Hoy',
+    rows: [['Lunes a viernes', '7:00\u00a0a.\u00a0m. a 8:00\u00a0p.\u00a0m.'], ['Sábado', '8:00\u00a0a.\u00a0m. a 8:00\u00a0p.\u00a0m.'], ['Domingo', '8:00\u00a0a.\u00a0m. a 2:00\u00a0p.\u00a0m.']],
     pages: 'Páginas', band: 'Banda de color', bandDesc: 'Tu nombre en una banda de color bajo tu foto.', styles: ['Portada', 'Pantalla completa', 'Hoja', 'Banda de color'],
     text: 'Texto', style: 'Estilo', hours: 'Horario', looks: ['Texto', 'Texto en movimiento', 'Línea de créditos', 'Horario'], heading: 'Título (opcional)', opening: 'Horario de atención', closed: 'Cerrado',
-    days: ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'], nine: '9:00', six: '18:00',
+    days: ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'], nine: '9:00\u00a0a.\u00a0m.', six: '6:00\u00a0p.\u00a0m.',
     zone: /^Los horarios están en tu zona horaria: .+\.$/, showTag: 'Mostrar "Abierto ahora" en mi foto', save: 'Guardar',
     links: 'Enlaces destacados', menu: 'Líneas de menú', price: 'Precio (opcional)', pro: 'La Banda de color y la etiqueta "Abierto ahora" con Pro', linkPro: 'Estilos de enlaces con Pro',
   },
@@ -449,13 +449,44 @@ test('the tag: open, closed until later today, closed until another day, in both
   v = await view(page);
   expect(v.tag).toBeNull();
   expect(v.hours!.rows.length).toBe(3);
-  // On a hero page with no band the tag sits at the top left of the photo.
+  // On a hero page with no band the tag sits at the left of the photo, under the top bar.
   await openPublic(page, { blocks: std(), page: 'plain', options: { statusPill: 'openNow' }, now: SATURDAY_NOON });
   v = await view(page);
   expect([v.band, v.tag!.corner, v.tag!.text]).toEqual([false, 'top', WORDS.en.open]);
   near(v.tag!.box.x, 16, 0.6);
-  expect(v.tag!.box.y).toBeLessThan(60);
+  near(v.tag!.box.y, 68, 0.6);
 });
+
+// LOCALE.1a: off a band page the tag is 12px under the sticky top bar (56px), so the bar never covers it.
+for (const lang of LANGS) {
+  test(`${lang}: the tag off a band page: 12px under the sticky top bar and inside the photo, on a hero page and a full-screen page at 390 and 360, at the top and scrolled until the bar shows`, async ({ page }) => {
+    for (const width of [390, 360] as const) {
+      await sized(page, width);
+      for (const style of ['hero', 'full_bleed'] as const) {
+        await openPublic(page, { blocks: std(), page: 'plain', style, lang, options: { statusPill: 'openNow' }, now: SATURDAY_NOON });
+        for (const y of [0, 220]) {
+          const at = `${lang} ${width} ${style} scrolled ${y}`;
+          if (y) await scrollPage(page, y);
+          const v = await view(page);
+          expect([v.scrolled, v.band, v.tag!.corner, v.tag!.text, v.tag!.cut], at).toEqual([y, false, 'top', WORDS[lang].open, false]);
+          // Where the tag and the photo are on the screen (a box is measured from the top of the page).
+          const tag = { top: v.tag!.box.y - y, bottom: v.tag!.box.bottom - y };
+          const bar = v.header!.box;
+          expect([bar.top, bar.h], at).toEqual([0, 56]);
+          near(tag.top, bar.top + bar.h + 12, 0.6);
+          near(v.tag!.box.x, 16, 0.6);
+          expect(v.tag!.box.right, `${at}: clear of the right edge`).toBeLessThanOrEqual(width - 16);
+          expect(v.photo!.y - y, `${at}: the photo starts above the tag`).toBeLessThanOrEqual(tag.top);
+          expect(v.photo!.bottom - y, `${at}: the tag ends inside the photo`).toBeGreaterThanOrEqual(tag.bottom);
+          expect(v.photo!.x, at).toBeLessThanOrEqual(v.tag!.box.x);
+          expect(v.photo!.right, at).toBeGreaterThanOrEqual(v.tag!.box.right);
+          if (y && style === 'hero') await expect(page.getByTestId('public-header').getByText('Your Name'), at).toBeVisible();
+          expect(v.overflow, at).toBeLessThanOrEqual(0);
+        }
+      }
+    }
+  });
+}
 
 test('the tag in another time zone, and its dot: it pulses while open, and stands still when closed, under reduced motion and when the page\'s motion is off', async ({ browser }) => {
   const context = await browser.newContext({ timezoneId: 'Asia/Tokyo', viewport: { width: 390, height: 844 }, storageState: test.info().project.use.storageState as string });

@@ -633,8 +633,7 @@ export const translations: Record<Language, Record<string, string>> = {
     // WA.1 — WhatsApp link builder
     'waBuilder.sectionLabel': 'WhatsApp',
     'waBuilder.phoneLabel': 'Phone number',
-    'waBuilder.phonePlaceholder': '300 123 4567',
-    'waBuilder.numberHint': 'Double-check the number — include the area code, digits only.',
+    'waBuilder.numberHint': 'Double-check the number: no leading 0, no country code.',
     'waBuilder.messageLabel': 'Pre-filled message (optional)',
     'waBuilder.messagePlaceholder': 'Hi! I found you through your link…',
     'waBuilder.messageHelp': 'Visitors see this typed in and ready to send — they just tap send in WhatsApp.',
@@ -2226,9 +2225,41 @@ export const translations: Record<Language, Record<string, string>> = {
     'seo.offer.free': 'Free',
     'seo.offer.annual': 'Pro (annual)',
     'seo.offer.monthly': 'Pro (monthly)',
-    'seo.offer.annualDesc': 'per month, billed annually (${total}/year); founding price',
+    'seo.offer.annualDesc': 'per month, billed annually (US${total}/year); founding price',
     'seo.offer.monthlyDesc': 'per month; founding price; list price {anchor}/month',
     'dashLayout.viewLive': 'Live',
+    // LOCALE.1 — the page's region (Settings), and the currencies a price can be in.
+    'region.title': 'Region',
+    'region.desc': 'Language, currency and clock for your page',
+    'region.pageLanguage': 'Page language',
+    'region.pageLanguageDesc': 'What your visitors see',
+    'region.visitor': 'Match the visitor',
+    'region.currency': 'Currency',
+    'region.currencyDesc': 'For your prices',
+    'region.clock': 'Clock',
+    'region.clockDesc': '8:00 pm or 20:00',
+    'region.note': 'Set for you from your location: {country}. You can change it any time.',
+    'region.noteUnknown': 'You can change it any time.',
+    'region.saveFailed': 'Could not save. Try again.',
+    'currency.COP': 'Colombian peso',
+    'currency.USD': 'US dollar',
+    'currency.VES': 'Venezuelan bolívar',
+    'currency.MXN': 'Mexican peso',
+    'currency.ARS': 'Argentine peso',
+    'currency.CLP': 'Chilean peso',
+    'currency.PEN': 'Peruvian sol',
+    'currency.BRL': 'Brazilian real',
+    'currency.UYU': 'Uruguayan peso',
+    'currency.BOB': 'Bolivian boliviano',
+    'currency.PYG': 'Paraguayan guaraní',
+    'currency.DOP': 'Dominican peso',
+    'currency.GTQ': 'Guatemalan quetzal',
+    'currency.CRC': 'Costa Rican colón',
+    'currency.EUR': 'Euro',
+    'currency.GBP': 'British pound',
+    'currency.CAD': 'Canadian dollar',
+    'currency.AUD': 'Australian dollar',
+    'currency.JPY': 'Japanese yen',
   },
   es: {
     'content.badgeNew': 'NUEVO',
@@ -2846,8 +2877,7 @@ export const translations: Record<Language, Record<string, string>> = {
     // WA.1 — Constructor de enlaces de WhatsApp
     'waBuilder.sectionLabel': 'WhatsApp',
     'waBuilder.phoneLabel': 'Número de teléfono',
-    'waBuilder.phonePlaceholder': '300 123 4567',
-    'waBuilder.numberHint': 'Revisa el número — incluye el código de área, solo dígitos.',
+    'waBuilder.numberHint': 'Revisa el número: sin el 0 inicial y sin el código del país.',
     'waBuilder.messageLabel': 'Mensaje predeterminado (opcional)',
     'waBuilder.messagePlaceholder': '¡Hola! Te encontré por tu enlace…',
     'waBuilder.messageHelp': 'Los visitantes lo verán escrito y listo para enviar — solo tocan enviar en WhatsApp.',
@@ -4434,9 +4464,41 @@ export const translations: Record<Language, Record<string, string>> = {
     'seo.offer.free': 'Gratis',
     'seo.offer.annual': 'Pro (anual)',
     'seo.offer.monthly': 'Pro (mensual)',
-    'seo.offer.annualDesc': 'al mes, facturado anualmente (${total}/año); precio de lanzamiento',
+    'seo.offer.annualDesc': 'al mes, facturado anualmente (US${total}/año); precio de lanzamiento',
     'seo.offer.monthlyDesc': 'al mes; precio de lanzamiento; precio de lista {anchor}/mes',
     'dashLayout.viewLive': 'Ver',
+    // LOCALE.1 — the page's region (Settings), and the currencies a price can be in.
+    'region.title': 'Región',
+    'region.desc': 'Idioma, moneda y hora de tu página',
+    'region.pageLanguage': 'Idioma de tu página',
+    'region.pageLanguageDesc': 'Lo que ven tus visitantes',
+    'region.visitor': 'Según el visitante',
+    'region.currency': 'Moneda',
+    'region.currencyDesc': 'Para tus precios',
+    'region.clock': 'Formato de hora',
+    'region.clockDesc': '8:00 p. m. o 20:00',
+    'region.note': 'Lo elegimos por ti según tu ubicación: {country}. Puedes cambiarlo cuando quieras.',
+    'region.noteUnknown': 'Puedes cambiarlo cuando quieras.',
+    'region.saveFailed': 'No se pudo guardar. Inténtalo de nuevo.',
+    'currency.COP': 'Peso colombiano',
+    'currency.USD': 'Dólar estadounidense',
+    'currency.VES': 'Bolívar venezolano',
+    'currency.MXN': 'Peso mexicano',
+    'currency.ARS': 'Peso argentino',
+    'currency.CLP': 'Peso chileno',
+    'currency.PEN': 'Sol peruano',
+    'currency.BRL': 'Real brasileño',
+    'currency.UYU': 'Peso uruguayo',
+    'currency.BOB': 'Boliviano',
+    'currency.PYG': 'Guaraní paraguayo',
+    'currency.DOP': 'Peso dominicano',
+    'currency.GTQ': 'Quetzal guatemalteco',
+    'currency.CRC': 'Colón costarricense',
+    'currency.EUR': 'Euro',
+    'currency.GBP': 'Libra esterlina',
+    'currency.CAD': 'Dólar canadiense',
+    'currency.AUD': 'Dólar australiano',
+    'currency.JPY': 'Yen japonés',
   }
 };
 
@@ -4445,6 +4507,14 @@ const LanguageContext = createContext<LanguageContextType | undefined>(undefined
 function detectBrowserLanguage(): Language {
   const browserLang = navigator.language.split('-')[0];
   return browserLang === 'es' ? 'es' : 'en';
+}
+
+function translate(language: Language, key: string): string {
+  const value = translations[language][key];
+  if (!value) {
+    console.warn('[useLanguage] missing key:', key, 'for language:', language);
+  }
+  return value || key;
 }
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
@@ -4538,13 +4608,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     setLanguageState(lang);
   };
 
-  const t = (key: string): string => {
-    const value = translations[language][key];
-    if (!value) {
-      console.warn('[useLanguage] missing key:', key, 'for language:', language);
-    }
-    return value || key;
-  };
+  const t = (key: string): string => translate(language, key);
 
   return (
     <LanguageContext.Provider value={{ language, setLanguage, t }}>
@@ -4559,4 +4623,24 @@ export function useLanguage() {
     throw new Error('useLanguage must be used within a LanguageProvider');
   }
   return context;
+}
+
+/**
+ * LOCALE.1 — a creator's page written in the language they chose for it
+ * (theme_json.region.pageLanguage), whatever the visitor's own is. No `language`
+ * = the visitor's, as ever. Only what is inside changes: the saved app language
+ * is never touched, and what the creator wrote is never translated.
+ */
+export function PageLanguage({ language, children }: { language?: Language; children: ReactNode }) {
+  const app = useLanguage();
+  const shown = language ?? app.language;
+  useEffect(() => {
+    document.documentElement.lang = shown;
+    return () => { document.documentElement.lang = app.language; };
+  }, [shown, app.language]);
+  return (
+    <LanguageContext.Provider value={{ ...app, language: shown, t: (key) => translate(shown, key) }}>
+      {children}
+    </LanguageContext.Provider>
+  );
 }

@@ -154,7 +154,7 @@ test.describe('TL.SEO.PRERENDER.1 — Part A: the pure builder (dev server)', ()
 
     // The homepage: real pricing and an FAQ that parses.
     const home = summaryOf(built['/']);
-    for (const price of ['$7', '$9', '$15']) expect(home, `homepage summary shows ${price}`).toContain(price);
+    for (const price of ['US$7', 'US$9', 'US$15']) expect(home, `homepage summary shows ${price}`).toContain(price);
     const graph = JSON.parse(jsonLdOf(built['/']))['@graph'] as Record<string, unknown>[];
     const app = graph.find((n) => n['@type'] === 'SoftwareApplication') as { offers: { price: string }[] };
     expect(app.offers.map((o) => o.price), 'offers: Free, Pro annual, Pro monthly').toEqual(['0', '7', '9']);

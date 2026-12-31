@@ -6,6 +6,7 @@ import type { ThemedBlockProps } from './types';
 import { cardSurface } from '@/lib/surface';
 import { safeHref } from '@/lib/safe-url';
 import { useLanguage } from '@/hooks/useLanguage';
+import { formatCompact } from '@/lib/numbers';
 
 interface FeedVideo {
   video_id: string;
@@ -47,11 +48,8 @@ function parseConfig(title: string | null): { config: FeedConfig | null; limit: 
   }
 }
 
-function formatViews(n: number | null | undefined): string | null {
-  if (n == null || !Number.isFinite(n)) return null;
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(n >= 10_000 ? 0 : 1)}K`;
-  return `${n}`;
+function formatViews(n: number | null | undefined, language: string): string | null {
+  return n == null || !Number.isFinite(n) ? null : formatCompact(n, language);
 }
 
 /** "3 weeks ago" / "hace 3 semanas"; '' = less than a minute (the caller has the words). */
@@ -166,7 +164,7 @@ export function VideoFeedBlock({ block, onOutboundClick, theme }: ThemedBlockPro
     }
   };
 
-  const views = formatViews(activeVideo.views);
+  const views = formatViews(activeVideo.views, language);
   const age = formatRelative(activeVideo.published, language);
   const when = age === '' ? t('videoFeed.justNow') : age;
 

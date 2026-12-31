@@ -16,6 +16,7 @@ import { MapPin } from 'lucide-react';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { useLanguage } from '@/hooks/useLanguage';
 import { hoursRows, openStatus, statusWords, type BusinessHours } from '@/lib/business-hours';
+import { useClock } from '@/hooks/useRegion';
 import { coerceLegibleText } from '@/lib/contrast';
 import { platformFromUrl } from '@/lib/platform-from-url';
 import type { ThemeJson } from '@/lib/theme-defaults';
@@ -85,15 +86,16 @@ export function BandSign({
 export function StatusTag({ hours, corner, pulse }: {
   hours: BusinessHours;
   /** 'bottom': 16px from the photo's left and bottom (a Color band page).
-   *  'top': at the photo's top left, level with Save contact (every other page). */
+   *  'top': at the photo's left, 12px under the sticky top bar (every other page). */
   corner: 'top' | 'bottom';
   /** The page's motion switch. */
   pulse: boolean;
 }) {
   const { t, language } = useLanguage();
   const now = useMinuteClock();
+  const clock = useClock();
   const status = openStatus(hours, now);
-  const words = statusWords(status, t, language === 'es' ? 'es' : 'en');
+  const words = statusWords(status, t, language === 'es' ? 'es' : 'en', clock);
   return (
     <div data-status-tag={status.open ? 'open' : 'closed'} data-corner={corner} className="status-tag">
       <i aria-hidden="true" className={status.open && pulse ? 'status-dot-pulse' : undefined} />
@@ -117,7 +119,7 @@ export function HoursList({ heading, hours, theme, headingNode }: {
 }) {
   const { t, language } = useLanguage();
   const now = useMinuteClock();
-  const rows = hoursRows(hours, t, language === 'es' ? 'es' : 'en', now);
+  const rows = hoursRows(hours, t, language === 'es' ? 'es' : 'en', now, useClock());
   const { band, onBand } = bandColors(theme);
   return (
     <div data-hours-list="" className="hours-list" style={{ color: theme.typography.text_color }}>

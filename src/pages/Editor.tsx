@@ -8,6 +8,9 @@ import { SuggestLinksDialog } from '@/components/editors/SuggestLinksDialog';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
+import { RegionContext } from '@/hooks/useRegion';
+import { readRegion } from '@/lib/region';
+import { ensureRegion } from '@/lib/region-store';
 import { Navigate } from 'react-router-dom';
 import { EditableProfileView } from '@/components/EditableProfileView';
 import { EditorStage } from '@/components/EditorStage';
@@ -71,7 +74,7 @@ interface ThemeJson {
 
 export default function Editor() {
   const { user } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { can, showBadge, plan } = useEntitlements();
   // LINK.STYLE.1: the plan the owner's canvas draws the links in (undefined while it loads).
   const { lookPlan } = usePlanLock();
@@ -211,6 +214,9 @@ export default function Editor() {
     if (seedError) console.error('Error seeding placeholder links:', seedError);
   };
 
+  // LOCALE.1: the clock, currency and country the canvas and the editors go by.
+  const region = useMemo(() => readRegion(page?.theme_json), [page?.theme_json]);
+
   const fetchPageData = async () => {
     if (!user) return;
     setLoadFailed(false);
@@ -225,7 +231,9 @@ export default function Editor() {
       if (pageError) throw pageError;
 
       if (pageData) {
-        setPage(pageData);
+        // LOCALE.1: a page with no region is given its defaults here, once, before
+        // anything reads its theme: every save below writes the theme back whole.
+        setPage(await ensureRegion(pageData, language));
 
         const { data: modesData, error: modesError } = await supabase
           .from('modes')
@@ -915,6 +923,7 @@ export default function Editor() {
   );
 
   return (
+    <RegionContext.Provider value={region}>
     <DashboardLayout
       onAddContent={page ? () => setProfileDashboardOpen(true) : undefined}
       onViewLive={openLive}
@@ -1067,5 +1076,6 @@ export default function Editor() {
         />
       )}
     </DashboardLayout>
+    </RegionContext.Provider>
   );
 }

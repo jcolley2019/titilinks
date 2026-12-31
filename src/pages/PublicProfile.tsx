@@ -13,7 +13,9 @@ import {
 } from 'lucide-react';
 import type { Tables, Enums } from '@/integrations/supabase/types';
 import { useEventTracking } from '@/hooks/useEventTracking';
-import { useLanguage } from '@/hooks/useLanguage';
+import { PageLanguage, useLanguage } from '@/hooks/useLanguage';
+import { RegionContext } from '@/hooks/useRegion';
+import { readRegion, type Region } from '@/lib/region';
 import { AdultGateModal } from '@/components/AdultGateModal';
 import { getThemeWithDefaults, applyAutoContrast, resolveDesktopStageDeviceId, type ThemeJson } from '@/lib/theme-defaults';
 import { pinsPhotoStyle, resolveEffectivePageStyle } from '@/lib/surface';
@@ -86,7 +88,20 @@ function detectMode(searchParams: URLSearchParams): ModeDetectionResult {
   return { mode: 'page1', reason: 'default' };
 }
 
+/** LOCALE.1: the page in its own language and on its own clock (theme_json.region);
+ *  without one, in the visitor's, as ever. */
 export default function PublicProfile() {
+  const [region, setRegion] = useState<Region | null>(null);
+  return (
+    <PageLanguage language={region && region.pageLanguage !== 'visitor' ? region.pageLanguage : undefined}>
+      <RegionContext.Provider value={region}>
+        <PublicProfilePage onRegion={setRegion} />
+      </RegionContext.Provider>
+    </PageLanguage>
+  );
+}
+
+function PublicProfilePage({ onRegion }: { onRegion: (region: Region | null) => void }) {
   // EDITOR.LINK.1 — the page at /handle also opens at /@handle, /$handle, …
   // (src/lib/link-versions.ts). The route param is parsed ONCE, here, and the
   // result is named `handle`, so every reader below receives the bare handle.
@@ -318,6 +333,7 @@ export default function PublicProfile() {
       // `Page` still carries the column for the shared EditableProfileView prop
       // type; a visitor's copy holds null, never the URL.
       setPage({ ...pageData, avatar_original_url: null });
+      onRegion(readRegion(pageData.theme_json));
       pageLoaded = true;
 
       // PIXELS.1: best-effort read of the owner's tracking pixels via the

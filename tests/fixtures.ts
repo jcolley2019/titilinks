@@ -163,6 +163,23 @@ async function installWriteGuard(context: BrowserContext): Promise<string[]> {
   // track_event stub — no spec mints real analytics rows.
   await installAnalyticsStub(context);
 
+  // LOCALE.1 — a page with no region is given its defaults the first time its
+  // owner opens the dashboard or the editor. Refused here, inside the page and
+  // so ahead of a spec's own routes: the page then works as it did before
+  // LOCALE.1, and no spec counts a write it did not make. Spec 120 is about
+  // that write and opts back in (window.__regionDefaults = true).
+  await context.addInitScript(() => {
+    const real = window.fetch;
+    window.fetch = function (this: unknown, input: RequestInfo | URL, init?: RequestInit) {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const opted = (window as unknown as { __regionDefaults?: boolean }).__regionDefaults === true;
+      if (!opted && init?.method === 'PATCH' && /\/rest\/v1\/pages\?.*region=is\.null/.test(decodeURIComponent(url))) {
+        return Promise.resolve(new Response(JSON.stringify({ message: 'refused by tests/fixtures.ts' }), { status: 403, headers: { 'content-type': 'application/json' } }));
+      }
+      return real.call(window, input, init);
+    } as typeof window.fetch;
+  });
+
   return denied;
 }
 

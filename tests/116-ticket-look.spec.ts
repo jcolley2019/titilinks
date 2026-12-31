@@ -123,7 +123,7 @@ const WORDS = {
     stubsPro: 'Ticket stubs with Pro', save: 'Save', feature: 'Feature this link at the top',
   },
   es: {
-    open: 'Abrir', heading: 'Fechas', count: '3 fechas', weekday: 'sáb', time: '21:00', tickets: 'Entradas', full: 'Lleno',
+    open: 'Abrir', heading: 'Fechas', count: '3 fechas', weekday: 'sáb', time: '9:00\u00a0p.\u00a0m.', tickets: 'Entradas', full: 'Lleno',
     events: 'Eventos', style: 'Estilo', styles: ['Tarjetas', 'Lista de fechas', 'Entradas'], posters: 'Los afiches no se muestran en este estilo.',
     stubsPro: 'Estilo Entradas con Pro', save: 'Guardar', feature: 'Destacar este enlace arriba',
   },

@@ -117,7 +117,7 @@ export function PricingSection() {
     {
       id: 'free',
       name: tx('Free', 'Gratis'),
-      price: '$0',
+      price: 'US$0',
       periodLabel: tx('/forever', ' para siempre'),
       desc: tx('Everything you need to launch your first page.', 'Todo para lanzar tu primera página.'),
       features: [

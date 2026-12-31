@@ -13,7 +13,7 @@ import { useLookTheme } from '@/components/sheet-look';
 import { PairButton } from '@/components/storefront-look';
 import { useLanguage } from '@/hooks/useLanguage';
 import { gatedHref } from '@/lib/adult-gate';
-import { menuPrice } from '@/lib/business-hours';
+import { menuPrice } from '@/lib/money';
 import { contrastRatio } from '@/lib/contrast';
 import { featuredLinkOf } from '@/lib/link-styles';
 import { cn } from '@/lib/utils';

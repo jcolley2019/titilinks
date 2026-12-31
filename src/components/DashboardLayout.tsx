@@ -12,6 +12,7 @@ import {
   X,
   Cog,
   Eye,
+  Globe,
   ArrowLeft,
   UserCircle,
   CheckCircle2,
@@ -117,7 +118,7 @@ export function DashboardLayout({ children, onAddContent, onViewLive, handle }: 
   const location = useLocation();
   const navigate = useNavigate();
   const { signOut, user } = useAuth();
-  const { t } = useLanguage();
+  const { t, language, setLanguage } = useLanguage();
   const { entitlements } = useEntitlements();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const isEditorPage = location.pathname === '/dashboard/editor';
@@ -351,6 +352,17 @@ export function DashboardLayout({ children, onAddContent, onViewLive, handle }: 
               </Link>
             );
           })}
+          {/* LOCALE.1: the app's language, named in the other one (the slide-out menu's line). */}
+          <button
+            type="button"
+            lang={language === 'es' ? 'en' : 'es'}
+            data-testid="sidebar-language"
+            onClick={() => setLanguage(language === 'es' ? 'en' : 'es')}
+            className={navItemClasses({ path: '', labelKey: '', icon: Globe }, false)}
+          >
+            <Globe className="h-5 w-5" />
+            <span className="font-medium">{t(language === 'es' ? 'settings.languageEn' : 'settings.languageEs')}</span>
+          </button>
         </nav>
 
         {/* Profile Completion Indicator */}
@@ -480,6 +492,17 @@ export function DashboardLayout({ children, onAddContent, onViewLive, handle }: 
                 </Link>
               );
             })}
+            {/* LOCALE.1: the app's language, named in the other one. The menu stays open. */}
+            <button
+              type="button"
+              lang={language === 'es' ? 'en' : 'es'}
+              data-testid="menu-language"
+              onClick={() => setLanguage(language === 'es' ? 'en' : 'es')}
+              className={navItemClasses({ path: '', labelKey: '', icon: Globe }, false)}
+            >
+              <Globe className="h-5 w-5" />
+              <span className="font-medium">{t(language === 'es' ? 'settings.languageEn' : 'settings.languageEs')}</span>
+            </button>
             <Button
               variant="ghost"
               className="justify-start gap-3 text-muted-foreground hover:text-foreground mt-4"

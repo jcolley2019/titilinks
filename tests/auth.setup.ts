@@ -28,6 +28,8 @@ const freeAuthFile = 'tests/.auth/free.json';
  */
 async function refuseLanguageWrite(page: Page): Promise<void> {
   await page.route(/\/rest\/v1\/rpc\/set_my_language/, (route) => route.abort('accessdenied'));
+  // LOCALE.1: the dashboard gives a page with no region its defaults, once. Not from here.
+  await page.route(/\/rest\/v1\/pages\?.*region/, (route) => (route.request().method() === 'PATCH' ? route.abort('accessdenied') : route.fallback()));
 }
 
 setup('authenticate', async ({ page }) => {

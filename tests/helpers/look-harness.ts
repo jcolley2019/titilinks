@@ -204,8 +204,12 @@ export function lookHarness<P extends LookPin>(opts: LookHarnessOptions<P>) {
       const req = route.request();
       if (req.method() !== 'GET') {
         const body = req.postDataJSON();
+        // LOCALE.1: the one-time region write only lands on a page with none, and reads its row back.
+        const first = new URL(req.url()).searchParams.get('theme_json->region') === 'is.null';
+        if (first && theme?.region) return route.fulfill({ json: [] });
         world.sent.push({ method: req.method(), table: 'pages', id: new URL(req.url()).searchParams.get('id')?.replace(/^eq\./, '') ?? null, body });
         if (body?.theme_json) theme = body.theme_json;
+        if (first) return route.fulfill({ json: [{ theme_json: theme }] });
         return route.fulfill({ status: 204, body: '' });
       }
       return rewriteRows(route, (row) => {

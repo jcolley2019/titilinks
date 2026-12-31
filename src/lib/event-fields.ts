@@ -23,6 +23,7 @@
 // per-event timezones is a data migration rather than a toggle.
 
 import { resolveLookOption } from '@/lib/page-look';
+import { formatClock, type Clock } from '@/lib/region';
 
 /**
  * TL.EVNT Stage 3a.3 — the framed poster window's aspect (width / height),
@@ -442,7 +443,9 @@ export function formatEventDate(wc: WallClock, lang: string, opts: Intl.DateTime
   });
 }
 
-export function formatEventTime(wc: WallClock, lang: string): string {
+/** "8:00 PM" in English, "8:00 p. m." in Spanish; "20:00" in both on the 24-hour clock (LOCALE.1). */
+export function formatEventTime(wc: WallClock, lang: string, clock: Clock = '12'): string {
+  if (lang === 'es' || clock === '24') return formatClock(wc.h, wc.mi, lang, clock);
   return new Date(Date.UTC(wc.y, wc.mo - 1, wc.d, wc.h, wc.mi)).toLocaleTimeString(lang, {
     hour: 'numeric',
     minute: '2-digit',

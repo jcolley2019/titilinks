@@ -437,7 +437,7 @@ assert.equal(REF_CREDIT_CURRENCY, 'usd');
 // deliberately rather than drifting away from what the page promises.
 assert.equal(
   PRO_PRICE.month,
-  `$${REF_CREDIT_CENTS / 100}`,
+  `US$${REF_CREDIT_CENTS / 100}`,
   `REF_CREDIT_CENTS (${REF_CREDIT_CENTS}) must track PRO_PRICE.month (${PRO_PRICE.month}) — revisit when founding pricing ends`,
 );
 ok('rule R6: thresholds are named constants with ToS references');

@@ -20,6 +20,7 @@ import type { Database, Json } from '@/integrations/supabase/types';
 import { getEntitlements } from '@/lib/entitlements';
 import { dedupeSingletonBlocks, collapsePageSingletonBlocks } from '@/lib/default-blocks';
 import { getThemeWithDefaults } from '@/lib/theme-defaults';
+import { readRegion, writeRegion } from '@/lib/region';
 import { removePublicObject } from '@/lib/storage-cleanup';
 import { collectPublicUrls, publicObjectRef } from '@/lib/storage-refs';
 
@@ -440,10 +441,19 @@ export async function restoreSnapshot(snapshotId: string, autoName = 'Before res
     }
   }
 
+  // LOCALE.1: a copy saved before the page had a region does not take it away.
+  let restoredTheme = payload.theme_json;
+  if (!readRegion(restoredTheme)) {
+    const { data: now, error: nErr } = await supabase.from('pages').select('theme_json').eq('id', pageId).single();
+    if (nErr) throw nErr;
+    const region = readRegion(now.theme_json);
+    if (region) restoredTheme = writeRegion(restoredTheme, region) as typeof restoredTheme;
+  }
+
   // (c) Theme LAST — mirrors the capture order and the app's own write order.
   const { error: tErr } = await supabase
     .from('pages')
-    .update({ theme_json: payload.theme_json })
+    .update({ theme_json: restoredTheme })
     .eq('id', pageId);
   if (tErr) throw tErr;
 

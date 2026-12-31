@@ -20,14 +20,15 @@ import type { BillingInterval } from '@/lib/billing';
 const tx = (language: string, en: string, es: string) => (language === 'es' ? es : en);
 
 /** Founding rate per interval, expressed as a MONTHLY figure. The annual plan
- *  bills $84 once a year, which is the $7/mo shown here. */
+ *  bills $84 once a year, which is the $7/mo shown here. Written "US$" in both
+ *  languages (LOCALE.1): in Colombia "$9" reads as nine pesos. */
 export const PRO_PRICE: Record<BillingInterval, string> = {
-  month: '$9',
-  year: '$7',
+  month: 'US$9',
+  year: 'US$7',
 };
 
 /** List price the founding rate is anchored against. */
-export const PRO_ANCHOR_PRICE = '$15';
+export const PRO_ANCHOR_PRICE = 'US$15';
 
 /** The struck-through anchor shown beside the founding price. */
 export const proAnchorLabel = (language: string): string =>
