@@ -218,6 +218,23 @@ export function scaleBox(box: SizesBox, k: number): SizesBox {
 const trimNum = (n: number) => String(Math.round(n * 1000) / 1000);
 
 /**
+ * MEDIA.SIZES.1 - the pixel number `sizesFor` writes in its stage clause for a
+ * column (or full-bleed) box on a column `stagePx` wide; a fixed box is its own
+ * rounded width. The SAME expression in the same order as `sizesFor` below, so
+ * a zoomed image's srcset (built from this, at the reference column width) and
+ * its `sizes` can never land on two sides of a rounding boundary: a filmstrip
+ * tile is nominally 266 px but really (402 - 32) * 0.72 = 266.4, and a zoom
+ * carries the 0.4 across (443w beside a 444px clause).
+ */
+export function stageClausePx(box: SizesBox, stagePx: number): number {
+  const wide =
+    'px' in box ? box.px
+    : 'fullBleed' in box ? stagePx * (box.scale ?? 1)
+    : (stagePx - (box.insetPx ?? 0)) * box.column;
+  return Math.max(1, Math.round(wide));
+}
+
+/**
  * The `sizes` attribute for a box. With `stagePx` it prepends the desktop-stage
  * clause: at ≥ 768 px viewport the page is a phone-shaped column of exactly the
  * stage's width, whatever the window is, so the viewport tells the browser

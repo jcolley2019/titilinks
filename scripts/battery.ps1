@@ -7,10 +7,16 @@
 #
 # Why parts: tests/auth.setup.ts signs in once per `playwright test` run and
 # that sign-in lives 60 minutes. On 2026-12-31 the old B half (specs 40 and up)
-# ran past the hour and 170 tests failed: the look specs pin the browser clock,
+# ran past the hour and 170 tests failed: specs 112 and up freeze the browser
+# clock (112 and 113 directly, 114 to 120 through tests/helpers/look-harness.ts),
 # so the app never renews the sign-in and every request answers "JWT expired".
 # Each part is its own `playwright test` run, so each signs in fresh, and each
 # is cut to finish in about 35 minutes.
+#
+# Hard stop: in parts D to G nothing renews the sign-in, so minute 60 is a wall.
+# Every part's run is given -LimitMinutes (default 54) through Playwright's
+# --global-timeout. A part that hits it stops there, and the summary log says
+# "DID NOT FINISH" - cut that part in two in $partRanges below.
 #
 # A spec falls into a part by its leading number, so a new spec needs no edit
 # here. The last part is open-ended: when it outgrows 45 minutes the summary
@@ -28,7 +34,10 @@
 param(
   # -Quarters is the old name of this parameter; it still works.
   [Alias('Quarters')]
-  [string[]]$Parts
+  [string[]]$Parts,
+  # Each part's playwright run is stopped at this many minutes (--global-timeout).
+  [ValidateRange(1, 59)]
+  [int]$LimitMinutes = 54
 )
 
 $ErrorActionPreference = 'Stop'
@@ -74,18 +83,22 @@ foreach ($q in $Parts) {
   $log = "battery-$date-$project-$part.log"
   Write-Host "[$q] $($files.Count) spec files -> $log"
   # cmd.exe does the redirect: PowerShell 5.1's > would re-encode the log as UTF-16.
-  $cmd = "npx playwright test --project=$project --workers=1 --reporter=list --output=tests/results/$q $($files -join ' ') > $log 2>&1"
+  $cmd = "npx playwright test --project=$project --workers=1 --reporter=list --output=tests/results/$q --global-timeout=$($LimitMinutes * 60000) $($files -join ' ') > $log 2>&1"
   $clock = [System.Diagnostics.Stopwatch]::StartNew()
   & cmd.exe /c $cmd
   $minutes = [math]::Round($clock.Elapsed.TotalMinutes, 1)
-  $counts = Get-Content -Path $log -Encoding UTF8 |
-    ForEach-Object { $_ -replace "$([char]27)\[[0-9;]*m", '' } |
-    Where-Object { $_ -match '^\s+\d+ (passed|failed|flaky|skipped|did not run)' } |
+  $lines = @(Get-Content -Path $log -Encoding UTF8 | ForEach-Object { $_ -replace "$([char]27)\[[0-9;]*m", '' })
+  $counts = $lines |
+    Where-Object { $_ -match '^\s+\d+ (passed|failed|flaky|skipped|interrupted|did not run)' } |
     ForEach-Object { "[$q] $($_.Trim())" }
+  # Playwright says "Timed out waiting <n>s for the test suite to run" when --global-timeout ends the run.
+  $hitLimit = [bool]($lines | Where-Object { $_ -match 'Timed out waiting \d+(\.\d+)?s for the (entire )?test (suite|run)' }) -or $clock.Elapsed.TotalMinutes -ge $LimitMinutes
   if (-not $counts) { $counts = @("[$q] no summary line - see $log") }
   $summary += $counts
   $summary += "[$q] ran $minutes min"
-  if ($minutes -gt $warnMinutes) {
+  if ($hitLimit) {
+    $summary += "[$q] DID NOT FINISH: stopped at the $LimitMinutes-minute limit. Cut this part in two in scripts\battery.ps1."
+  } elseif ($minutes -gt $warnMinutes) {
     $summary += "[$q] WARNING: longer than $warnMinutes min - the sign-in lasts 60. Cut this part in two in scripts\battery.ps1."
   }
   $summary | Set-Content -Path $summaryLog -Encoding UTF8

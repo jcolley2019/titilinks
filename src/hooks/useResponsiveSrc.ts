@@ -19,7 +19,8 @@ import { sizesFor, srcSetFor, type SizesBox } from '@/lib/media-url';
  */
 export const MediaStageContext = createContext<number | null>(null);
 
-const DEFAULT_STAGE_PX = resolveDevicePreset(DEFAULT_DEVICE_ID).width;
+/** The reference column width: the default device preset (what a nominal `cssWidth` is measured on). */
+export const DEFAULT_STAGE_PX = resolveDevicePreset(DEFAULT_DEVICE_ID).width;
 
 export interface ResponsiveSpec {
   /**

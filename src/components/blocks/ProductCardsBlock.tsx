@@ -22,7 +22,8 @@ import { gatedHref, isGated } from '@/lib/adult-gate';
 import { glidePxPerSec } from '@/lib/glide';
 import { ResponsiveImg } from '@/components/ResponsiveImg';
 import { fittedTextLook, resolvePictureFit, type PictureFit } from '@/lib/picture-fit';
-import { scaleBox } from '@/lib/media-url';
+import { scaleBox, stageClausePx } from '@/lib/media-url';
+import { DEFAULT_STAGE_PX } from '@/hooks/useResponsiveSrc';
 import { coerceLegibleText } from '@/lib/contrast';
 import { useLookTheme } from '@/components/sheet-look';
 import { MOSAIC, mosaicAspect, mosaicShapes, productLayoutOf, type MosaicShape } from '@/lib/showcase';
@@ -254,7 +255,7 @@ export function ProductCardsBlock({ block, onOutboundClick, theme, editMode }: T
             alt={item.label || ''}
             className="absolute object-cover"
             loading="lazy"
-            cssWidth={Math.round(tileBox.cssWidth * picture.zoom)}
+            cssWidth={stageClausePx(scaleBox(tileBox.sizes, picture.zoom), DEFAULT_STAGE_PX)}
             sizes={scaleBox(tileBox.sizes, picture.zoom)}
             style={picture.style}
           />
@@ -349,7 +350,7 @@ export function ProductCardsBlock({ block, onOutboundClick, theme, editMode }: T
               alt=""
               className="absolute object-cover"
               loading="lazy"
-              cssWidth={Math.round(box.cssWidth * picture.zoom)}
+              cssWidth={stageClausePx(scaleBox(box.sizes, picture.zoom), DEFAULT_STAGE_PX)}
               sizes={scaleBox(box.sizes, picture.zoom)}
               style={picture.style}
             />
@@ -450,7 +451,7 @@ export function ProductCardsBlock({ block, onOutboundClick, theme, editMode }: T
                     alt=""
                     className="absolute object-cover"
                     loading="lazy"
-                    cssWidth={Math.round(TILE_IMG.grid.cssWidth * picture.zoom)}
+                    cssWidth={stageClausePx(scaleBox(TILE_IMG.grid.sizes, picture.zoom), DEFAULT_STAGE_PX)}
                     sizes={scaleBox(TILE_IMG.grid.sizes, picture.zoom)}
                     style={picture.style}
                   />

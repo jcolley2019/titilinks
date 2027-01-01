@@ -111,7 +111,8 @@ import { removePublicObject } from '@/lib/storage-cleanup';
 import { resolveGalleryCrop, resolveGalleryMediaStyle, resolveStillMediaStyle } from '@/lib/gallery-framing';
 import { longestWord } from '@/lib/link-styles';
 import { ResponsiveImg } from '@/components/ResponsiveImg';
-import { coverOverflow, scaleBox, transformUrl, type SizesBox } from '@/lib/media-url';
+import { DEFAULT_STAGE_PX } from '@/hooks/useResponsiveSrc';
+import { coverOverflow, scaleBox, stageClausePx, transformUrl, type SizesBox } from '@/lib/media-url';
 import { glidePxPerSec } from '@/lib/glide';
 import type { HeaderDraft } from '@/lib/header-draft';
 import { isLookThemeWithheld, resolveLookOption, resolveLookWithDraft, twoToneColors, type LookThemeId } from '@/lib/page-look';
@@ -603,7 +604,7 @@ function GalleryPhoto({ src, label, styleJson, box }: { src: string; label: stri
       className={crop ? 'absolute object-cover' : 'absolute inset-0 w-full h-full object-cover'}
       style={crop ?? undefined}
       loading="lazy"
-      cssWidth={Math.round(box.cssWidth * zoom)}
+      cssWidth={zoom === 1 ? box.cssWidth : stageClausePx(scaleBox(box.sizes, zoom), DEFAULT_STAGE_PX)}
       sizes={scaleBox(box.sizes, zoom)}
       aspect={crop ? undefined : box.aspect ?? 1}
     />
