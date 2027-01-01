@@ -207,8 +207,10 @@ test.describe('deletion flow', () => {
     await page.getByTestId('danger-confirm').click();
 
     await expect(page.getByText(/couldn't delete your account/i).first()).toBeVisible();
-    // The real reason is surfaced, not the opaque supabase-js message.
-    await expect(page.getByText(/Stripe is unreachable/i).first()).toBeVisible();
+    // I18N.FIX.1: the toast gives the plain next step; the server's raw reason
+    // goes to the console, never to the screen.
+    await expect(page.getByText(/Please try again\. If it keeps happening, contact support\./i).first()).toBeVisible();
+    await expect(page.getByText(/Stripe is unreachable/i)).toHaveCount(0);
     expect(new URL(page.url()).pathname).toBe('/dashboard/settings');
   });
 
@@ -221,7 +223,9 @@ test.describe('deletion flow', () => {
     await page.getByTestId('danger-confirm-input').fill(HANDLE);
     await page.getByTestId('danger-confirm').click();
 
-    await expect(page.getByText(/confirmation did not match/i).first()).toBeVisible();
+    // I18N.FIX.1: refused with the plain failure toast; the raw reason is not shown.
+    await expect(page.getByText(/couldn't delete your account/i).first()).toBeVisible();
+    await expect(page.getByText(/confirmation did not match/i)).toHaveCount(0);
     expect(new URL(page.url()).pathname).toBe('/dashboard/settings');
   });
 });

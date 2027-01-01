@@ -244,7 +244,7 @@ test.describe('Sections rail (TL.SECT.1+2)', () => {
     await expect(railRow(page, 'Galería')).toContainText('Oculta');
     await railRow(page, 'Galería').getByRole('switch').click();
 
-    await expect(page.getByText(/Bloque añadido al principio de tu página/i)).toBeVisible();
+    await expect(page.getByText(/Bloque agregado al principio de tu página/i)).toBeVisible();
     expect((await canvasOrder(page))[0]).toMatch(/GALER[IÍ]A/i);
     await expect(page.getByTestId('section-row').first()).toContainText('Visible en tu página');
   });

@@ -745,7 +745,7 @@ test.describe('NAME.MOVE.1 — 6. Free visitor: a stored moved name renders as t
 async function openLayout(page: Page) {
   await page.getByRole('button', { name: /^(Edit Profile|Editar perfil)$/ }).filter({ visible: true }).first().click();
   await page.getByRole('button', { name: /name & handle|nombre y usuario/i }).filter({ visible: true }).first().click();
-  await panel(page).getByRole('button', { name: /^(Layout|Diseño)$/ }).click();
+  await panel(page).getByRole('button', { name: /^(Layout|Formato)$/ }).click();
   await expect(panel(page).getByTestId('name-pos-default')).toBeVisible({ timeout: 15_000 });
 }
 const chip = (page: Page, id: string) => panel(page).getByTestId(id);

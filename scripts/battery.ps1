@@ -1,65 +1,96 @@
-# TL.BATTERY.4Q.1 - the full Playwright battery in four sequential quarters.
+# BATTERY.FIX.1 - the full Playwright battery in short sequential parts.
 #
 # Run it OUTSIDE Claude Code, with Chrome closed, detached so the harness OOM
 # watchdog cannot reach it (one line, from PowerShell):
 #
 #   Start-Process -FilePath 'powershell.exe' -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File scripts\battery.ps1' -WorkingDirectory 'C:\dev\titilinks' -WindowStyle Hidden
 #
-# Why quarters: tests/auth.setup.ts mints a Supabase JWT that lives 60 minutes,
-# and a whole project half ran 66 min on a slow machine (battery-2026-09-27),
-# landing every late spec on the "Welcome Back" login page. Each quarter is its
-# own `playwright test` invocation, so each runs `setup` again and starts with
-# a fresh token.
+# Why parts: tests/auth.setup.ts signs in once per `playwright test` run and
+# that sign-in lives 60 minutes. On 2026-12-31 the old B half (specs 40 and up)
+# ran past the hour and 170 tests failed: the look specs pin the browser clock,
+# so the app never renews the sign-in and every request answers "JWT expired".
+# Each part is its own `playwright test` run, so each signs in fresh, and each
+# is cut to finish in about 35 minutes.
 #
-#   desktop-A, desktop-B, mobile-A, mobile-B
-#   A = tests/0[0-9]-* .. 3[0-9]-*.spec.ts    B = tests/4[0-9]-* onward (100-* and up too)
+# A spec falls into a part by its leading number, so a new spec needs no edit
+# here. The last part is open-ended: when it outgrows 45 minutes the summary
+# log says so - cut it in two in $partRanges below.
 #
-# Each quarter writes battery-<date>-<project>-<half>.log in the repo root and
-# its failure artifacts to tests/results/<project>-<half> (a single outputDir
-# would be wiped by the next quarter). The final count lines are printed and
-# also written to battery-<date>-summary.log, because a hidden window prints
-# to no one.
+# Each part writes battery-<date>-<project>-<part>.log in the repo root and its
+# failure artifacts to tests/results/<project>-<part> (a single outputDir would
+# be wiped by the next part). The count lines and each part's minutes are
+# printed and also written to battery-<date>-summary.log after every part,
+# because a hidden window prints to no one.
 #
 # Reuses the dev server on 8085 - start it first; this script never starts one.
-# One quarter only (e.g. to prove the split): -Quarters mobile-A
+# Chosen parts only (e.g. to prove one): -Parts desktop-F,desktop-G
 
 param(
-  [ValidateSet('desktop-A', 'desktop-B', 'mobile-A', 'mobile-B')]
-  [string[]]$Quarters = @('desktop-A', 'desktop-B', 'mobile-A', 'mobile-B')
+  # -Quarters is the old name of this parameter; it still works.
+  [Alias('Quarters')]
+  [string[]]$Parts
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
+# Spec numbers From..To, both included. Minutes are desktop / mobile at the
+# speed of the 2026-12-31 logs.
+$partRanges = @(
+  @{ Name = 'A'; From = 0;   To = 39 }              # 14 / 18
+  @{ Name = 'B'; From = 40;  To = 99 }              # 24 / 25
+  @{ Name = 'C'; From = 100; To = 109 }             # 16 / 25
+  @{ Name = 'D'; From = 110; To = 113 }             # 13 / 19
+  @{ Name = 'E'; From = 114; To = 116 }             # 15 / 24 (mobile estimated)
+  @{ Name = 'F'; From = 117; To = 118 }             # 16 / 25 (mobile estimated)
+  @{ Name = 'G'; From = 119; To = [int]::MaxValue } # 12 / 19 (mobile estimated)
+)
+$projects = @('desktop', 'mobile')
+$allParts = @(foreach ($p in $projects) { foreach ($r in $partRanges) { "$p-$($r.Name)" } })
+# `powershell -File ... -Parts a,b` hands the list over as ONE string; split it.
+$Parts = @($Parts | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+if (-not $Parts) { $Parts = $allParts }
+$unknown = @($Parts | Where-Object { $allParts -notcontains $_ })
+if ($unknown) { throw "Unknown part(s): $($unknown -join ', '). Parts are: $($allParts -join ', ')" }
+
 $date = Get-Date -Format 'yyyy-MM-dd'
-# TP.F0: sorted by the leading spec NUMBER, then name - a name sort would put
-# 100- between 10- and 11-. B takes every number from 40 up, three digits and
-# more included; a two-digit-only B silently skipped spec 100 onward.
+# Sorted by the leading spec NUMBER, then name - a name sort would put 100-
+# between 10- and 11-. A spec with no leading number lands in the last part.
 $specNumber = { if ($_.Name -match '^(\d+)-') { [int]$Matches[1] } else { [int]::MaxValue } }
 $specs = Get-ChildItem -Path 'tests' -Filter '*.spec.ts' | Sort-Object -Property @{ Expression = $specNumber }, Name
-$halves = @{
-  'A' = @($specs | Where-Object { $_.Name -match '^[0-3][0-9]-' } | ForEach-Object { "tests/$($_.Name)" })
-  'B' = @($specs | Where-Object { $_.Name -match '^([4-9][0-9]|[0-9]{3,})-' } | ForEach-Object { "tests/$($_.Name)" })
+$filesOf = @{}
+foreach ($r in $partRanges) {
+  $filesOf[$r.Name] = @($specs | Where-Object { $n = & $specNumber; $n -ge $r.From -and $n -le $r.To } | ForEach-Object { "tests/$($_.Name)" })
 }
 
+$warnMinutes = 45
+$summaryLog = "battery-$date-summary.log"
 $summary = @()
-foreach ($q in $Quarters) {
-  $project, $half = $q.Split('-')
-  $files = $halves[$half]
-  $log = "battery-$date-$project-$half.log"
+foreach ($q in $Parts) {
+  $project, $part = $q.Split('-')
+  $files = $filesOf[$part]
+  if (-not $files) { $summary += "[$q] no spec files"; continue }
+  $log = "battery-$date-$project-$part.log"
   Write-Host "[$q] $($files.Count) spec files -> $log"
   # cmd.exe does the redirect: PowerShell 5.1's > would re-encode the log as UTF-16.
   $cmd = "npx playwright test --project=$project --workers=1 --reporter=list --output=tests/results/$q $($files -join ' ') > $log 2>&1"
+  $clock = [System.Diagnostics.Stopwatch]::StartNew()
   & cmd.exe /c $cmd
+  $minutes = [math]::Round($clock.Elapsed.TotalMinutes, 1)
   $counts = Get-Content -Path $log -Encoding UTF8 |
     ForEach-Object { $_ -replace "$([char]27)\[[0-9;]*m", '' } |
     Where-Object { $_ -match '^\s+\d+ (passed|failed|flaky|skipped|did not run)' } |
     ForEach-Object { "[$q] $($_.Trim())" }
   if (-not $counts) { $counts = @("[$q] no summary line - see $log") }
   $summary += $counts
+  $summary += "[$q] ran $minutes min"
+  if ($minutes -gt $warnMinutes) {
+    $summary += "[$q] WARNING: longer than $warnMinutes min - the sign-in lasts 60. Cut this part in two in scripts\battery.ps1."
+  }
+  $summary | Set-Content -Path $summaryLog -Encoding UTF8
 }
 
 Write-Host ''
 $summary | ForEach-Object { Write-Host $_ }
-$summary | Set-Content -Path "battery-$date-summary.log" -Encoding UTF8
+$summary | Set-Content -Path $summaryLog -Encoding UTF8

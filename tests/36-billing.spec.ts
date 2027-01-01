@@ -221,7 +221,7 @@ test.describe('/billing/success', () => {
     await routeProfilePlan(page, 'pro');
 
     await page.goto('/billing/success?session_id=cs_test_es');
-    await expect(page.getByTestId('billing-success-title')).toHaveText(/bienvenido a pro/i);
+    await expect(page.getByTestId('billing-success-title')).toHaveText(/te damos la bienvenida a pro/i);
   });
 });
 

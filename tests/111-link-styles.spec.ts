@@ -286,7 +286,7 @@ for (const lang of ['en', 'es'] as const) {
         if (lang === 'en') expect(got).toEqual(L.titles);
         else expect(got[0], 'a default name follows the language').not.toBe('My Website');
         const labels = await block.locator('[data-link-label]').allTextContents();
-        expect(labels[2]).toMatch(/^18\+ · /);
+        expect(labels[2]).toMatch(lang === 'en' ? /^18\+ · / : /^\+18 · /);
         if (lang === 'en') expect(labels).toEqual(L.labels);
         if (style === 'index') {
           expect(await block.locator('[data-link-number]').allTextContents()).toEqual(['01', '02', '03']);
